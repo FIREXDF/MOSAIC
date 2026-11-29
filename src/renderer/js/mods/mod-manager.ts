@@ -65,6 +65,8 @@ class ModManager {
   modsPath: string | null;
   searchQuery: string;
   categoryFilter: string;
+  characterFilter = '';
+  loadingCharacterFilter = false;
   sortOrder: ModSortOrder;
   renderedModIds: Set<string>;
   selectionAnchorId: string | null;
@@ -167,9 +169,95 @@ class ModManager {
     this.updateVisibility();
   }
 
+  filterByCharacter(characterId: string) {
+    this.characterFilter = characterId;
+    this.updateVisibility();
+  }
+
+  getCharacterModPaths(): Set<string> | null {
+    if (!this.characterFilter) return null;
+    const character = window.charactersManager?.characters.get(
+      this.characterFilter,
+    );
+    return new Set(character?.mods.map((mod) => mod.path) ?? []);
+  }
+
+  async syncCharacterFilterOptions() {
+    const charactersManager = window.charactersManager;
+    if (!charactersManager || this.loadingCharacterFilter) return;
+
+    const getDropdown = () =>
+      document.querySelector<HTMLElement>(
+        '#character-filter .custom-select-dropdown',
+      );
+    const createOption = (icon: string, label: string) => {
+      const option = document.createElement('div');
+      option.className = 'custom-select-option';
+      option.dataset.character = '';
+      option.innerHTML = `<i class="bi ${icon}"></i><span></span>`;
+      option.querySelector('span')!.textContent = label;
+      return option;
+    };
+
+    getDropdown()
+      ?.querySelectorAll('[data-character]')
+      .forEach((option) => option.remove());
+
+    if (!charactersManager.initialized) {
+      this.loadingCharacterFilter = true;
+      const loading = createOption(
+        'bi-hourglass-split',
+        window.i18n?.t?.('characters.loading') || 'Loading characters...',
+      );
+      loading.dataset.loading = '';
+      getDropdown()?.appendChild(loading);
+      try {
+        await charactersManager.initialize();
+      } finally {
+        this.loadingCharacterFilter = false;
+        loading.remove();
+      }
+    }
+
+    const dropdown = getDropdown();
+    if (!dropdown) return;
+
+    const characters = [...charactersManager.characters.values()].sort((a, b) =>
+      a.info.name.localeCompare(b.info.name),
+    );
+    for (const character of characters) {
+      const option = createOption(
+        'bi-person-fill',
+        `${character.info.name} (${character.mods.length})`,
+      );
+      option.dataset.value = character.id;
+      const imageUrl = window.CHARACTER_IMAGES[character.id];
+      if (imageUrl) {
+        const icon = option.querySelector('i')!;
+        const image = document.createElement('img');
+        image.className = 'custom-select-image';
+        image.src = imageUrl;
+        image.alt = '';
+        image.loading = 'lazy';
+        image.addEventListener('error', () => image.replaceWith(icon));
+        icon.replaceWith(image);
+      }
+      option.classList.toggle('active', character.id === this.characterFilter);
+      dropdown.appendChild(option);
+    }
+
+    if (
+      this.characterFilter &&
+      !charactersManager.characters.has(this.characterFilter)
+    ) {
+      this.clearFilters();
+    }
+  }
+
   clearFilters() {
     this.searchQuery = '';
     this.categoryFilter = '';
+    this.characterFilter = '';
 
     const searchInput =
       document.querySelector<HTMLInputElement>('#search-mods-input');
@@ -177,9 +265,9 @@ class ModManager {
       searchInput.value = '';
     }
 
-    const categoryFilter =
-      document.querySelector<HTMLElement>('#category-filter');
-    if (categoryFilter) {
+    for (const categoryFilter of document.querySelectorAll<HTMLElement>(
+      '#category-filter, #character-filter',
+    )) {
       const options = categoryFilter.querySelectorAll<HTMLElement>(
         '.custom-select-option',
       );
@@ -200,7 +288,9 @@ class ModManager {
       const selectedIcon = categoryFilter.querySelector('.selected-icon');
       const allCategoriesIcon = allCategoriesOption?.querySelector('i');
       if (selectedIcon && allCategoriesIcon) {
-        selectedIcon.className = `${allCategoriesIcon.className} selected-icon`;
+        const icon = allCategoriesIcon.cloneNode(true) as HTMLElement;
+        icon.classList.add('selected-icon');
+        selectedIcon.replaceWith(icon);
       }
 
       categoryFilter.classList.remove('open');
@@ -296,6 +386,7 @@ class ModManager {
       this.modListContainer,
       this.searchQuery,
       this.categoryFilter,
+      this.getCharacterModPaths(),
     );
 
     if (!success) {
@@ -807,6 +898,7 @@ class ModManager {
       this.modListContainer,
       this.searchQuery,
       this.categoryFilter,
+      this.getCharacterModPaths(),
     );
     this.renderedModIds = currentModIds;
 

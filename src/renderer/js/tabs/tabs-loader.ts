@@ -8,8 +8,69 @@ const tabConfigs = {
   fightplanner: 'tabs/fightplanner.html',
 };
 
-let categoryFilterDocumentListener: ((e: Event) => void) | null = null;
+const filterDocumentListeners = new Map<string, (e: Event) => void>();
 let modSortOrderDocumentListener: ((e: Event) => void) | null = null;
+
+function setupModFilterSelect(
+  selector: string,
+  onSelect: (value: string) => void,
+  onOpen?: () => void,
+) {
+  const original = document.querySelector<HTMLElement>(selector);
+  if (!original) return;
+
+  const filter = original.cloneNode(true) as HTMLElement;
+  original.parentNode!.replaceChild(filter, original);
+
+  const selectedValue = filter.querySelector<HTMLElement>('.selected-value');
+
+  filter
+    .querySelector<HTMLElement>('.custom-select-trigger')
+    ?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      filter.classList.toggle('open');
+      if (filter.classList.contains('open')) onOpen?.();
+    });
+
+  const previousListener = filterDocumentListeners.get(selector);
+  if (previousListener) {
+    document.removeEventListener('click', previousListener);
+  }
+  const documentListener = (e: Event) => {
+    if (!filter.contains(e.target as HTMLElement)) {
+      filter.classList.remove('open');
+    }
+  };
+  filterDocumentListeners.set(selector, documentListener);
+  document.addEventListener('click', documentListener);
+
+  filter
+    .querySelector<HTMLElement>('.custom-select-dropdown')
+    ?.addEventListener('click', (e) => {
+      const option = (e.target as HTMLElement).closest<HTMLElement>(
+        '.custom-select-option',
+      );
+      if (!option || option.dataset.loading !== undefined) return;
+
+      if (selectedValue) {
+        selectedValue.textContent =
+          option.querySelector<HTMLElement>('span')!.textContent;
+      }
+      const icon = option
+        .querySelector('i, img')!
+        .cloneNode(true) as HTMLElement;
+      icon.classList.add('selected-icon');
+      filter.querySelector('.selected-icon')!.replaceWith(icon);
+
+      filter
+        .querySelectorAll('.custom-select-option')
+        .forEach((opt) => opt.classList.remove('active'));
+      option.classList.add('active');
+
+      filter.classList.remove('open');
+      onSelect(option.dataset.value || '');
+    });
+}
 
 function getToastSettingsLabel() {
   return window.i18n?.t?.('toasts.settings') || 'Settings';
@@ -378,74 +439,16 @@ function initializeTabFeatures(tabName) {
       }
     });
 
-    const categoryFilter =
-      document.querySelector<HTMLElement>('#category-filter');
-    if (categoryFilter) {
-      const newCategoryFilter = categoryFilter.cloneNode(true);
-      categoryFilter.parentNode!.replaceChild(
-        newCategoryFilter,
-        categoryFilter,
-      );
+    setupModFilterSelect('#category-filter', (value) =>
+      window.modManager?.filterByCategory(value),
+    );
+    window.modManager?.syncCategoryFilterOptions();
 
-      const finalCategoryFilter =
-        document.querySelector<HTMLElement>('#category-filter');
-      if (finalCategoryFilter) {
-        const trigger = finalCategoryFilter.querySelector<HTMLElement>(
-          '.custom-select-trigger',
-        );
-        const selectedValue =
-          finalCategoryFilter.querySelector<HTMLElement>('.selected-value');
-
-        if (trigger) {
-          trigger.addEventListener('click', (e) => {
-            e.stopPropagation();
-            finalCategoryFilter.classList.toggle('open');
-          });
-        }
-
-        if (categoryFilterDocumentListener) {
-          document.removeEventListener('click', categoryFilterDocumentListener);
-        }
-
-        categoryFilterDocumentListener = (e) => {
-          const target = e.target as HTMLElement;
-
-          if (!finalCategoryFilter.contains(target)) {
-            finalCategoryFilter.classList.remove('open');
-          }
-        };
-        document.addEventListener('click', categoryFilterDocumentListener);
-
-        finalCategoryFilter
-          .querySelector<HTMLElement>('.custom-select-dropdown')
-          ?.addEventListener('click', (e) => {
-            const option = (e.target as HTMLElement).closest<HTMLElement>(
-              '.custom-select-option',
-            );
-            if (!option) return;
-
-            if (selectedValue) {
-              selectedValue.textContent =
-                option.querySelector<HTMLElement>('span')!.textContent;
-            }
-            finalCategoryFilter.querySelector('.selected-icon')!.className =
-              `${option.querySelector('i')!.className} selected-icon`;
-
-            finalCategoryFilter
-              .querySelectorAll('.custom-select-option')
-              .forEach((opt) => opt.classList.remove('active'));
-            option.classList.add('active');
-
-            finalCategoryFilter.classList.remove('open');
-
-            if (window.modManager) {
-              window.modManager.filterByCategory(option.dataset.value);
-            }
-          });
-
-        window.modManager?.syncCategoryFilterOptions();
-      }
-    }
+    setupModFilterSelect(
+      '#character-filter',
+      (value) => window.modManager?.filterByCharacter(value),
+      () => void window.modManager?.syncCharacterFilterOptions(),
+    );
 
     const modSortOrder = document.querySelector<HTMLElement>('#mod-sort-order');
     if (modSortOrder) {

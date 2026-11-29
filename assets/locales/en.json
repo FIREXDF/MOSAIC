@@ -380,6 +380,7 @@
     "directSwitchLibraryHint": "Direct Switch library is controlled by Real Hardware settings",
     "exportMods": "Export Mod List",
     "allCategories": "All Categories",
+    "allCharacters": "All Characters",
     "noModsAvailable": "No mods available.",
     "modsFolderNotConfigured": "No mods folder configured.",
     "chooseModsFolderInSettings": "Choose a mods folder in Settings > Library.",

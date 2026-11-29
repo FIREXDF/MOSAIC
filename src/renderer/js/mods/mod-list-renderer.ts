@@ -192,6 +192,7 @@ class ModListRenderer {
     container: HTMLElement,
     searchQuery = '',
     categoryFilter = '',
+    characterModPaths: Set<string> | null = null,
   ) {
     if (!container) {
       console.warn('Mod list container not found');
@@ -243,6 +244,12 @@ class ModListRenderer {
       });
     }
 
+    if (characterModPaths) {
+      filteredMods = filteredMods.filter((mod) =>
+        characterModPaths.has(mod.path),
+      );
+    }
+
     if (filteredMods.length === 0) {
       const gameBananaLink = this.gameBananaLink();
       container.innerHTML =
@@ -284,6 +291,7 @@ class ModListRenderer {
     container: HTMLElement,
     searchQuery = '',
     categoryFilter = '',
+    characterModPaths: Set<string> | null = null,
   ) {
     if (!container) return;
 
@@ -325,7 +333,10 @@ class ModListRenderer {
         }
       }
 
-      if (matchesSearch && matchesCategory) {
+      const matchesCharacter =
+        !characterModPaths || characterModPaths.has(mod.path);
+
+      if (matchesSearch && matchesCategory && matchesCharacter) {
         item.style.display = '';
         visibleCount++;
 

@@ -7,6 +7,7 @@ class CharactersManager {
   allCharacters: any[];
   searchQuery: string;
   initialized: boolean;
+  initializing: Promise<void> | null = null;
   cssVisibleCharacters: CharacterCssEntry[];
   cssHiddenCharacters: CharacterCssEntry[];
   cssGroups: Map<string, CharacterCssEntry[]>;
@@ -215,12 +216,21 @@ class CharactersManager {
       return;
     }
 
-    this.showLoading();
-    await this.scanMods();
-    this.setupEventListeners();
-    this.renderCharacters();
-    this.initialized = true;
-    this.movesets.renderMovesetRefreshNotice();
+    if (this.initializing) return this.initializing;
+
+    this.initializing = (async () => {
+      this.showLoading();
+      await this.scanMods();
+      this.setupEventListeners();
+      this.renderCharacters();
+      this.initialized = true;
+      this.movesets.renderMovesetRefreshNotice();
+    })();
+    try {
+      await this.initializing;
+    } finally {
+      this.initializing = null;
+    }
   }
 
   setupEventListeners() {
@@ -693,6 +703,9 @@ class CharactersManager {
         },
       );
 
+      if (window.modManager?.characterFilter) {
+        window.modManager.updateVisibility();
+      }
       return true;
     } catch (error) {
       console.error('Failed to scan mods:', error);
