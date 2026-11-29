@@ -697,17 +697,10 @@
 }
 
 .social-gamebanana-skin-select {
-  min-height: 34px;
-  min-width: min(260px, 100%);
-  max-width: 100%;
-  padding: 0 34px 0 12px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: var(--bg-card);
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
+  width: min(260px, 100%);
+  flex-shrink: 0;
+  background-color: var(--border-color);
+  border-color: var(--border-hover);
 }
 
 .social-gamebanana-skin-select:focus {
@@ -722,12 +715,14 @@
   border-color: var(--border-hover);
 }
 
-.social-gamebanana-sort .custom-select-trigger {
+.social-gamebanana-sort .custom-select-trigger,
+.social-gamebanana-skin-select .custom-select-trigger {
   min-height: 34px;
   padding: 0 12px;
 }
 
-.social-gamebanana-sort .custom-select-trigger .selected-value {
+.social-gamebanana-sort .custom-select-trigger .selected-value,
+.social-gamebanana-skin-select .custom-select-trigger .selected-value {
   font-size: 12px;
   font-weight: 700;
 }

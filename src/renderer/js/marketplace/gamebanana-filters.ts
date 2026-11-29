@@ -139,7 +139,7 @@ class GameBananaFiltersSection {
     }
 
     const selectedId = this.getGameBananaActiveSkinCategoryId();
-    const buttons = [
+    const buttons: { _idRow: number; _sName?: string }[] = [
       {
         _idRow: 3330,
         _sName: this.manager.getSocialTranslation(
@@ -149,6 +149,9 @@ class GameBananaFiltersSection {
       },
       ...this.manager.gameBananaSkinSubcategories,
     ];
+    const selected =
+      buttons.find((category) => Number(category._idRow) === selectedId) ||
+      buttons[0];
 
     return `
       <div class="social-gamebanana-subcategory-filters social-gamebanana-skin-picker" aria-label="${escapeHtml(
@@ -157,23 +160,58 @@ class GameBananaFiltersSection {
           'Skin subcategory filters',
         ),
       )}">
-        <label class="social-gamebanana-skin-picker-label" for="social-gamebanana-skin-select">${escapeHtml(
+        <span class="social-gamebanana-skin-picker-label">${escapeHtml(
           this.manager.getSocialTranslation('social.character', 'Character'),
-        )}</label>
-        <select id="social-gamebanana-skin-select" class="social-gamebanana-skin-select">
-          ${buttons
-            .map((category) => {
-              const id = Number(category._idRow);
-              return `
-                <option value="${id}" ${selectedId === id ? 'selected' : ''}>
-                  ${escapeHtml(category._sName || 'Skins')}
-                </option>
-              `;
-            })
-            .join('')}
-        </select>
+        )}</span>
+        <div class="custom-select social-gamebanana-skin-select" id="social-gamebanana-skin-select" role="button" tabindex="0" aria-label="${escapeHtml(
+          this.manager.getSocialTranslation('social.character', 'Character'),
+        )}">
+          <div class="custom-select-trigger">
+            ${this.renderSkinCharacterIcon(selected._idRow === 3330 ? '' : selected._sName, 'selected-icon')}
+            <span class="selected-value">${escapeHtml(selected._sName || 'Skins')}</span>
+            <i class="bi bi-chevron-down"></i>
+          </div>
+          <div class="custom-select-dropdown">
+            ${buttons
+              .map((category) => {
+                const id = Number(category._idRow);
+                return `
+                  <div class="custom-select-option ${selectedId === id ? 'active' : ''}" data-skin-value="${id}">
+                    ${this.renderSkinCharacterIcon(id === 3330 ? '' : category._sName)}
+                    <span>${escapeHtml(category._sName || 'Skins')}</span>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
       </div>
     `;
+  }
+
+  renderSkinCharacterIcon(gameBananaName: string | undefined, extraClass = '') {
+    const normalize = (value: string) =>
+      value
+        .normalize('NFD')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+    const name = normalize(gameBananaName || '');
+    const entries = Object.entries(window.SSBU_CHARACTERS);
+    const match =
+      name &&
+      (entries.find(([, info]) => normalize(info.name) === name) ||
+        entries.find(([, info]) => {
+          const characterName = normalize(info.name);
+          return (
+            characterName.startsWith(name) || name.startsWith(characterName)
+          );
+        }));
+    const imageUrl = match ? window.CHARACTER_IMAGES[match[0]] : '';
+
+    if (!imageUrl) {
+      return `<i class="bi ${name ? 'bi-person-fill' : 'bi-people-fill'} ${extraClass}"></i>`;
+    }
+    return `<img class="custom-select-image ${extraClass}" src="${escapeHtml(imageUrl)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`;
   }
 
   getGameBananaCategoryFilters() {
@@ -458,17 +496,10 @@ class GameBananaFiltersSection {
       }, 350);
     });
 
-    document.addEventListener('change', (event) => {
-      const select = event.target as HTMLSelectElement;
-      if (select?.id === 'social-gamebanana-skin-select') {
-        void this.setGameBananaSkinSubcategory(Number(select.value));
-      }
-    });
-
     document.addEventListener('keydown', (event) => {
       const target = event.target as HTMLElement;
       const sortSelect = target?.closest<HTMLElement>(
-        '.social-gamebanana-sort',
+        '.social-gamebanana-sort, .social-gamebanana-skin-select',
       );
       if (!sortSelect || !['Enter', ' '].includes(event.key)) return;
 
@@ -479,7 +510,9 @@ class GameBananaFiltersSection {
     document.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
       document
-        .querySelectorAll<HTMLElement>('.social-gamebanana-sort.open')
+        .querySelectorAll<HTMLElement>(
+          '.social-gamebanana-sort.open, .social-gamebanana-skin-select.open',
+        )
         .forEach((sortSelect) => {
           if (!sortSelect.contains(target)) {
             sortSelect.classList.remove('open');

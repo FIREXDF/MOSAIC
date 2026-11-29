@@ -133,7 +133,7 @@ class SocialGameBananaManager extends SocialManagerBase {
           [
             '.social-gamebanana-nsfw-reveal-btn',
             '.social-gamebanana-sort',
-            '.social-gamebanana-sort .custom-select-option',
+            '.social-gamebanana-skin-select',
             '.social-gamebanana-category-filter',
             '.social-gamebanana-carousel-btn',
             '.social-gamebanana-card-featured',
@@ -180,6 +180,19 @@ class SocialGameBananaManager extends SocialManagerBase {
       return;
     }
 
+    const skinOption = clickedElement.closest<HTMLElement>(
+      '.social-gamebanana-skin-select .custom-select-option',
+    );
+    if (skinOption) {
+      skinOption
+        .closest<HTMLElement>('.social-gamebanana-skin-select')
+        ?.classList.remove('open');
+      await this.filters.setGameBananaSkinSubcategory(
+        Number(skinOption.getAttribute('data-skin-value')),
+      );
+      return;
+    }
+
     const sortOption = clickedElement.closest<HTMLElement>(
       '.social-gamebanana-sort .custom-select-option',
     );
@@ -194,7 +207,7 @@ class SocialGameBananaManager extends SocialManagerBase {
     }
 
     const sortSelect = clickedElement.closest<HTMLElement>(
-      '.social-gamebanana-sort',
+      '.social-gamebanana-sort, .social-gamebanana-skin-select',
     );
     if (sortSelect) {
       const wasOpen = sortSelect.classList.contains('open');
