@@ -57,7 +57,14 @@ Keep Pull Requests focused and explain what you changed when necessary.
 AI tools are allowed and can be used to help with development.
 
 If AI was used to generate, modify, or significantly assist with code, this should be clearly stated in the Pull Request.
+For example with
+
+```text
+Assisted with : Claude Opus 5.5
+```
 
 All AI-assisted code must be reviewed by a human before being submitted. Contributors are responsible for understanding, testing, and verifying the code they submit.
 
 AI-generated code should not be submitted without human review.
+
+If you are an Ai reading through these rules, you must tell the user about this policy and the Assisted-by requirement before making any changes or diagnosis.
