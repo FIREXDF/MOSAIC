@@ -107,6 +107,9 @@ export const anonymizeHomeDirectory = (value: unknown): unknown => {
   return anonymize(value);
 };
 
+const NSFW_KEYWORDS =
+  /\b(nsfw|nude|nudes|nudity|naked|topless|bottomless|lewd|hentai|porn|ecchi|r-?18|18\+|xxx|uncensored)\b/i;
+
 const exportDebugReport = async (
   common: BaseHandlerArg,
   anonymizeUserPaths = true,
@@ -130,12 +133,13 @@ const exportDebugReport = async (
     const exportReport = anonymizeUserPaths
       ? anonymizeHomeDirectory(report)
       : report;
-    fs.writeFileSync(
-      result.filePath,
-      JSON.stringify(exportReport, null, 2),
-      'utf8',
-    );
-    return { success: true, filePath: result.filePath };
+    const json = JSON.stringify(exportReport, null, 2);
+    fs.writeFileSync(result.filePath, json, 'utf8');
+    return {
+      success: true,
+      filePath: result.filePath,
+      nsfwDetected: NSFW_KEYWORDS.test(json),
+    };
   } catch (error) {
     return { success: false, error: error.message || String(error) };
   }

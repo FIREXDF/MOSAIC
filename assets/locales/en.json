@@ -534,6 +534,8 @@
     "debugReportKeepPaths": "No, keep paths",
     "debugReportAnonymize": "Yes, anonymize",
     "debugReportExporting": "Exporting…",
+    "debugReportNsfwTitle": "NSFW mods detected",
+    "debugReportNsfwWarning": "We've detected the use of NSFW mods. Be aware when sending the debug file that the helpers will be able to see them.",
     "exportDebugReportDesc": "Save app, system, mods, plugins, other library files, and saved CSS editor data to a JSON file",
     "exportDebugReportHint": "Includes library paths, CSS editor files and saved data, plus recorded and hash-identified plugin versions. Uses cached data if the Switch is disconnected. Home paths can be anonymized; passwords and game/emulator settings are excluded.",
     "debugReportExported": "Debug report exported.",

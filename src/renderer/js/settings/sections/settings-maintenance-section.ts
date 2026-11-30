@@ -47,6 +47,25 @@ class SettingsMaintenanceSection {
     });
   }
 
+  showNsfwDebugReportWarning() {
+    const message = this.manager.translate('settings.debugReportNsfwWarning');
+    if (!window.modalManager?.showCustomModal) {
+      window.alert(message);
+      return;
+    }
+    window.modalManager.showCustomModal({
+      id: 'debug-report-nsfw-modal',
+      title: this.manager.translate('settings.debugReportNsfwTitle'),
+      body: `<p>${message}</p>`,
+      buttons: [
+        {
+          text: this.manager.translate('common.ok'),
+          type: 'primary',
+        },
+      ],
+    });
+  }
+
   bindMaintenanceSettings() {
     const restartTutorialBtn = document.querySelector<HTMLElement>(
       '#restart-tutorial-btn',
@@ -200,6 +219,7 @@ class SettingsMaintenanceSection {
               this.manager.translate('settings.debugReportExported'),
               'success',
             );
+            if (result.nsfwDetected) this.showNsfwDebugReportWarning();
           } else if (!result.canceled) {
             this.manager.showToast(
               result.error ||
