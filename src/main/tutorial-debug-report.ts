@@ -144,6 +144,130 @@ const describeDataRoot = async (source: string, dataRoot: string) => {
   };
 };
 
+const MAX_LOG_BYTES = 8 * 1024 * 1024;
+const MAX_LOG_FILES = 10;
+
+type GameVersion = {
+  version: string;
+  origin: 'game-list-cache' | 'log' | 'update-selection';
+  file: string;
+  line: string;
+};
+
+const readHead = (filePath: string) => {
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(filePath, 'r');
+    const buffer = Buffer.alloc(Math.min(fs.fstatSync(fd).size, MAX_LOG_BYTES));
+    fs.readSync(fd, buffer, 0, buffer.length, 0);
+    return buffer.toString('utf8');
+  } catch {
+    return null;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+};
+
+const newestFiles = (folder: string, pattern: RegExp) => {
+  const names = listNames(folder);
+  if (!names) return [];
+  return names
+    .filter((name) => pattern.test(name))
+    .map((name) => {
+      const filePath = path.join(folder, name);
+      try {
+        return { filePath, mtime: fs.statSync(filePath).mtimeMs };
+      } catch {
+        return null;
+      }
+    })
+    .filter((entry): entry is { filePath: string; mtime: number } => !!entry)
+    .sort((a, b) => b.mtime - a.mtime)
+    .slice(0, MAX_LOG_FILES)
+    .map((entry) => entry.filePath);
+};
+
+const searchFiles = (
+  files: string[],
+  pattern: RegExp,
+  origin: GameVersion['origin'],
+): GameVersion | null => {
+  for (const file of files) {
+    const text = readHead(file);
+    const match = text && text.match(pattern);
+    if (match) return { version: match[1], origin, file, line: match[0].trim() };
+  }
+  return null;
+};
+
+const findYuzuFamilyVersion = (base: string) => {
+  const cacheFolder = path.join(base, 'cache', 'game_list');
+  const cacheFiles = [ARCROPOLIS_TITLE_ID, ARCROPOLIS_TITLE_ID.toLowerCase()]
+    .map((id) => path.join(cacheFolder, `${id}.pv.txt`))
+    .filter((file) => fs.existsSync(file));
+  return (
+    searchFiles(
+      cacheFiles,
+      /^Update\D*(\d+(?:\.\d+)+)/im,
+      'game-list-cache',
+    ) ||
+    searchFiles(
+      newestFiles(path.join(base, 'log'), /\.txt$/i),
+      new RegExp(`Booting game: ${ARCROPOLIS_TITLE_ID} \\| .*? \\| (\\S+)`, 'i'),
+      'log',
+    )
+  );
+};
+
+const findRyujinxVersion = (base: string) => {
+  const logFolders = [path.join(base, 'Logs')];
+  const emulatorPath = store.get('emulatorPath');
+  if (typeof emulatorPath === 'string' && emulatorPath) {
+    logFolders.push(path.join(path.dirname(emulatorPath), 'Logs'));
+  }
+  const fromLogs = searchFiles(
+    [...new Set(logFolders)].flatMap((folder) => newestFiles(folder, /\.log$/i)),
+    new RegExp(`Application Loaded: .* v(\\S+) \\[${ARCROPOLIS_TITLE_ID}\\]`, 'i'),
+    'log',
+  );
+  if (fromLogs) return fromLogs;
+
+  const updatesFile = path.join(
+    base,
+    'games',
+    ARCROPOLIS_TITLE_ID.toLowerCase(),
+    'updates.json',
+  );
+  try {
+    const selected = JSON.parse(fs.readFileSync(updatesFile, 'utf8'))?.selected;
+    if (typeof selected !== 'string' || !selected) return null;
+    const match = path.basename(selected).match(/\[v(\d+)\]/i);
+    return {
+      version: match ? `v${match[1]}` : null,
+      origin: 'update-selection' as const,
+      file: updatesFile,
+      line: selected,
+    };
+  } catch {
+    return null;
+  }
+};
+
+const findGameVersion = (source: string, base: string) => {
+  try {
+    const found =
+      source === 'yuzu'
+        ? findYuzuFamilyVersion(base)
+        : source === 'ryujinx'
+          ? findRyujinxVersion(base)
+          : undefined;
+    if (found === undefined) return undefined;
+    return found ?? { version: null };
+  } catch (error) {
+    return { version: null, error: error.message };
+  }
+};
+
 export const buildTutorialDebugReport = async (context: unknown) => {
   const tutorial = (store.get('tutorial') as Record<string, unknown>) || {};
   const candidates: Array<[string, unknown, string | null]> = [
@@ -154,12 +278,13 @@ export const buildTutorialDebugReport = async (context: unknown) => {
   const installTargets = await Promise.all(
     candidates
       .filter(([, base]) => typeof base === 'string' && base)
-      .map(([source, base, folder]) =>
-        describeDataRoot(
+      .map(async ([source, base, folder]) => ({
+        ...(await describeDataRoot(
           source,
           folder ? path.join(base as string, folder) : (base as string),
-        ),
-      ),
+        )),
+        gameVersion: findGameVersion(source, base as string),
+      })),
   );
 
   return {
