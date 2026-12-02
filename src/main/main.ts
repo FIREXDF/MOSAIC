@@ -13,7 +13,7 @@ import autoUpdater from './auto-updater';
 import { setModWarningWindow } from './mod-utils/mod-warnings';
 import {
   initPosthog,
-  identifyUser,
+  sendHardwareReportOnNewVersion,
   shutdownPosthog,
   captureError,
   captureEvent,
@@ -391,7 +391,7 @@ if (!gotTheLock) {
     );
 
     initPosthog();
-    identifyUser();
+    void sendHardwareReportOnNewVersion();
 
     const migrationResult = await migrateFromV3();
 

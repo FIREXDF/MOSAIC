@@ -1297,6 +1297,25 @@
       "confirm": "Assigner",
       "assigning": "Assignation..."
     },
+    "hardwareReport": {
+      "title": "Aide à améliorer MOSAIC",
+      "message": "Veux-tu nous dire quelle version de MOSAIC tu utilises, et sur quel type de PC ? Ça nous aide à savoir quoi prendre en charge.",
+      "privacy": "Pas de nom, pas d'email, pas de fichiers. Juste un ID au hasard.",
+      "updates": "Si tu acceptes, ces infos sont renvoyées une fois après chaque mise à jour de MOSAIC. Tu peux désactiver ça à tout moment dans Paramètres > Analytiques.",
+      "reenable": "Les analytiques sont désactivées. Accepter les réactive, y compris l'envoi des rapports de crash.",
+      "decline": "Non merci",
+      "send": "Envoyer",
+      "summaryTitle": "Ce qui sera envoyé",
+      "summary": "Voici tout ce que contient le rapport. Rien n'est envoyé avant ta confirmation.",
+      "confirm": "Envoyer définitivement",
+      "version": "Version de MOSAIC",
+      "os": "Système",
+      "cpu": "Processeur",
+      "gpu": "Carte graphique",
+      "ram": "Mémoire",
+      "locale": "Langue",
+      "id": "ID au hasard"
+    },
     "betaNotice": {
       "title": "Version bêta",
       "message": "Tu utilises MOSAIC {{version}}, une version bêta. Attends-toi à des bugs et à des fonctionnalités pas encore finies. N'hésite pas à nous envoyer tes retours, ça nous aide énormément à améliorer l'app !",
@@ -1695,6 +1714,8 @@
     "useAnyway": "Utiliser quand même"
   },
   "toasts": {
+    "hardwareReportSent": "Rapport envoyé, merci !",
+    "hardwareReportLater": "Impossible d'envoyer le rapport. MOSAIC réessaiera au prochain lancement.",
     "functionNotAvailable": "Fonction non disponible",
     "failedToSelectFile": "Échec de la sélection du fichier",
     "stageSourceImported": "Fichier stage importé",

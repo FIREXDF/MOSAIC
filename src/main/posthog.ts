@@ -2,6 +2,7 @@ import { PostHog } from 'posthog-node';
 import { app } from 'electron';
 import store from './store/store';
 import * as crypto from 'crypto';
+import * as fs from 'fs';
 import * as os from 'os';
 import { maskUserPaths } from './utils/mask-user-paths';
 
@@ -49,28 +50,90 @@ export function initPosthog(): void {
   }
 }
 
-export function identifyUser(): void {
-  if (!posthogClient || !isAnalyticsEnabled()) return;
+export interface HardwareReport {
+  app_version: string;
+  os: string;
+  arch: string;
+  cpu: string;
+  gpu: string;
+  ram_gb: number;
+  locale: string;
+}
+
+function getOsName(): string {
+  if (process.platform === 'win32') return os.version();
+  if (process.platform === 'darwin') {
+    return `macOS ${process.getSystemVersion()}`;
+  }
+  try {
+    const release = fs.readFileSync('/etc/os-release', 'utf8');
+    return /^PRETTY_NAME="?([^"\n]+)/m.exec(release)?.[1] ?? 'Linux';
+  } catch {
+    return 'Linux';
+  }
+}
+
+async function getGpuName(): Promise<string> {
+  try {
+    const info = (await Promise.race([
+      app.getGPUInfo('complete'),
+      new Promise((resolve) => setTimeout(() => resolve(null), 5000)),
+    ])) as any;
+    const renderer: string = info?.auxAttributes?.glRenderer ?? '';
+    return (
+      info?.gpuDevice?.find((gpu: any) => gpu.active)?.deviceString ||
+      /^ANGLE \([^,]+, (.+?)(?: \(0x| Direct3D|,)/.exec(renderer)?.[1] ||
+      renderer ||
+      'unknown'
+    );
+  } catch {
+    return 'unknown';
+  }
+}
+
+async function getHardwareReport(): Promise<HardwareReport> {
+  return {
+    app_version: app.getVersion(),
+    os: getOsName(),
+    arch: process.arch,
+    cpu: os.cpus()[0]?.model.trim() || 'unknown',
+    gpu: await getGpuName(),
+    ram_gb: Math.round(os.totalmem() / 1024 ** 3),
+    locale: app.getLocale(),
+  };
+}
+
+export async function getHardwareReportPreview(): Promise<
+  HardwareReport & { id: string }
+> {
+  return { ...(await getHardwareReport()), id: distinctId };
+}
+
+async function sendHardwareReport(): Promise<boolean> {
+  if (!posthogClient || !isAnalyticsEnabled()) return false;
 
   try {
-    const appVersion = app.getVersion();
-
-    posthogClient.identify({
-      distinctId,
-      properties: {
-        app_version: appVersion,
-        electron_version: process.versions.electron,
-        node_version: process.versions.node,
-        platform: process.platform,
-        arch: process.arch,
-        os_version: os.release(),
-        locale: app.getLocale(),
-        app_name: 'MOSAIC',
-      },
-    });
+    const report = await getHardwareReport();
+    captureEvent('hardware_report', { ...report });
+    await posthogClient.flush();
+    store.set('hardwareReportVersion', report.app_version);
+    return true;
   } catch (error) {
-    console.error('[PostHog] Identify failed:', error);
+    console.error('[PostHog] Hardware report failed:', error);
+    return false;
   }
+}
+
+export function acceptHardwareReport(): Promise<boolean> {
+  setAnalyticsEnabled(true);
+  store.set('hardwareReportConsent', true);
+  return sendHardwareReport();
+}
+
+export async function sendHardwareReportOnNewVersion(): Promise<void> {
+  if (store.get('hardwareReportConsent') !== true) return;
+  if (store.get('hardwareReportVersion') === app.getVersion()) return;
+  await sendHardwareReport();
 }
 
 export function captureEvent(

@@ -1,9 +1,11 @@
 import { IpcMain } from 'electron';
 import {
+  acceptHardwareReport,
   captureEvent,
   captureError,
   isAnalyticsEnabled,
   setAnalyticsEnabled,
+  getHardwareReportPreview,
 } from '../../posthog';
 
 export interface AnalyticsHandlers {
@@ -31,6 +33,8 @@ export interface AnalyticsHandlers {
     event: Electron.IpcMainInvokeEvent,
     enabled: boolean,
   ) => void;
+  'analytics-hardware-report-preview': typeof getHardwareReportPreview;
+  'analytics-hardware-report-accept': typeof acceptHardwareReport;
   [key: string]: (...args: any[]) => any;
 }
 
@@ -74,4 +78,12 @@ export function registerAnalyticsHandlers(ipcMain: IpcMain): void {
   ipcMain.handle('analytics-set-enabled', (_event, enabled: boolean) => {
     setAnalyticsEnabled(enabled);
   });
+
+  ipcMain.handle('analytics-hardware-report-preview', () =>
+    getHardwareReportPreview(),
+  );
+
+  ipcMain.handle('analytics-hardware-report-accept', () =>
+    acceptHardwareReport(),
+  );
 }

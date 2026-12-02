@@ -236,6 +236,12 @@ const electronAPI = {
   testPosthogError: invokeAnalyticsHandler('analytics-test-error'),
   getAnalyticsEnabled: invokeAnalyticsHandler('analytics-get-enabled'),
   setAnalyticsEnabled: invokeAnalyticsHandler('analytics-set-enabled'),
+  getHardwareReportPreview: invokeAnalyticsHandler(
+    'analytics-hardware-report-preview',
+  ),
+  acceptHardwareReport: invokeAnalyticsHandler(
+    'analytics-hardware-report-accept',
+  ),
 
   openConfigFile: invokeSystemHandler('open-config-file'),
 

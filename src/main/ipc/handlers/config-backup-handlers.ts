@@ -194,6 +194,12 @@ function restoreCustomFiles(files: BackedUpCustomFile[]) {
   return { restored, skipped };
 }
 
+const MACHINE_KEYS = [
+  'posthog_distinct_id',
+  'hardwareReportConsent',
+  'hardwareReportVersion',
+];
+
 const ConfigBackupHandlers = {
   ['export-config-backup']: async (
     common: BaseHandlerArg,
@@ -285,9 +291,15 @@ const ConfigBackupHandlers = {
 
       restoreDataFiles(backup.dataFiles);
 
+      const machineValues = MACHINE_KEYS.map(
+        (key) => [key, store.get(key)] as const,
+      );
       store.clear();
       Object.entries(backup.store).forEach(([key, value]) => {
-        store.set(key, value);
+        if (!MACHINE_KEYS.includes(key)) store.set(key, value);
+      });
+      machineValues.forEach(([key, value]) => {
+        if (value !== undefined) store.set(key, value);
       });
 
       const customResult = restoreCustomFiles(backup.customFiles);

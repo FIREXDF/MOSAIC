@@ -1297,6 +1297,25 @@
       "confirm": "Assign",
       "assigning": "Assigning..."
     },
+    "hardwareReport": {
+      "title": "Help improve MOSAIC",
+      "message": "Would you like to tell us which version of MOSAIC you use, and on what kind of PC? It helps us know what to support.",
+      "privacy": "No name, no email, no files. Just a random ID.",
+      "updates": "If you accept, this is sent again once after each MOSAIC update. You can turn it off at any time in Settings > Analytics.",
+      "reenable": "Analytics are currently off. Accepting turns them back on, including crash reports.",
+      "decline": "No thanks",
+      "send": "Send",
+      "summaryTitle": "What will be sent",
+      "summary": "Here is everything in the report. Nothing is sent until you confirm.",
+      "confirm": "Confirm and send",
+      "version": "MOSAIC version",
+      "os": "System",
+      "cpu": "Processor",
+      "gpu": "Graphics card",
+      "ram": "Memory",
+      "locale": "Language",
+      "id": "Random ID"
+    },
     "betaNotice": {
       "title": "Beta version",
       "message": "You're using MOSAIC {{version}}, a beta version. Expect bugs and unfinished features. Don't hesitate to send us your feedback, it really helps us improve the app!",
@@ -1695,6 +1714,8 @@
     "useAnyway": "Use anyway"
   },
   "toasts": {
+    "hardwareReportSent": "Report sent, thank you!",
+    "hardwareReportLater": "Could not send the report. MOSAIC will try again at the next launch.",
     "functionNotAvailable": "Function not available",
     "failedToSelectFile": "Failed to select file",
     "stageSourceImported": "Stage source imported",

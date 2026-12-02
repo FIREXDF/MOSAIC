@@ -191,6 +191,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
 
     await window.modInfoManager?.checkForUpdates();
+    await askHardwareReportOnce();
   }, 5000);
 });
 
@@ -239,6 +240,108 @@ function openSettingsTab(tab: string, scrollToId?: string) {
       }, 150);
     }
   }, 150);
+}
+
+async function askHardwareReportOnce() {
+  const api = window.electronAPI;
+  if (!api || !window.modalManager?.showCustomModal) return;
+  if (!window.startupSplashManager?.isStartupLaunch()) return;
+  if (await api.store.get('tutorial.guideProgress')) return;
+  if ((await api.store.get('hardwareReportConsent')) != null) return;
+
+  const analyticsEnabled = await api.getAnalyticsEnabled();
+  const report = await api.getHardwareReportPreview();
+  const modalOpen = Array.from(
+    document.querySelectorAll<HTMLElement>('.modal'),
+  ).some((modal) => ['block', 'flex'].includes(modal.style.display));
+  if (modalOpen) return;
+
+  await api.store.set('hardwareReportConsent', false);
+
+  const t = (key: string) =>
+    window.i18n?.t?.(`modals.hardwareReport.${key}`) || key;
+
+  const showSummary = () => {
+    const body = document.createElement('div');
+    const intro = document.createElement('p');
+    intro.textContent = t('summary');
+    const list = document.createElement('ul');
+    list.className = 'text-file-notice-list';
+    const rows: [string, string][] = [
+      ['version', report.app_version],
+      ['os', `${report.os} (${report.arch})`],
+      ['cpu', report.cpu],
+      ['gpu', report.gpu],
+      ['ram', `${report.ram_gb} GB`],
+      ['locale', report.locale],
+      ['id', report.id],
+    ];
+    rows.forEach(([key, value]) => {
+      const item = document.createElement('li');
+      const label = document.createElement('strong');
+      label.textContent = `${t(key)}: `;
+      item.append(label, value);
+      list.appendChild(item);
+    });
+    body.append(intro, list);
+
+    window.modalManager.showCustomModal({
+      id: 'hardware-report-summary',
+      title: t('summaryTitle'),
+      body,
+      clickOverlayToClose: false,
+      buttons: [
+        { text: window.i18n?.t?.('common.cancel') || 'Cancel', type: 'cancel' },
+        {
+          text: t('confirm'),
+          type: 'primary',
+          onClick: () => {
+            void api.acceptHardwareReport().then((sent: boolean) => {
+              const toggle =
+                document.querySelector<HTMLInputElement>('#analytics-enabled');
+              if (toggle) toggle.checked = true;
+              if (sent) {
+                window.toastManager?.success('toasts.hardwareReportSent');
+              } else {
+                window.toastManager?.error('toasts.hardwareReportLater');
+              }
+            });
+          },
+        },
+      ],
+    });
+  };
+
+  const body = document.createElement('div');
+  const keys = ['message', 'privacy', 'updates'];
+  if (!analyticsEnabled) keys.push('reenable');
+  keys.forEach((key) => {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = t(key);
+    if (['updates', 'reenable'].includes(key)) paragraph.className = 'modal-hint';
+    body.appendChild(paragraph);
+  });
+
+  let accepted = false;
+  window.modalManager.showCustomModal({
+    id: 'hardware-report',
+    title: t('title'),
+    body,
+    clickOverlayToClose: false,
+    onClose: () => {
+      if (accepted) showSummary();
+    },
+    buttons: [
+      { text: t('decline'), type: 'cancel' },
+      {
+        text: t('send'),
+        type: 'primary',
+        onClick: () => {
+          accepted = true;
+        },
+      },
+    ],
+  });
 }
 
 async function showBetaNoticeOnce() {
