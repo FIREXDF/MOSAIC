@@ -119,7 +119,10 @@ window.addEventListener('DOMContentLoaded', async () => {
   window.electronAPI
     ?.getAppVersion?.()
     .then((info) => {
-      const channel = /-(alpha|beta)/i.exec(info?.version || '')?.[1];
+      const channel =
+        info?.isPackaged === false
+          ? 'dev'
+          : /-(alpha|beta)/i.exec(info?.version || '')?.[1];
       if (channel) {
         document
           .getElementById(`titlebar-${channel.toLowerCase()}-badge`)

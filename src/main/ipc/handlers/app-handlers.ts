@@ -151,6 +151,7 @@ const AppHandlers = {
   ['get-app-version']: async (common: BaseHandlerArg) => {
     return {
       version: app.getVersion(),
+      isPackaged: app.isPackaged,
       name: app.getName(),
       electronVersion: process.versions.electron,
       nodeVersion: process.versions.node,

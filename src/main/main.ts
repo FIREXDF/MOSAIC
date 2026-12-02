@@ -361,7 +361,11 @@ if (!gotTheLock) {
   });
 
   app.whenReady().then(async () => {
-    app.setAppUserModelId('com.shatteredchaos.mosaic');
+    app.setAppUserModelId(
+      app.isPackaged
+        ? 'com.shatteredchaos.mosaic'
+        : 'com.shatteredchaos.mosaic.dev',
+    );
     setupWebUsbPermissions();
     registerAllHandlers(ipcMain, () => discordRPC);
 
