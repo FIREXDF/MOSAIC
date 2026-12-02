@@ -751,24 +751,11 @@ const ModHandlers = {
         await SlotChanger.backupMod(modPath);
       }
 
-      await SlotChanger.removeSlots(modPath, deletedSlots, pathData);
-
-      for (const [fighterName, slots] of deletedSlots) {
-        for (const slot of slots) {
-          const fighterAssignments = slotAssignments.get(fighterName);
-
-          if (fighterAssignments) {
-            fighterAssignments.delete(slot);
-          }
-        }
-      }
-
-      await SlotChanger.changeSlots(
+      await SlotChanger.applySlotChanges(
         modPath,
-        slotAssignments,
         pathData,
-        {},
-        true,
+        slotAssignments,
+        deletedSlots,
         options.configMode,
       );
 
@@ -776,6 +763,27 @@ const ModHandlers = {
     } catch (error) {
       handleError(error, 'change-slots');
       return createErrorResponse(ErrorCodes.MOD_SAVE_ERROR, error.message);
+    }
+  },
+
+  ['preview-slot-config']: async (
+    common: BaseHandlerArg,
+    modPath: string,
+    pathData: PathData,
+    slotAssignments: Map<string, Map<string, string>>,
+    deletedSlots: Map<string, Set<string>>,
+  ): HandlerResponse<{ config: string }> => {
+    try {
+      const config = await SlotChanger.previewRegeneratedConfig(
+        modPath,
+        pathData,
+        slotAssignments,
+        deletedSlots,
+      );
+      return { success: true, config };
+    } catch (error) {
+      handleError(error, 'preview-slot-config');
+      return createErrorResponse(ErrorCodes.MOD_READ_ERROR, error.message);
     }
   },
 

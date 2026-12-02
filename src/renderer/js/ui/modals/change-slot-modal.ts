@@ -69,15 +69,35 @@ export {};
     manager,
     id: string,
     title: string,
-    message: string,
-    buttons: Array<{ text: string; type: string; onSelect?: () => void }>,
-  ) {
+    message: string | HTMLElement,
+    buttons: Array<{
+      id?: string;
+      text: string;
+      type: string;
+      onSelect?: () => void;
+      menu?: { text: string; icon: string; onSelect: () => void };
+    }>,
+  ): HTMLElement {
     const editorModal =
       document.querySelector<HTMLElement>('#change-slot-modal');
     if (editorModal) {
       editorModal.inert = true;
       editorModal.setAttribute('aria-hidden', 'true');
     }
+
+    const closeAlert = (onSelect?: () => void) => {
+      manager.closeModal(modal, {
+        skipHideOverlay: true,
+        onModalClosed: () => {
+          modal.remove();
+          if (editorModal) {
+            editorModal.inert = false;
+            editorModal.removeAttribute('aria-hidden');
+          }
+          onSelect?.();
+        },
+      });
+    };
 
     const modal = manager.showCustomModal({
       id,
@@ -86,25 +106,117 @@ export {};
       clickOverlayToClose: false,
       escapeToClose: false,
       buttons: buttons.map((button) => ({
+        id: button.id,
         text: button.text,
         type: button.type,
         closeOnClick: false,
         onClick: () => {
-          manager.closeModal(modal, {
-            skipHideOverlay: true,
-            onModalClosed: () => {
-              modal.remove();
-              if (editorModal) {
-                editorModal.inert = false;
-                editorModal.removeAttribute('aria-hidden');
-              }
-              button.onSelect?.();
-            },
-          });
+          closeAlert(button.onSelect);
           return false;
         },
       })),
     });
+
+    const footerButtons = Array.from<HTMLElement>(
+      modal.querySelectorAll('.modal-footer > .modal-btn'),
+    );
+    buttons.forEach(({ menu }, index) => {
+      if (!menu) return;
+
+      const group = document.createElement('div');
+      group.className = 'marketplace-install-group slot-config-generate-group';
+      footerButtons[index].replaceWith(group);
+
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'marketplace-card-version-btn';
+      toggle.setAttribute('aria-haspopup', 'menu');
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.setAttribute(
+        'aria-label',
+        translate('modals.changeSlot.moreGenerateOptions'),
+      );
+      toggle.innerHTML = '<i class="bi bi-chevron-down"></i>';
+
+      const menuElement = document.createElement('div');
+      menuElement.className = 'marketplace-version-menu';
+      menuElement.setAttribute('role', 'menu');
+      menuElement.hidden = true;
+
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'marketplace-version-menu-item';
+      item.setAttribute('role', 'menuitem');
+      item.innerHTML = `<i class="bi ${menu.icon}"></i>`;
+      const label = document.createElement('span');
+      label.textContent = menu.text;
+      item.appendChild(label);
+      menuElement.appendChild(item);
+
+      const setOpen = (open: boolean) => {
+        menuElement.hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+      };
+      toggle.addEventListener('click', () => setOpen(menuElement.hidden));
+      item.addEventListener('click', () => {
+        setOpen(false);
+        closeAlert(menu.onSelect);
+      });
+      modal.addEventListener('click', (event) => {
+        if (!group.contains(event.target as Node)) setOpen(false);
+      });
+
+      group.append(footerButtons[index], toggle, menuElement);
+    });
+
+    return modal;
+  }
+
+  function createConfigPreview(): HTMLPreElement {
+    const preview = document.createElement('pre');
+    preview.className = 'slot-config-preview';
+    preview.tabIndex = 0;
+    preview.textContent = translate('common.loading');
+    return preview;
+  }
+
+  async function showConfigPreview(manager) {
+    const preview = createConfigPreview();
+
+    const modal = showSlotAlert(
+      manager,
+      'change-slot-preview-modal',
+      translate('modals.changeSlot.previewTitle'),
+      preview,
+      [
+        { text: translate('common.cancel'), type: 'cancel' },
+        {
+          id: 'change-slot-preview-generate',
+          text: translate('modals.changeSlot.configModeRegenerate'),
+          type: 'primary',
+          onSelect: () => manager.confirmChangeSlots('regenerate'),
+        },
+      ],
+    );
+    const generateButton = modal.querySelector<HTMLButtonElement>(
+      '#change-slot-preview-generate',
+    )!;
+    generateButton.disabled = true;
+
+    const result = await window.electronAPI.previewSlotConfig(
+      manager.currentMod.path,
+      manager.pathData,
+      manager.slotAssignments,
+      manager.deletedSlots,
+    );
+    if (result.success) {
+      preview.textContent = result.config;
+      generateButton.disabled = false;
+    } else {
+      preview.textContent = translate('modals.changeSlot.previewFailed', {
+        error: result.error,
+      });
+    }
   }
 
   function countAffectedEntries(
@@ -220,6 +332,26 @@ export {};
     return characterInfo?.name || fighterNameOrGroup;
   }
 
+  M.prototype.showCurrentSlotConfig = async function () {
+    const preview = createConfigPreview();
+    showSlotAlert(
+      this,
+      'change-slot-preview-modal',
+      translate('modals.changeSlot.currentConfigTitle'),
+      preview,
+      [{ text: translate('common.close'), type: 'cancel' }],
+    );
+
+    const result = await window.electronAPI.readCustomFile(
+      `${this.currentMod.path}/config.json`,
+    );
+    preview.textContent = result.success
+      ? result.content
+      : translate('modals.changeSlot.currentConfigFailed', {
+          error: result.error,
+        });
+  };
+
   M.prototype.openChangeSlotModal = function (mod, modData, callback) {
     // Every opening is a new editing session. Do not carry deletions or slot
     // usage state over from the previously opened mod.
@@ -259,6 +391,10 @@ export {};
     const container = document.querySelector<HTMLElement>(
       '#slot-list-container',
     );
+
+    const viewConfigButton =
+      document.querySelector<HTMLButtonElement>('#view-slot-config');
+    if (viewConfigButton) viewConfigButton.hidden = !modData.hasConfigJson;
 
     if (modal && container) {
       modal.classList.remove('closing');
@@ -1447,6 +1583,11 @@ export {};
             text: translate('modals.changeSlot.configModeRegenerate'),
             type: 'primary',
             onSelect: () => this.confirmChangeSlots('regenerate'),
+            menu: {
+              text: translate('modals.changeSlot.previewBeforeGenerate'),
+              icon: 'bi-eye',
+              onSelect: () => showConfigPreview(this),
+            },
           },
         ],
       );

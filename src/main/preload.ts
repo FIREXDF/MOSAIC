@@ -160,6 +160,7 @@ const electronAPI = {
   relaunchApp: invokeAppHandler('relaunch-app'),
   scanMod: invokeModHandler('scan-mod'),
   changeSlots: invokeModHandler('change-slots'),
+  previewSlotConfig: invokeModHandler('preview-slot-config'),
   hasSlotBackup: invokeModHandler('has-slot-backup'),
   restoreSlotBackup: invokeModHandler('restore-slot-backup'),
   isSoundMod: invokeModHandler('is-sound-mod'),

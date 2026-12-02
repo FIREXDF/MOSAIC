@@ -1,3 +1,5 @@
+import { promises as fsp } from 'node:fs';
+import os from 'os';
 import path from 'path';
 import * as fse from 'fs-extra';
 import { XMLParser } from 'fast-xml-parser';
@@ -658,6 +660,70 @@ export class SlotChanger {
     }
 
     return deletedPaths;
+  }
+
+  static async applySlotChanges(
+    modPath: string,
+    pathData: PathData,
+    slotAssignments: Map<string, Map<string, string>>,
+    deletedSlots: Map<string, Set<string>>,
+    configMode?: ConfigMode,
+  ) {
+    await this.removeSlots(modPath, deletedSlots, pathData);
+
+    for (const [fighterName, slots] of deletedSlots) {
+      for (const slot of slots) {
+        slotAssignments.get(fighterName)?.delete(slot);
+      }
+    }
+
+    await this.changeSlots(
+      modPath,
+      slotAssignments,
+      pathData,
+      {},
+      true,
+      configMode,
+    );
+  }
+
+  static async previewRegeneratedConfig(
+    modPath: string,
+    pathData: PathData,
+    slotAssignments: Map<string, Map<string, string>>,
+    deletedSlots: Map<string, Set<string>>,
+  ): Promise<string> {
+    const previewPath = await fse.mkdtemp(
+      path.join(os.tmpdir(), 'mosaic-config-preview-'),
+    );
+
+    try {
+      const entries = await fsp.readdir(modPath, {
+        recursive: true,
+        withFileTypes: true,
+      });
+      for (const entry of entries) {
+        const target = path.join(
+          previewPath,
+          path.relative(modPath, path.join(entry.parentPath, entry.name)),
+        );
+        if (entry.isDirectory()) await fse.ensureDir(target);
+        else await fse.outputFile(target, '');
+      }
+
+      const configPath = path.join(previewPath, 'config.json');
+      await fse.copy(path.join(modPath, 'config.json'), configPath);
+      await this.applySlotChanges(
+        previewPath,
+        pathData,
+        slotAssignments,
+        deletedSlots,
+        'regenerate',
+      );
+      return await ModFileOperations.readModFile(configPath);
+    } finally {
+      await fse.remove(previewPath);
+    }
   }
 
   static buildMsgNameEntries(

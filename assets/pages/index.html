@@ -577,6 +577,15 @@
           Cancel
         </button>
         <button
+          id="view-slot-config"
+          class="modal-btn modal-btn-cancel"
+          onclick="window.modalManager.showCurrentSlotConfig()"
+          data-i18n="modals.changeSlot.viewCurrentConfig"
+          hidden
+        >
+          View config.json
+        </button>
+        <button
           id="confirm-change-slots"
           class="modal-btn modal-btn-primary"
           onclick="window.modalManager.confirmChangeSlots()"
