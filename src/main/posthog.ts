@@ -3,6 +3,7 @@ import { app } from 'electron';
 import store from './store/store';
 import * as crypto from 'crypto';
 import * as os from 'os';
+import { maskUserPaths } from './utils/mask-user-paths';
 
 const POSTHOG_API_KEY = 'phc_pUseDLhd2V6C8Dv2ASg8Awx76S1AdI2Lzi2DiaieHEJ';
 const POSTHOG_HOST = 'https://eu.i.posthog.com';
@@ -36,6 +37,10 @@ export function initPosthog(): void {
       flushAt: 5,
       flushInterval: 10000,
       enableExceptionAutocapture: true,
+      before_send: (event) => {
+        if (!event || !isAnalyticsEnabled()) return null;
+        return { ...event, properties: maskUserPaths(event.properties) };
+      },
     });
 
     distinctId = getDistinctId();
