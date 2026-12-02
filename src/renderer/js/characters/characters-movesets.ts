@@ -98,6 +98,17 @@ class CharactersMovesetsSection {
     this.manager.isRefreshingMovesets = true;
     this.renderMovesetRefreshNotice();
 
+    const browserView = document.querySelector<HTMLElement>(
+      '#characters-browser-view',
+    );
+    if (browserView) {
+      this.manager.switchCharacterView(
+        this.manager.getActiveCharacterSubview(),
+        browserView,
+        'back',
+      );
+    }
+
     try {
       await this.manager.incrementalRefreshPromise;
       await this.manager.refresh();
