@@ -54,7 +54,7 @@ class SettingsManager {
       switchDriveLetter: null,
       conflictDetectionEnabled: true,
       nroLimitCheckEnabled: true,
-      slotCountCheckEnabled: true,
+      slotCountCheckEnabled: false,
       libraryPathValidationEnabled: true,
       conflictWhitelistPatterns: [],
       ignoredConflictPaths: [],
@@ -1852,7 +1852,7 @@ class SettingsManager {
     );
     if (slotCountCheckCheckbox) {
       slotCountCheckCheckbox.checked =
-        this.settings.slotCountCheckEnabled !== false;
+        this.settings.slotCountCheckEnabled === true;
     }
   }
 
@@ -2243,7 +2243,7 @@ class SettingsManager {
         'nroLimitCheckEnabled',
       );
       const slotCountCheckEnabled = await window.electronAPI.store.get(
-        'slotCountCheckEnabled',
+        'slotCountCheckOptIn',
       );
       const libraryPathValidationEnabled = await window.electronAPI.store.get(
         'libraryPathValidationEnabled',
@@ -2335,7 +2335,7 @@ class SettingsManager {
         switchDriveLetter: switchDriveLetter || null,
         conflictDetectionEnabled: conflictDetectionEnabled !== false,
         nroLimitCheckEnabled: nroLimitCheckEnabled !== false,
-        slotCountCheckEnabled: slotCountCheckEnabled !== false,
+        slotCountCheckEnabled: slotCountCheckEnabled === true,
         libraryPathValidationEnabled: libraryPathValidationEnabled !== false,
         ignoredConflictPaths: Array.isArray(ignoredConflictPaths)
           ? ignoredConflictPaths
@@ -2403,7 +2403,7 @@ class SettingsManager {
         switchDriveLetter: null,
         conflictDetectionEnabled: true,
         nroLimitCheckEnabled: true,
-        slotCountCheckEnabled: true,
+        slotCountCheckEnabled: false,
         libraryPathValidationEnabled: true,
         ignoredConflictPaths: [],
         autoCheckPluginUpdates: false,
@@ -2472,7 +2472,7 @@ class SettingsManager {
         switchDriveLetter: this.settings.switchDriveLetter,
         conflictDetectionEnabled: this.settings.conflictDetectionEnabled,
         nroLimitCheckEnabled: this.settings.nroLimitCheckEnabled,
-        slotCountCheckEnabled: this.settings.slotCountCheckEnabled,
+        slotCountCheckOptIn: this.settings.slotCountCheckEnabled,
         libraryPathValidationEnabled:
           this.settings.libraryPathValidationEnabled !== false,
         autoCheckPluginUpdates: this.settings.autoCheckPluginUpdates,

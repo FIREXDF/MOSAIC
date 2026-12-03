@@ -75,6 +75,13 @@
   color: #a78bfa;
 }
 
+.experimental-badge {
+  border-color: var(--warning-color);
+  background: var(--warning-color);
+  color: #1a1a1a;
+  flex-shrink: 0;
+}
+
 .version {
   color: var(--danger-color);
   font-weight: 700;

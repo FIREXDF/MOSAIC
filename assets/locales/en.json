@@ -1043,7 +1043,8 @@
       "message": "Some active mods set a slot count lower than the slots installed, so those skins do not show in game. MOSAIC can raise the slot count in these mods.",
       "item": "{{fighter}}: slot count {{current}}, needs {{expected}}",
       "missing": "not set",
-      "fix": "Fix slot counts"
+      "fix": "Fix slot counts",
+      "disable": "Disable this check"
     },
     "nroLimit": {
       "title": "NRO limit exceeded",
@@ -1365,6 +1366,7 @@
     "close": "Close"
   },
   "common": {
+    "experimental": "Experimental",
     "yes": "Yes",
     "no": "No",
     "ok": "OK",

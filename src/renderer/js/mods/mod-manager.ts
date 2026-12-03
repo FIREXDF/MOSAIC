@@ -2268,7 +2268,7 @@ class ModManager {
 
   async checkSlotCounts(force = false) {
     if (!this.modsPath || !window.electronAPI?.checkSlotCounts) return;
-    if (window.settingsManager?.settings.slotCountCheckEnabled === false) {
+    if (window.settingsManager?.settings.slotCountCheckEnabled !== true) {
       return;
     }
 
@@ -2340,7 +2340,7 @@ class ModManager {
 
     body.appendChild(list);
 
-    window.modalManager.showCustomModal({
+    const modal = window.modalManager.showCustomModal({
       id: 'slot-count-warning-modal',
       title: t('modals.slotCount.title'),
       body,
@@ -2357,6 +2357,23 @@ class ModManager {
         },
       ],
     });
+
+    const badge = document.createElement('span');
+    badge.className = 'beta-badge experimental-badge';
+    badge.textContent = t('common.experimental');
+    modal.querySelector('.modal-header h3')?.appendChild(badge);
+
+    const disableButton = document.createElement('button');
+    disableButton.type = 'button';
+    disableButton.className = 'input-btn';
+    disableButton.innerHTML = `<i class="bi bi-gear"></i><span>${t('modals.slotCount.disable')}</span>`;
+    disableButton.addEventListener('click', async () => {
+      modal.querySelector<HTMLElement>('.modal-btn-cancel')?.click();
+      await window.settingsManager?.setSetting('slotCountCheckEnabled', false);
+      window.settingsManager?.updateSlotCountCheckUI();
+      openSettingsTab('diagnostics', 'slot-count-check-enabled');
+    });
+    modal.querySelector('.modal-header')?.appendChild(disableButton);
   }
 
   async fixSlotCounts() {
