@@ -1,3 +1,49 @@
+function showTutorialEmulatorPath(
+  ctx: TutorialStepContext,
+  statusDiv: HTMLElement,
+  emulator: 'yuzu' | 'ryujinx',
+  label: string,
+  detectedPath: string | null,
+): void {
+  statusDiv.innerHTML = `
+        <div class="tutorial-box-success">
+            <div class="tutorial-row-between-spaced">
+                <div class="tutorial-row">
+                    <i class="bi bi-check-circle-fill tutorial-icon-success"></i>
+                    <div>
+                        <strong class="tutorial-label">${label}</strong>
+                        ${detectedPath ? `<span class="tutorial-path">${detectedPath}</span>` : ''}
+                    </div>
+                </div>
+                <button id="wrong-${emulator}-path-btn" class="tutorial-btn-warning">
+                    Wrong path?
+                </button>
+            </div>
+        </div>
+    `;
+
+  statusDiv
+    .querySelector<HTMLElement>(`#wrong-${emulator}-path-btn`)
+    ?.addEventListener('click', async () => {
+      const path = await window.tutorialAPI.selectFolder();
+      if (!path) return;
+
+      await window.tutorialAPI.store.set(`tutorial.${emulator}Path`, path);
+      showTutorialEmulatorPath(
+        ctx,
+        statusDiv,
+        emulator,
+        `Selected: ${path}`,
+        null,
+      );
+      void ctx.warnIfEmulatorExe(
+        statusDiv,
+        path,
+        emulator === 'yuzu' ? 'sdmc' : 'sdcard',
+      );
+    });
+}
+
 function createTutorialEmulatorSteps(ctx: TutorialStepContext): TutorialStep[] {
   return [
     {
@@ -130,17 +176,13 @@ function createTutorialEmulatorSteps(ctx: TutorialStepContext): TutorialStep[] {
                     'tutorial.yuzuPath',
                     candidate.path,
                   );
-                  statusDiv!.innerHTML = `
-                            <div class="tutorial-box-success">
-                                <div class="tutorial-row">
-                                    <i class="bi bi-check-circle-fill tutorial-icon-success"></i>
-                                    <div>
-                                        <strong class="tutorial-label">${candidate.name} selected</strong>
-                                        <span class="tutorial-path">${candidate.path}</span>
-                                    </div>
-                                </div>
-                            </div>
-                        `;
+                  showTutorialEmulatorPath(
+                    ctx,
+                    statusDiv!,
+                    'yuzu',
+                    `${candidate.name} selected`,
+                    candidate.path,
+                  );
                   if (nextBtn) {
                     nextBtn.style.opacity = '1';
                     nextBtn.style.pointerEvents = 'auto';
@@ -155,69 +197,13 @@ function createTutorialEmulatorSteps(ctx: TutorialStepContext): TutorialStep[] {
               'tutorial.yuzuPath',
               result.path,
             );
-            statusDiv!.innerHTML = `
-                    <div class="tutorial-box-success">
-                        <div class="tutorial-row-between-spaced">
-                            <div class="tutorial-row">
-                                <i class="bi bi-check-circle-fill tutorial-icon-success"></i>
-                                <div>
-                                    <strong class="tutorial-label">Yuzu Found</strong>
-                                    <span class="tutorial-path">${result.path}</span>
-                                </div>
-                            </div>
-                            <button id="wrong-yuzu-path-btn" class="tutorial-btn-warning">
-                                Wrong path?
-                            </button>
-                        </div>
-                    </div>
-                `;
-
-            document
-              .querySelector<HTMLElement>('#wrong-yuzu-path-btn')
-              ?.addEventListener('click', async () => {
-                const path = await window.tutorialAPI.selectFolder();
-                if (path) {
-                  await window.tutorialAPI.store.set('tutorial.yuzuPath', path);
-                  statusDiv!.innerHTML = `
-                            <div class="tutorial-box-success">
-                                <div class="tutorial-row-between">
-                                    <div class="tutorial-row">
-                                        <i class="bi bi-check-circle-fill tutorial-icon-success"></i>
-                                        <div>
-                                            <strong class="tutorial-label">Selected: ${path}</strong>
-                                        </div>
-                                    </div>
-                                    <button id="wrong-yuzu-path-btn-2" class="tutorial-btn-warning-plain">
-                                        Wrong path?
-                                    </button>
-                                </div>
-                            </div>
-                        `;
-                  void ctx.warnIfEmulatorExe(statusDiv!, path, 'sdmc');
-                  document
-                    .querySelector<HTMLElement>('#wrong-yuzu-path-btn-2')
-                    ?.addEventListener('click', async () => {
-                      const path2 = await window.tutorialAPI.selectFolder();
-                      if (path2) {
-                        await window.tutorialAPI.store.set(
-                          'tutorial.yuzuPath',
-                          path2,
-                        );
-                        statusDiv!.innerHTML = `
-                                    <div class="tutorial-box-success">
-                                        <div class="tutorial-row">
-                                            <i class="bi bi-check-circle-fill tutorial-icon-success"></i>
-                                            <div>
-                                                <strong class="tutorial-label">Selected: ${path2}</strong>
-                                            </div>
-                                        </div>
-                                    </div>
-                                `;
-                        void ctx.warnIfEmulatorExe(statusDiv!, path2, 'sdmc');
-                      }
-                    });
-                }
-              });
+            showTutorialEmulatorPath(
+              ctx,
+              statusDiv!,
+              'yuzu',
+              'Yuzu Found',
+              result.path,
+            );
 
             if (nextBtn) {
               nextBtn.style.opacity = '1';
@@ -239,16 +225,13 @@ function createTutorialEmulatorSteps(ctx: TutorialStepContext): TutorialStep[] {
                 const path = await window.tutorialAPI.selectFolder();
                 if (path) {
                   await window.tutorialAPI.store.set('tutorial.yuzuPath', path);
-                  statusDiv!.innerHTML = `
-                            <div class="tutorial-box-success">
-                                <div class="tutorial-row">
-                                    <i class="bi bi-check-circle-fill tutorial-icon-success"></i>
-                                    <div>
-                                        <strong class="tutorial-label">Selected: ${path}</strong>
-                                    </div>
-                                </div>
-                            </div>
-                        `;
+                  showTutorialEmulatorPath(
+                    ctx,
+                    statusDiv!,
+                    'yuzu',
+                    `Selected: ${path}`,
+                    null,
+                  );
                   void ctx.warnIfEmulatorExe(statusDiv!, path, 'sdmc');
                   if (nextBtn) {
                     nextBtn.style.opacity = '1';
@@ -520,72 +503,13 @@ function createTutorialEmulatorSteps(ctx: TutorialStepContext): TutorialStep[] {
               'tutorial.ryujinxPath',
               result.path,
             );
-            statusDiv!.innerHTML = `
-                    <div class="tutorial-box-success">
-                        <div class="tutorial-row-between-spaced">
-                            <div class="tutorial-row">
-                                <i class="bi bi-check-circle-fill tutorial-icon-success"></i>
-                                <div>
-                                    <strong class="tutorial-label">Ryujinx Found</strong>
-                                    <span class="tutorial-path">${result.path}</span>
-                                </div>
-                            </div>
-                            <button id="wrong-ryujinx-path-btn" class="tutorial-btn-warning">
-                                Wrong path?
-                            </button>
-                        </div>
-                    </div>
-                `;
-
-            document
-              .querySelector<HTMLElement>('#wrong-ryujinx-path-btn')
-              ?.addEventListener('click', async () => {
-                const path = await window.tutorialAPI.selectFolder();
-                if (path) {
-                  await window.tutorialAPI.store.set(
-                    'tutorial.ryujinxPath',
-                    path,
-                  );
-                  statusDiv!.innerHTML = `
-                            <div class="tutorial-box-success">
-                                <div class="tutorial-row-between">
-                                    <div class="tutorial-row">
-                                        <i class="bi bi-check-circle-fill tutorial-icon-success"></i>
-                                        <div>
-                                            <strong class="tutorial-label">Selected: ${path}</strong>
-                                        </div>
-                                    </div>
-                                    <button id="wrong-ryujinx-path-btn-2" class="tutorial-btn-warning-plain">
-                                        Wrong path?
-                                    </button>
-                                </div>
-                            </div>
-                        `;
-                  void ctx.warnIfEmulatorExe(statusDiv!, path, 'sdcard');
-                  document
-                    .querySelector<HTMLElement>('#wrong-ryujinx-path-btn-2')
-                    ?.addEventListener('click', async () => {
-                      const path2 = await window.tutorialAPI.selectFolder();
-                      if (path2) {
-                        await window.tutorialAPI.store.set(
-                          'tutorial.ryujinxPath',
-                          path2,
-                        );
-                        statusDiv!.innerHTML = `
-                                    <div class="tutorial-box-success">
-                                        <div class="tutorial-row">
-                                            <i class="bi bi-check-circle-fill tutorial-icon-success"></i>
-                                            <div>
-                                                <strong class="tutorial-label">Selected: ${path2}</strong>
-                                            </div>
-                                        </div>
-                                    </div>
-                                `;
-                        void ctx.warnIfEmulatorExe(statusDiv!, path2, 'sdcard');
-                      }
-                    });
-                }
-              });
+            showTutorialEmulatorPath(
+              ctx,
+              statusDiv!,
+              'ryujinx',
+              'Ryujinx Found',
+              result.path,
+            );
 
             if (nextBtn) {
               nextBtn.style.opacity = '1';
@@ -610,16 +534,13 @@ function createTutorialEmulatorSteps(ctx: TutorialStepContext): TutorialStep[] {
                     'tutorial.ryujinxPath',
                     path,
                   );
-                  statusDiv!.innerHTML = `
-                            <div class="tutorial-box-success">
-                                <div class="tutorial-row">
-                                    <i class="bi bi-check-circle-fill tutorial-icon-success"></i>
-                                    <div>
-                                        <strong class="tutorial-label">Selected: ${path}</strong>
-                                    </div>
-                                </div>
-                            </div>
-                        `;
+                  showTutorialEmulatorPath(
+                    ctx,
+                    statusDiv!,
+                    'ryujinx',
+                    `Selected: ${path}`,
+                    null,
+                  );
                   void ctx.warnIfEmulatorExe(statusDiv!, path, 'sdcard');
                   if (nextBtn) {
                     nextBtn.style.opacity = '1';
