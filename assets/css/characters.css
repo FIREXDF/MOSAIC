@@ -2713,7 +2713,6 @@ body.no-animations .character-css-slots-table td.is-conflict {
 .settings-btn-action:hover {
   background: rgba(var(--accent-rgb), 0.15);
   border-color: rgba(var(--accent-rgb), 0.4);
-  transform: translateX(4px);
 }
 
 .settings-btn-action i:first-child {
@@ -2744,11 +2743,6 @@ body.no-animations .character-css-slots-table td.is-conflict {
   font-size: 20px;
   color: var(--accent-color);
   flex-shrink: 0;
-  transition: transform 0.3s ease;
-}
-
-.settings-btn-action:hover i:last-child {
-  transform: translateX(4px);
 }
 
 body.no-animations .settings-tab-content.active {

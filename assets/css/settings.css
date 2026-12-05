@@ -718,16 +718,14 @@
 .settings-btn-action:hover {
   background: rgba(var(--accent-rgb), 0.15);
   border-color: rgba(var(--accent-rgb), 0.4);
-  transform: translateX(4px);
 }
 
-.settings-btn-action + .settings-btn-action {
+.settings-section > .settings-btn-action + .settings-btn-action {
   margin-top: 12px;
 }
 
 .settings-btn-action:disabled {
   cursor: not-allowed;
-  transform: none;
 }
 
 #export-debug-report-btn.is-loading {
@@ -791,11 +789,6 @@ body.no-animations #export-debug-report-btn.is-loading > i:first-child {
   font-size: 20px;
   color: var(--accent-color);
   flex-shrink: 0;
-  transition: transform 0.3s ease;
-}
-
-.settings-btn-action:hover i:last-child {
-  transform: translateX(4px);
 }
 
 .config-restore-restart-overlay {
