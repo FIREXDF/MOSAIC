@@ -2,7 +2,7 @@ import { IpcMain } from 'electron';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
 import { promises as fs } from 'fs';
-import FTPClient from '../../../ftp-client';
+import FTPClient from '../../../transfer/ftp-client';
 import {
   handleError,
   createErrorResponse,
@@ -297,6 +297,12 @@ const SwitchTransferHandlers = {
               remoteItemPath,
               uploadOptions,
             );
+            if (item.remoteBasePath === remoteModsPath) {
+              await ftpClient.removeStaleEntries(
+                item.localPath,
+                remoteItemPath,
+              );
+            }
           } else {
             await ftpClient.uploadFile(
               item.localPath,
@@ -304,8 +310,6 @@ const SwitchTransferHandlers = {
               uploadOptions,
             );
           }
-
-          console.log(`Successfully processed ${item.kind}: ${item.itemName}`);
         } catch (modError) {
           console.error(`Error sending ${item.itemName}:`, modError);
           failedItems.push(
@@ -340,9 +344,7 @@ const SwitchTransferHandlers = {
 
       await ftpClient.disconnect();
 
-      console.log(
-        `Successfully copied ${copiedCount} files to Switch over FTP`,
-      );
+      console.log(`Copied ${copiedCount} files to Switch over FTP`);
       return { success: true, transferredCount: copiedCount };
     } catch (error) {
       handleError(error, 'send-mods-to-switch');
@@ -503,10 +505,6 @@ const MtpHandlers = {
 
 export type MtpHandlers = typeof MtpHandlers;
 
-/**
- * Register all IPC handlers related to Switch transfers.
- * @param {Electron.IpcMain} ipcMain - Electron IPC main instance
- */
 export function registerSwitchTransferHandlers(ipcMain: IpcMain) {
   const handlers = { ...SwitchTransferHandlers, ...MtpHandlers };
 

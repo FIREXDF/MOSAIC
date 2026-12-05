@@ -8,6 +8,16 @@ on:
       - main
   workflow_dispatch:
     inputs:
+      platform:
+        description: 'Platform to build'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - windows
+          - macos
+          - linux
       version_type:
         description: 'Version Type'
         required: true
@@ -32,10 +42,12 @@ jobs:
   build-and-release:
     name: Build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-26]
+        os: ${{ fromJSON(inputs.platform == 'windows' && '["windows-latest"]' || inputs.platform == 'macos' && '["macos-latest"]' || inputs.platform == 'linux' && '["ubuntu-24.04"]' || '["windows-latest","ubuntu-24.04","macos-latest"]') }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       CI: true
@@ -52,7 +64,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Verify Xcode toolchain
-        if: matrix.os == 'macos-26'
+        if: matrix.os == 'macos-latest'
         run: |
           xcodebuild -version
           xcrun actool --version
@@ -74,9 +86,13 @@ jobs:
           else
             node scripts/bump-version.js "$VERSION_TYPE" "$BASE_VERSION"
           fi
+      - name: Read final version
+        id: version
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Sign MSBTEditorCLI hosts (macOS)
-        if: matrix.os == 'macos-26'
+        if: matrix.os == 'macos-latest'
         run: |
           codesign --force --sign - tools/MSBTEditorCLI/osx-arm64/MSBTEditorCli tools/MSBTEditorCLI/osx-x64/MSBTEditorCli
           codesign --verify tools/MSBTEditorCLI/osx-arm64/MSBTEditorCli tools/MSBTEditorCLI/osx-x64/MSBTEditorCli
@@ -108,3 +124,19 @@ jobs:
             dist/*.yaml
           if-no-files-found: ignore
           retention-days: 3
+  release-downloads:
+    name: Add download links to the release
+    needs: build-and-release
+    if: always() && github.event_name != 'pull_request' && needs.build-and-release.outputs.version != ''
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Write the download grid
+        run: node scripts/release-downloads.js "v${{ needs.build-and-release.outputs.version }}"

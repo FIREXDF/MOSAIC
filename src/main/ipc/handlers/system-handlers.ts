@@ -2,7 +2,7 @@ import { shell, IpcMain } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
 import { spawn } from 'child_process';
-import { getProtocolHandler } from '../../main-protocol-setup';
+import { getProtocolHandler } from '../../protocol/main-protocol-setup';
 import {
   handleError,
   createErrorResponse,
@@ -11,7 +11,7 @@ import {
 import { PATHS, TEMP_FOLDERS } from '../../config';
 import { HandlerResponse } from '../../types/common';
 import { BaseHandlerArg, GenericHandler } from '../../types/common';
-import store from '../../store';
+import store from '../../store/store';
 import { openPathDetached } from '../../utils';
 import type { ChildProcess } from 'child_process';
 
@@ -75,7 +75,6 @@ const waitForProcessStart = (
       clearTimeout(timer);
       childProcess.off('error', onError);
       childProcess.off('exit', onExit);
-      childProcess.off('spawn', onSpawn);
     };
 
     const settle = (
@@ -94,15 +93,6 @@ const waitForProcessStart = (
       EMULATOR_START_TIMEOUT_MS,
     );
 
-    const onSpawn = () => {
-      if (childProcess.pid) {
-        console.log(
-          '[launch-emulator] Spawned emulator process PID:',
-          childProcess.pid,
-        );
-      }
-    };
-
     const onError = (error: Error) => {
       settle({ success: false, error: error.message });
     };
@@ -120,7 +110,6 @@ const waitForProcessStart = (
       settle({ success: false, error: `Emulator ${exitReason}` });
     };
 
-    childProcess.once('spawn', onSpawn);
     childProcess.once('error', onError);
     childProcess.once('exit', onExit);
   });
@@ -130,7 +119,10 @@ const SystemHandlers = {
   ['open-url']: async (common: BaseHandlerArg, url: string) => {
     try {
       if (!['http:', 'https:'].includes(new URL(url).protocol)) {
-        return createErrorResponse(ErrorCodes.INVALID_PATH, 'Only web links can be opened');
+        return createErrorResponse(
+          ErrorCodes.INVALID_PATH,
+          'Only web links can be opened',
+        );
       }
       await shell.openExternal(url);
       return { success: true };
@@ -373,13 +365,8 @@ const SystemHandlers = {
       if (!force && emulatorProcess && emulatorProcess.pid) {
         try {
           process.kill(emulatorProcess.pid, 0);
-          console.log(
-            '[launch-emulator] Emulator process is already running (PID:',
-            emulatorProcess.pid,
-            ')',
-          );
           return createErrorResponse(
-            'EMULATOR_ALREADY_RUNNING' as any,
+            ErrorCodes.EMULATOR_ALREADY_RUNNING,
             'emulator_already_running',
           );
         } catch {
@@ -418,8 +405,6 @@ const SystemHandlers = {
 
       console.log('[launch-emulator] Launching emulator:', emulatorType);
       console.log('[launch-emulator] Emulator path:', launchPath);
-      console.log('[launch-emulator] With game:', gamePath);
-      console.log('[launch-emulator] Fullscreen:', fullscreen);
 
       const args = getEmulatorArgs(emulatorType, gamePath, fullscreen);
 
@@ -431,12 +416,10 @@ const SystemHandlers = {
       emulatorProcess = childProcess;
 
       childProcess.on('exit', () => {
-        console.log('[launch-emulator] Emulator process exited');
         emulatorProcess = null;
       });
 
       childProcess.on('error', () => {
-        console.log('[launch-emulator] Emulator process error');
         emulatorProcess = null;
       });
 
@@ -492,7 +475,6 @@ const SystemHandlers = {
 
       const content = fs.readFileSync(localePath, 'utf8');
       const translations = JSON.parse(content);
-      console.log(`Locale loaded successfully: ${locale}`);
       return { success: true, translations };
     } catch (error) {
       handleError(error, 'load-locale');
@@ -535,10 +517,6 @@ const SystemHandlers = {
   },
 } as const;
 
-/**
- * Register all IPC handlers related to system operations
- * @param {Electron.IpcMain} ipcMain - Electron IPC main instance
- */
 export function registerSystemHandlers(ipcMain: IpcMain) {
   for (const channel of Object.keys(SystemHandlers)) {
     const handler = SystemHandlers[channel] as GenericHandler;

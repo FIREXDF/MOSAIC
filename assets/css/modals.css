@@ -14,9 +14,11 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  background: linear-gradient(135deg,
-      var(--border-color) 0%,
-      var(--bg-tertiary) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--border-color) 0%,
+    var(--bg-tertiary) 100%
+  );
   border: 1px solid var(--border-hover);
   border-radius: 16px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
@@ -28,6 +30,11 @@
   flex-direction: column;
   overflow: hidden;
   box-sizing: border-box;
+  --text-muted: #a8a8a8;
+}
+
+[data-theme='light'] .modal {
+  --text-muted: #5a5a5a;
 }
 
 /* A modal opened above another modal needs its own visual depth layer. */
@@ -84,9 +91,11 @@
 }
 
 .conflict-modal-header {
-  background: linear-gradient(135deg,
-      var(--accent-color) 0%,
-      var(--accent-hover) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--accent-color) 0%,
+    var(--accent-hover) 100%
+  );
   border-bottom: none;
   padding: 20px 24px;
   border-radius: 16px 16px 0 0;
@@ -488,9 +497,11 @@
   position: sticky;
   top: 0;
   z-index: 5;
-  background: linear-gradient(135deg,
-      var(--border-color) 0%,
-      var(--bg-tertiary) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--border-color) 0%,
+    var(--bg-tertiary) 100%
+  );
   padding: 12px 12px 12px 12px;
   margin: 0;
   color: var(--text-secondary);
@@ -637,7 +648,9 @@
   position: fixed;
   min-width: 210px;
   max-height: 232px;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
 }
 
 .slot-custom-select.open-up .custom-select-dropdown {
@@ -1102,4 +1115,75 @@ body.no-animations .context-menu {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: text;
+}
+
+.plugin-modal-intro {
+  margin-bottom: 15px;
+  color: var(--text-secondary);
+}
+
+.plugin-modal-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plugin-empty-icon {
+  margin-bottom: 16px;
+  font-size: 48px;
+  opacity: 0.3;
+}
+
+.plugin-version-choices {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.plugin-version-legend {
+  margin-bottom: 6px;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.plugin-version-option {
+  display: block;
+  padding: 16px;
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  border-radius: 12px;
+  background: rgba(var(--accent-rgb), 0.08);
+  cursor: pointer;
+}
+
+.plugin-version-option-recommended {
+  border-color: rgba(var(--success-color-rgb), 0.45);
+  background: rgba(var(--success-color-rgb), 0.1);
+}
+
+.plugin-version-option-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.plugin-version-badge {
+  color: var(--accent-color);
+  font-size: 12px;
+}
+
+.plugin-version-option-recommended .plugin-version-badge {
+  color: var(--success-color);
+}
+
+.plugin-version-option-text {
+  display: block;
+  margin: 8px 0 0 24px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
 }

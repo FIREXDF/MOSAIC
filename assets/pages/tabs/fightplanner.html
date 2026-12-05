@@ -36,12 +36,25 @@
       type="button"
       class="credits-become-member-btn"
       onclick="window.electronAPI.openUrl('https://discord.gg/KVjvEeAeXz')"
-      aria-label="Join the MOSAIC Discord"
+      aria-label="Join the Compages Works Discord"
       data-i18n-aria-label
       data-i18n="fightplanner.joinDiscord"
     >
       <i class="bi bi-discord" aria-hidden="true"></i>
-      <span data-i18n="fightplanner.joinDiscord">Join the MOSAIC Discord</span>
+      <span data-i18n="fightplanner.joinDiscord"
+        >Join the Compages Works Discord</span
+      >
+    </button>
+    <button
+      type="button"
+      class="credits-toggle-old-testers"
+      onclick="window.fightPlannerManager.showAiDisclosure()"
+      aria-haspopup="dialog"
+    >
+      <i class="bi bi-robot" aria-hidden="true"></i>
+      <span data-i18n="fightplanner.aiDisclosure.button"
+        >AI Usage Disclosure</span
+      >
     </button>
   </div>
 
@@ -169,8 +182,7 @@
         class="credits-supporters-message"
         data-i18n="fightplanner.supportersMessage"
       >
-        Thank you to everyone who supports MOSAIC and helps the project
-        grow.
+        Thank you to everyone who supports MOSAIC and helps the project grow.
       </p>
       <div class="credits-list credits-supporters-list">
         <div class="credits-person">
@@ -306,7 +318,14 @@
   </div>
 
   <div class="credits-footer">
-    <p data-i18n="fightplanner.madeBy">Made by Compages Works</p>
+    <p>
+      <span data-i18n="fightplanner.madeBy">Made by</span>
+      <a
+        href="https://compagesworks.github.io/"
+        onclick="event.preventDefault(); window.electronAPI.openUrl(this.href)"
+        >Compages Works</a
+      >
+    </p>
     <div class="version-info">
       <div class="version-detail">
         <span class="version-label" data-i18n="fightplanner.appVersion"

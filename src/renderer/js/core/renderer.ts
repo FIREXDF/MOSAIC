@@ -1,9 +1,9 @@
-// Global Renderer Error Tracking
 window.addEventListener('error', (event) => {
   console.error('[Renderer] Uncaught Error:', event.error || event.message);
   if (window.electronAPI && window.electronAPI.trackError) {
     const errorMsg = event.error ? event.error.message : event.message;
-    const errorStack = event.error && event.error.stack ? event.error.stack : '';
+    const errorStack =
+      event.error && event.error.stack ? event.error.stack : '';
     window.electronAPI.trackError(errorMsg, errorStack, {
       source: 'renderer_window_error',
       filename: event.filename,
@@ -15,8 +15,14 @@ window.addEventListener('error', (event) => {
 window.addEventListener('unhandledrejection', (event) => {
   console.error('[Renderer] Unhandled Rejection:', event.reason);
   if (window.electronAPI && window.electronAPI.trackError) {
-    const errorMsg = event.reason instanceof Error ? event.reason.message : String(event.reason);
-    const errorStack = event.reason instanceof Error && event.reason.stack ? event.reason.stack : '';
+    const errorMsg =
+      event.reason instanceof Error
+        ? event.reason.message
+        : String(event.reason);
+    const errorStack =
+      event.reason instanceof Error && event.reason.stack
+        ? event.reason.stack
+        : '';
     window.electronAPI.trackError(errorMsg, errorStack, {
       source: 'renderer_unhandled_rejection',
     });
@@ -65,11 +71,9 @@ async function switchTab(tabName) {
     await window.tabLoader.loadTabContent(tabName);
   }
 
-  // Use Animation Manager if available
   if (window.animationManager) {
     window.animationManager.animateTabSwitch(currentTab, selectedTab, tabName);
   } else {
-    // Fallback if Animation Manager isn't loaded for some reason
     if (selectedTab) {
       selectedTab.classList.add('active');
       selectedTab.style.display = 'flex';
@@ -91,9 +95,6 @@ async function switchTab(tabName) {
     activeButton.classList.add('active');
   }
 
-  console.log(`Switched to tab: ${tabName}`);
-
-  // Reapply theme after tab switch
   if (window.settingsManager) {
     const currentTheme = window.settingsManager.settings.theme || 'dark';
     window.settingsManager.applyTheme(currentTheme);
@@ -114,20 +115,27 @@ sidebarButtons.forEach((btn) => {
   });
 });
 
-const actionButtons = document.querySelectorAll<HTMLElement>('.action-btn');
-actionButtons.forEach((btn) => {
-  btn.addEventListener('click', () => {
-    console.log('Action button clicked:', btn.title);
-  });
-});
-
 window.addEventListener('DOMContentLoaded', async () => {
+  window.electronAPI
+    ?.getAppVersion?.()
+    .then((info) => {
+      const channel =
+        info?.isPackaged === false
+          ? 'dev'
+          : /-(alpha|beta)/i.exec(info?.version || '')?.[1];
+      if (channel) {
+        document
+          .getElementById(`titlebar-${channel.toLowerCase()}-badge`)
+          ?.removeAttribute('hidden');
+      }
+    })
+    .catch(() => {});
+
   if (window.HardwareConnectionManager && !window.hardwareConnectionManager) {
     window.hardwareConnectionManager = new window.HardwareConnectionManager();
     await window.hardwareConnectionManager.initialize();
   }
 
-  // Initialize Animation Manager
   if (window.animationManager) {
     window.animationManager.initialize();
   }
@@ -143,7 +151,9 @@ window.addEventListener('DOMContentLoaded', async () => {
   }
 
   const params = new URLSearchParams(window.location.search);
-  const guideProgress = await window.electronAPI?.store.get('tutorial.guideProgress');
+  const guideProgress = await window.electronAPI?.store.get(
+    'tutorial.guideProgress',
+  );
   if (params.get('postTutorialIntro') === 'true' || guideProgress) {
     setTimeout(() => window.tutorial?.showInApp?.(), 800);
   }
@@ -157,18 +167,23 @@ window.addEventListener('DOMContentLoaded', async () => {
       if (window.statusBarManager && tabId) {
         window.statusBarManager.updateStatus(tabId);
       } else {
-        console.warn('[Renderer] StatusBarManager missing or tabId invalid for active tab');
+        console.warn(
+          '[Renderer] StatusBarManager missing or tabId invalid for active tab',
+        );
       }
     } else {
       if (window.statusBarManager) {
         window.statusBarManager.updateStatus('tools');
       } else {
-        console.warn('[Renderer] StatusBarManager missing, cannot default to tools');
+        console.warn(
+          '[Renderer] StatusBarManager missing, cannot default to tools',
+        );
       }
     }
   }, 100);
 
   setTimeout(async () => {
+    await showBetaNoticeOnce();
     await window.remoteAnnouncementManager?.checkOnStartup?.();
 
     if (window.pluginManager && window.settingsManager) {
@@ -176,6 +191,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
 
     await window.modInfoManager?.checkForUpdates();
+    await askHardwareReportOnce();
   }, 5000);
 });
 
@@ -202,3 +218,198 @@ document.addEventListener('keydown', async (e) => {
     }
   }
 });
+
+function openSettingsTab(tab: string, scrollToId?: string) {
+  document
+    .querySelector<HTMLElement>('.sidebar-btn[data-tab="settings"]')
+    ?.click();
+  setTimeout(() => {
+    document
+      .querySelector<HTMLElement>(`.settings-tab-btn[data-settings-tab="${tab}"]`)
+      ?.click();
+    if (scrollToId) {
+      setTimeout(() => {
+        const target = document.getElementById(scrollToId);
+        const area = target?.closest<HTMLElement>('.settings-content-area');
+        if (!target || !area) return;
+        const offset =
+          target.getBoundingClientRect().top -
+          area.getBoundingClientRect().top -
+          (area.clientHeight - target.offsetHeight) / 2;
+        area.scrollBy({ top: offset, behavior: 'smooth' });
+      }, 150);
+    }
+  }, 150);
+}
+
+async function askHardwareReportOnce() {
+  const api = window.electronAPI;
+  if (!api || !window.modalManager?.showCustomModal) return;
+  if (!window.startupSplashManager?.isStartupLaunch()) return;
+  if (await api.store.get('tutorial.guideProgress')) return;
+  if ((await api.store.get('hardwareReportConsent')) != null) return;
+
+  const analyticsEnabled = await api.getAnalyticsEnabled();
+  const report = await api.getHardwareReportPreview();
+  const modalOpen = Array.from(
+    document.querySelectorAll<HTMLElement>('.modal'),
+  ).some((modal) => ['block', 'flex'].includes(modal.style.display));
+  if (modalOpen) return;
+
+  await api.store.set('hardwareReportConsent', false);
+
+  const t = (key: string) =>
+    window.i18n?.t?.(`modals.hardwareReport.${key}`) || key;
+
+  const showSummary = () => {
+    const body = document.createElement('div');
+    const intro = document.createElement('p');
+    intro.textContent = t('summary');
+    const list = document.createElement('ul');
+    list.className = 'text-file-notice-list';
+    const rows: [string, string][] = [
+      ['version', report.app_version],
+      ['os', `${report.os} (${report.arch})`],
+      ['cpu', report.cpu],
+      ['gpu', report.gpu],
+      ['ram', `${report.ram_gb} GB`],
+      ['locale', report.locale],
+      ['id', report.id],
+    ];
+    rows.forEach(([key, value]) => {
+      const item = document.createElement('li');
+      const label = document.createElement('strong');
+      label.textContent = `${t(key)}: `;
+      item.append(label, value);
+      list.appendChild(item);
+    });
+    body.append(intro, list);
+
+    window.modalManager.showCustomModal({
+      id: 'hardware-report-summary',
+      title: t('summaryTitle'),
+      body,
+      clickOverlayToClose: false,
+      buttons: [
+        { text: window.i18n?.t?.('common.cancel') || 'Cancel', type: 'cancel' },
+        {
+          text: t('confirm'),
+          type: 'primary',
+          onClick: () => {
+            void api.acceptHardwareReport().then((sent: boolean) => {
+              const toggle =
+                document.querySelector<HTMLInputElement>('#analytics-enabled');
+              if (toggle) toggle.checked = true;
+              if (sent) {
+                window.toastManager?.success('toasts.hardwareReportSent');
+              } else {
+                window.toastManager?.error('toasts.hardwareReportLater');
+              }
+            });
+          },
+        },
+      ],
+    });
+  };
+
+  const body = document.createElement('div');
+  const keys = ['message', 'privacy', 'updates'];
+  if (!analyticsEnabled) keys.push('reenable');
+  keys.forEach((key) => {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = t(key);
+    if (['updates', 'reenable'].includes(key)) paragraph.className = 'modal-hint';
+    body.appendChild(paragraph);
+  });
+
+  let accepted = false;
+  window.modalManager.showCustomModal({
+    id: 'hardware-report',
+    title: t('title'),
+    body,
+    clickOverlayToClose: false,
+    onClose: () => {
+      if (accepted) showSummary();
+    },
+    buttons: [
+      { text: t('decline'), type: 'cancel' },
+      {
+        text: t('send'),
+        type: 'primary',
+        onClick: () => {
+          accepted = true;
+        },
+      },
+    ],
+  });
+}
+
+async function showBetaNoticeOnce() {
+  const info = await window.electronAPI?.getAppVersion?.().catch(() => null);
+  const version = info?.version;
+  const channel = /-(alpha|beta)/i.exec(version || '')?.[1]?.toLowerCase();
+  if (!version || !channel || !window.modalManager?.showCustomModal) {
+    return;
+  }
+
+  const isAlpha = channel === 'alpha';
+  const noticeKey = isAlpha ? 'alphaNotice' : 'betaNotice';
+  const storageKey = `fightplanner:${channel}-notice:seen:${version}`;
+  try {
+    if (localStorage.getItem(storageKey) === '1') return;
+  } catch {}
+  const markSeen = () => {
+    try {
+      localStorage.setItem(storageKey, '1');
+    } catch {}
+  };
+
+  const t = (key: string, fallback: string, params?: Record<string, string>) =>
+    window.i18n?.t?.(key, params) || fallback;
+
+  const body = document.createElement('p');
+  body.textContent = t(
+    `modals.${noticeKey}.message`,
+    isAlpha
+      ? `You're using MOSAIC ${version}, an alpha version. This is an early test build: serious problems can happen, including damage to your mods or your setup. Back up your mods before using it, just in case. Don't hesitate to send us feedback, it really helps!`
+      : `You're using MOSAIC ${version}, a beta version. Expect bugs and unfinished features. Don't hesitate to send us feedback, it really helps!`,
+    { version },
+  );
+
+  const modal = window.modalManager.showCustomModal({
+    id: `${channel}-notice`,
+    onClose: markSeen,
+    title: t(
+      `modals.${noticeKey}.title`,
+      isAlpha ? 'Alpha version' : 'Beta version',
+    ),
+    body,
+    buttons: [
+      { text: t('common.close', 'Close') },
+      {
+        text: t(`modals.${noticeKey}.giveFeedback`, 'Give feedback'),
+        type: isAlpha ? undefined : 'primary',
+        onClick: () => openSettingsTab('feedback'),
+      },
+      ...(isAlpha
+        ? [
+            {
+              text: t(
+                'modals.alphaNotice.backupConfig',
+                'Backup your MOSAIC config',
+              ),
+              type: 'primary',
+              onClick: () =>
+                openSettingsTab('advanced', 'export-config-backup-btn'),
+            },
+          ]
+        : []),
+    ],
+  });
+
+  const icon = document.createElement('i');
+  icon.className = isAlpha
+    ? 'bi bi-exclamation-octagon'
+    : 'bi bi-exclamation-triangle';
+  modal.querySelector<HTMLElement>('.modal-header h3')?.prepend(icon);
+}

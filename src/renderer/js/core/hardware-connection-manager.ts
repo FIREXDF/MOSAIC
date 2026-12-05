@@ -152,11 +152,11 @@ export class HardwareConnectionManager {
       return;
     }
 
-    const settingsManager = window.settingsManager as any;
+    const settingsManager = window.settingsManager;
     if (settingsManager?.settings) {
       settingsManager.settings.switchDriveLetter = resolvedPath;
-      settingsManager.applyHardwareLibraryModePaths?.();
-      settingsManager.updateSwitchDriveLetterUI?.();
+      settingsManager.librarySettings.applyHardwareLibraryModePaths();
+      settingsManager.switchSettings.updateSwitchDriveLetterUI();
     }
 
     await window.electronAPI.store.set('switchDriveLetter', resolvedPath);

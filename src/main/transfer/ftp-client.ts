@@ -49,7 +49,6 @@ export default class FTPClient {
 
   disconnect() {
     this.client.close();
-    console.log('FTP connection closed');
   }
 
   async uploadDirectory(
@@ -92,6 +91,28 @@ export default class FTPClient {
     return copiedCount;
   }
 
+  async removeStaleEntries(localPath: string, remotePath: string) {
+    const remoteEntries = await this.client.list(remotePath);
+
+    for (const entry of remoteEntries) {
+      if (entry.name === '.' || entry.name === '..') continue;
+
+      const localEntryPath = path.join(localPath, entry.name);
+      const remoteEntryPath = `${remotePath}/${entry.name}`;
+      const localStat = await fs.stat(localEntryPath).catch(() => null);
+
+      if (entry.isDirectory) {
+        if (localStat?.isDirectory()) {
+          await this.removeStaleEntries(localEntryPath, remoteEntryPath);
+        } else {
+          await this.client.removeDir(remoteEntryPath);
+        }
+      } else if (!localStat?.isFile()) {
+        await this.client.remove(remoteEntryPath);
+      }
+    }
+  }
+
   async uploadFile(
     localPath: string,
     remotePath: string,
@@ -123,7 +144,6 @@ export default class FTPClient {
         fileStats.size,
       ))
     ) {
-      console.log(`Skipped identical FTP file: ${normalizedRemotePath}`);
       options.onFileProcessed?.({
         currentFileName,
         fileSize: fileStats.size,
@@ -146,7 +166,6 @@ export default class FTPClient {
       fileSize: fileStats.size,
       copied: true,
     });
-    console.log(`Uploaded FTP file: ${normalizedRemotePath}`);
     return true;
   }
 

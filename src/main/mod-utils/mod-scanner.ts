@@ -85,7 +85,6 @@ export const ModScanner = {
             }
           }
 
-          // Construct the relative path from the mod folder
           const absolutePath = path.join(
             fileOrDirectory.parentPath,
             fileOrDirectory.name,
@@ -94,7 +93,6 @@ export const ModScanner = {
           const relativePath = path.relative(modPath, absolutePath);
 
           if (fileOrDirectory.name.startsWith('.')) {
-            // Ignore hidden files and folders (like .DS_Store or .git)
             return;
           }
 
@@ -172,9 +170,6 @@ export const ModScanner = {
     }
   },
 
-  /**
-   * Extracts fighter name and slot information from a given file path.
-   */
   async extractFighterAndSlotInfo(filePath: string): Promise<{
     slot: string | null;
     fighterName: string | null;
@@ -214,7 +209,11 @@ export const ModScanner = {
     const itemIndex = pathParts.indexOf('item');
     const includesItemFolder = itemIndex !== -1;
 
-    if (!includesFighterFolder && includesItemFolder && pathParts.length > itemIndex + 1) {
+    if (
+      !includesFighterFolder &&
+      includesItemFolder &&
+      pathParts.length > itemIndex + 1
+    ) {
       // Keep item entries separate from fighters while preserving their item id.
       detectedFighterName = `item/${pathParts[itemIndex + 1]}`;
 
@@ -241,12 +240,12 @@ export const ModScanner = {
 
       const charaSlot = 'c' + charaMatch[2];
       const normalizedFileName = fileName
-        .replace(
-        charaMatchRegex,
-        (match, fighter, slotNum, ext) => {
-          return match.replace(new RegExp(`_${slotNum}(${ext.replace('.', '\\.')})$`), '_###$1');
-        },
-        )
+        .replace(charaMatchRegex, (match, fighter, slotNum, ext) => {
+          return match.replace(
+            new RegExp(`_${slotNum}(${ext.replace('.', '\\.')})$`),
+            '_###$1',
+          );
+        })
         .replace(cXXGlobalMatchRegex, '$1###');
 
       const charaNormalizedPath = path
@@ -270,7 +269,10 @@ export const ModScanner = {
     const cMatch = filePath.match(cXXMatchRegex);
     const dotMatch = fileName.match(dotXXMatchRegex);
 
-    if (dotMatch && (!detectedFighterName || detectedFighterName.includes('.'))) {
+    if (
+      dotMatch &&
+      (!detectedFighterName || detectedFighterName.includes('.'))
+    ) {
       detectedFighterName = dotMatch[1];
     }
 
@@ -337,7 +339,6 @@ export const ModScanner = {
       return detectedFighterName;
     }
 
-    // Check original files
     const kirbyCopyMatch =
       /kirby[\/\\]model[\/\\]copy_(\w+)_|fighter[\/\\]kirby[\/\\]motion[\/\\](\w+)body/.exec(
         filePath,

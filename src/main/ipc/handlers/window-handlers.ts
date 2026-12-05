@@ -1,4 +1,4 @@
-import { BrowserWindow, IpcMain } from 'electron';
+import { BrowserWindow, IpcMain, Notification } from 'electron';
 import { BaseHandlerArg, GenericHandler } from '../../types/common';
 
 export type WindowHandlers = typeof WindowEventHandlers;
@@ -11,8 +11,6 @@ const WindowEventHandlers = {
 
   ['maximize-window']: (common: BaseHandlerArg) => {
     const win = BrowserWindow.fromWebContents(common.event.sender)!;
-
-    console.log('Toggling maximize for window:', win?.id);
 
     if (win) {
       if (win.isMaximized()) {
@@ -27,12 +25,35 @@ const WindowEventHandlers = {
     const win = BrowserWindow.fromWebContents(common.event.sender)!;
     if (win) win.close();
   },
+
+  ['set-taskbar-progress']: (
+    common: BaseHandlerArg,
+    progress: number,
+    mode: 'normal' | 'indeterminate' | 'paused' | 'none',
+  ) => {
+    const win = BrowserWindow.fromWebContents(common.event.sender);
+    if (win) win.setProgressBar(progress, { mode });
+  },
+
+  ['notify-when-unfocused']: (
+    common: BaseHandlerArg,
+    title: string,
+    body: string,
+  ) => {
+    const win = BrowserWindow.fromWebContents(common.event.sender);
+    if (!win || win.isFocused() || !Notification.isSupported()) return;
+
+    const notification = new Notification({ title, body });
+    notification.on('click', () => {
+      if (win.isDestroyed()) return;
+      if (win.isMinimized()) win.restore();
+      win.show();
+      win.focus();
+    });
+    notification.show();
+  },
 } as const;
 
-/**
- * Register all IPC event handlers related to window operations
- * @param {Electron.IpcMain} ipcMain - Electron IPC main instance
- */
 export function registerWindowHandlers(ipcMain: IpcMain) {
   for (const channel of Object.keys(WindowEventHandlers) as Array<
     keyof typeof WindowEventHandlers

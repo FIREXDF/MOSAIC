@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { resolveVirtualPath } from './utils/virtual-paths';
+import { resolveVirtualPath } from '../utils/virtual-paths';
 
 export interface SimplePlugin {
   name: string;
@@ -19,20 +19,9 @@ interface BatchPluginMove {
 }
 
 export default class PluginUtils {
-  /**
-   * Read all plugins from a folder (active and disabled)
-   * @param {string} pluginsPath - Path to the plugins folder
-   * @returns {object} Object with activePlugins and disabledPlugins arrays
-   */
   static readAllPlugins(pluginsPath: string) {
     const requestedPluginsPath = pluginsPath;
     pluginsPath = resolveVirtualPath(pluginsPath);
-    if (pluginsPath !== requestedPluginsPath) {
-      console.log('[PluginUtils] Plugins path resolved:', {
-        requestedPath: requestedPluginsPath,
-        resolvedPath: pluginsPath,
-      });
-    }
 
     const result: {
       activePlugins: SimplePlugin[];
@@ -83,13 +72,6 @@ export default class PluginUtils {
           }
         });
       }
-
-      console.log('[PluginUtils] Plugins folders scanned:', {
-        requestedPath: requestedPluginsPath,
-        resolvedPath: pluginsPath,
-        activeCount: result.activePlugins.length,
-        disabledCount: result.disabledPlugins.length,
-      });
 
       return result;
     } catch (error) {
@@ -153,8 +135,14 @@ export default class PluginUtils {
     const disabledPlugins = currentState.disabledPlugins;
     const enabledSet = new Set(enabledPluginNames);
     const allPlugins = [
-      ...activePlugins.map((plugin) => ({ ...plugin, status: 'active' as const })),
-      ...disabledPlugins.map((plugin) => ({ ...plugin, status: 'disabled' as const })),
+      ...activePlugins.map((plugin) => ({
+        ...plugin,
+        status: 'active' as const,
+      })),
+      ...disabledPlugins.map((plugin) => ({
+        ...plugin,
+        status: 'disabled' as const,
+      })),
     ];
 
     const seenNames = new Set<string>();
@@ -179,7 +167,9 @@ export default class PluginUtils {
         continue;
       }
 
-      const targetStatus: BatchPluginState = shouldBeActive ? 'active' : 'disabled';
+      const targetStatus: BatchPluginState = shouldBeActive
+        ? 'active'
+        : 'disabled';
       const targetBasePath =
         targetStatus === 'active' ? pluginsBasePath : disabledPluginsPath;
       const targetPath = path.join(targetBasePath, plugin.name);
@@ -231,11 +221,6 @@ export default class PluginUtils {
     return this.readAllPlugins(pluginsBasePath);
   }
 
-  /**
-   * Format file size in human readable format
-   * @param {number} bytes - File size in bytes
-   * @returns {string} Formatted file size
-   */
   static formatFileSize(bytes) {
     if (bytes === 0) return '0 Bytes';
 
@@ -246,18 +231,8 @@ export default class PluginUtils {
     return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
   }
 
-  /**
-   * Toggle plugin status (enable/disable)
-   * @param {string} pluginPath - Full path to the plugin file
-   * @param {string} pluginsBasePath - Base path of the plugins folder
-   * @returns {object} Result with success status
-   */
   static togglePlugin(pluginPath: string, pluginsBasePath: string) {
     try {
-      console.log('[PluginUtils] Toggle plugin requested:', {
-        pluginPath,
-        pluginsBasePath,
-      });
       pluginsBasePath = resolveVirtualPath(pluginsBasePath);
       const pluginName = path.basename(pluginPath);
       const parentDir = path.dirname(pluginsBasePath);
@@ -284,11 +259,6 @@ export default class PluginUtils {
       }
 
       fs.renameSync(pluginPath, targetPath);
-      console.log('[PluginUtils] Toggle plugin complete:', {
-        pluginPath,
-        targetPath,
-        isNowActive: !isActive,
-      });
       return {
         success: true,
         newPath: targetPath,
@@ -300,31 +270,6 @@ export default class PluginUtils {
     }
   }
 
-  /**
-   * Delete a plugin file
-   * @param {string} pluginPath - Full path to the plugin file
-   * @returns {object} Result with success status
-   */
-  static deletePlugin(pluginPath) {
-    try {
-      if (!fs.existsSync(pluginPath)) {
-        return { success: false, error: 'Plugin file does not exist' };
-      }
-
-      fs.unlinkSync(pluginPath);
-      return { success: true };
-    } catch (error) {
-      console.error('Error deleting plugin:', error);
-      return { success: false, error: error.message };
-    }
-  }
-
-  /**
-   * Copy a plugin file to the plugins folder
-   * @param {string} sourcePath - Source file path
-   * @param {string} targetFolder - Target plugins folder
-   * @returns {object} Result with success status
-   */
   static copyPlugin(sourcePath, targetFolder) {
     try {
       targetFolder = resolveVirtualPath(targetFolder);

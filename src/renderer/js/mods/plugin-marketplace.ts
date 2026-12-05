@@ -8,7 +8,12 @@ export interface MarketplacePlugin {
     modelName: string;
     submissionId: string;
   };
-  specialInstaller?: 'arcropolis' | 'csk-collection' | 'one-slot-effects';
+  specialInstaller?:
+    | 'arcropolis'
+    | 'csk-collection'
+    | 'one-slot-effects'
+    | 'plugin-loader';
+  replaceWith?: string;
 }
 
 class PluginMarketplace {
@@ -16,6 +21,23 @@ class PluginMarketplace {
 
   constructor() {
     this.plugins = [
+      {
+        name: 'Ozone',
+        repo: 'WuBoytH/ozone',
+        description:
+          'Ozone replaces Skyline plugin loading for a more stable modding experience. All Skyline plugins will work with Ozone.',
+        url: 'https://github.com/WuBoytH/ozone/releases',
+        specialInstaller: 'plugin-loader',
+        replaceWith: 'skyline-dev/skyline',
+      },
+      {
+        name: 'Skyline',
+        repo: 'skyline-dev/skyline',
+        description: 'The original plugin loader for Smash Ultimate.',
+        url: 'https://github.com/skyline-dev/skyline/releases',
+        specialInstaller: 'plugin-loader',
+        replaceWith: 'WuBoytH/ozone',
+      },
       {
         name: 'ARCropolis',
         repo: 'Raytwo/ARCropolis',
@@ -84,17 +106,25 @@ class PluginMarketplace {
     return this.plugins;
   }
 
-  async getConfiguredSsbuVersion(): Promise<'13.0.4' | '13.0.5' | null> {
+  async getConfiguredSsbuVersion(): Promise<
+    '13.0.4' | '13.0.5' | 'any' | null
+  > {
     const version = await window.electronAPI.store.get('ssbuVersion');
-    return version === '13.0.4' || version === '13.0.5' ? version : null;
+    return version === '13.0.4' || version === '13.0.5' || version === 'any'
+      ? version
+      : null;
   }
 
-  async getCompatibleGithubDownload(repo: string, ssbuVersion: '13.0.4' | '13.0.5') {
-    const tag = repo === 'ultimate-research/params-hook-plugin'
-      ? `v${ssbuVersion}`
-      : repo === 'HDR-Development/smashline' && ssbuVersion === '13.0.4'
-        ? 'v1.6.6'
-        : undefined;
+  async getCompatibleGithubDownload(
+    repo: string,
+    ssbuVersion: '13.0.4' | '13.0.5',
+  ) {
+    const tag =
+      repo === 'ultimate-research/params-hook-plugin'
+        ? `v${ssbuVersion}`
+        : repo === 'HDR-Development/smashline' && ssbuVersion === '13.0.4'
+          ? 'v1.6.6'
+          : undefined;
     return this.getLatestReleaseDownloadUrl(repo, tag);
   }
 
@@ -103,11 +133,15 @@ class PluginMarketplace {
     // GameBanana displays "(outdated)" outside the file metadata. Match the
     // actual archive, with its published file ID as the primary identifier.
     const fileId = ssbuVersion === '13.0.4' ? '1485627' : '1806494';
-    const fileName = ssbuVersion === '13.0.4'
-      ? 'one_slot_eff_13-0-4.zip'
-      : 'one_slot_eff_13-0-5.zip';
-    const selected = files.find((file) => String(file._idRow) === fileId) ||
-      files.find((file) => String(file._sFile || '').toLowerCase() === fileName);
+    const fileName =
+      ssbuVersion === '13.0.4'
+        ? 'one_slot_eff_13-0-4.zip'
+        : 'one_slot_eff_13-0-5.zip';
+    const selected =
+      files.find((file) => String(file._idRow) === fileId) ||
+      files.find(
+        (file) => String(file._sFile || '').toLowerCase() === fileName,
+      );
     if (!selected) {
       throw new Error(`No One Slot Effects file found for SSBU ${ssbuVersion}`);
     }
@@ -119,6 +153,7 @@ class PluginMarketplace {
     repo: string,
     downloadInfo: string | { url: string; version: string },
     actualFileName?: string,
+    reinstallAll = false,
   ) {
     if (!window.electronAPI || !window.electronAPI.updatePlugin) {
       console.error('Electron API not available');
@@ -140,14 +175,12 @@ class PluginMarketplace {
       return false;
     }
 
-    // Support old call style (downloadInfo is string url)
     const downloadUrl =
       typeof downloadInfo === 'string' ? downloadInfo : downloadInfo.url;
 
     const targetVersion =
       typeof downloadInfo === 'object' ? downloadInfo.version : null;
 
-    // Use the actualFileName for the final path if provided, otherwise default to pluginName.nro
     const finalPluginFileName = actualFileName || `${pluginName}.nro`;
     const pluginPath =
       pluginsPath.endsWith('\\') || pluginsPath.endsWith('/')
@@ -166,6 +199,7 @@ class PluginMarketplace {
         downloadUrl,
         pluginPath,
         targetVersion,
+        reinstallAll,
       );
 
       if (result.success) {
@@ -232,8 +266,6 @@ class PluginMarketplace {
         return null;
       }
 
-      console.log(`Fetching releases for ${owner}/${repoName}...`);
-
       const repoCheckUrl = `https://api.github.com/repos/${owner}/${repoName}`;
       const repoCheckResponse = await fetch(repoCheckUrl, {
         headers: {
@@ -252,11 +284,6 @@ class PluginMarketplace {
         return null;
       }
 
-      const repoInfo = await repoCheckResponse.json();
-      console.log(
-        `Repository found: ${repoInfo.full_name} (${repoInfo.private ? 'private' : 'public'})`,
-      );
-
       let release: {
         tag_name: string;
         assets: Array<{
@@ -270,7 +297,6 @@ class PluginMarketplace {
       const latestUrl = tag
         ? `https://api.github.com/repos/${owner}/${repoName}/releases/tags/${encodeURIComponent(tag)}`
         : `https://api.github.com/repos/${owner}/${repoName}/releases/latest`;
-      console.log('Fetching latest release from:', latestUrl);
 
       const latestResponse = await fetch(latestUrl, {
         headers: {
@@ -281,10 +307,11 @@ class PluginMarketplace {
 
       if (latestResponse.ok) {
         release = await latestResponse.json();
-        console.log('Found latest release:', release!.tag_name);
       } else {
         if (tag) {
-          console.error(`Release ${tag} unavailable for ${repo}: ${latestResponse.status}`);
+          console.error(
+            `Release ${tag} unavailable for ${repo}: ${latestResponse.status}`,
+          );
           return null;
         }
         const errorText = await latestResponse.text();
@@ -304,10 +331,8 @@ class PluginMarketplace {
 
         if (allReleasesResponse.ok) {
           const releases = await allReleasesResponse.json();
-          console.log(`Found ${releases.length} releases`);
           if (releases && releases.length > 0) {
             release = releases[0];
-            console.log('Using first release:', release!.tag_name);
           }
         } else {
           const allReleasesError = await allReleasesResponse.text();
@@ -323,11 +348,6 @@ class PluginMarketplace {
         return null;
       }
 
-      console.log('Release data:', {
-        tag: release.tag_name,
-        assets: release.assets?.map((a) => a.name) || [],
-      });
-
       if (!release.assets || release.assets.length === 0) {
         console.warn('No assets found in release');
         return null;
@@ -335,10 +355,8 @@ class PluginMarketplace {
 
       for (const asset of release.assets) {
         const assetName = asset.name.toLowerCase();
-        console.log(`Checking asset: ${asset.name} (${asset.size} bytes)`);
 
         if (assetName.endsWith('.nro')) {
-          console.log(`Found .nro file: ${asset.name}`);
           return {
             url: asset.browser_download_url,
             version: release.tag_name.replace(/^v/, ''),
@@ -346,7 +364,6 @@ class PluginMarketplace {
         }
 
         if (assetName.endsWith('.zip')) {
-          console.log(`Found .zip file: ${asset.name}`);
           return {
             url: asset.browser_download_url,
             version: release.tag_name.replace(/^v/, ''),
@@ -374,6 +391,57 @@ class PluginMarketplace {
       console.error('Error fetching latest release:', error);
       return null;
     }
+  }
+
+  async getVersionChoices(plugin: MarketplacePlugin) {
+    if (plugin.source === 'gamebanana' && plugin.gameBanana) {
+      const files = await this.getGameBananaFiles(
+        plugin.gameBanana.modelName,
+        plugin.gameBanana.submissionId,
+      );
+      return files.map((file) => ({
+        label: this.getGameBananaFileLabel(file),
+        url: file._sDownloadUrl as string,
+        version: (file._sVersion || file._sFile || '') as string,
+        date: file._tsDateAdded
+          ? new Date(file._tsDateAdded * 1000).toISOString()
+          : '',
+      }));
+    }
+
+    const response = await fetch(
+      `https://api.github.com/repos/${plugin.repo}/releases?per_page=100`,
+      {
+        headers: {
+          Accept: 'application/vnd.github.v3+json',
+          'User-Agent': 'MOSAIC-Plugin-Marketplace',
+        },
+      },
+    );
+    if (!response.ok) {
+      throw new Error(`GitHub API returned status ${response.status}`);
+    }
+    const releases: Array<{
+      tag_name: string;
+      name?: string;
+      published_at?: string;
+      assets?: Array<{ name: string; browser_download_url: string }>;
+    }> = await response.json();
+
+    return releases.flatMap((release) => {
+      const asset = release.assets?.find((a) => /\.(nro|zip)$/i.test(a.name));
+      return asset
+        ? [
+            {
+              label: release.name || release.tag_name,
+              tag: release.tag_name,
+              url: asset.browser_download_url,
+              version: release.tag_name.replace(/^v/, ''),
+              date: release.published_at || '',
+            },
+          ]
+        : [];
+    });
   }
 
   async getGameBananaFiles(modelName: string, submissionId: string) {

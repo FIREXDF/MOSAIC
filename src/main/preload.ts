@@ -24,7 +24,8 @@ import { ParamsWithoutFirstArg } from './types/common';
 import { WindowHandlers } from './ipc/handlers/window-handlers';
 import { DiscordHandlers } from './ipc/handlers/discord-handlers';
 import { AnalyticsHandlers } from './ipc/handlers/analytics-handlers';
-import { ProtocolHandlerEvents } from './protocol-handler';
+import { ProtocolHandlerEvents } from './protocol/protocol-handler';
+import type { ModWarningRequest } from './mod-utils/mod-warnings';
 import { MainEvents } from './main';
 import { AnimationEvents } from './animations/animation-handler';
 import { UpdateEvents } from './auto-updater';
@@ -47,8 +48,8 @@ function wrapInvoke<
   return <K extends keyof Handlers>(channel: K) => {
     return ((...args: any[]) =>
       ipcRenderer.invoke(channel as string, ...args)) as (
-        ...args: ParamsWithoutFirstArg<Handlers[K]>
-      ) => ReturnType<Handlers[K]>;
+      ...args: ParamsWithoutFirstArg<Handlers[K]>
+    ) => ReturnType<Handlers[K]>;
   };
 }
 
@@ -121,6 +122,10 @@ const electronAPI = {
   renameMod: invokeModHandler('rename-mod'),
   deleteMod: invokeModHandler('delete-mod'),
   deleteConflictFile: invokeModHandler('delete-conflict-file'),
+  deleteSlotBackups: invokeModHandler('delete-slot-backups'),
+  respondModWarning: invokeModHandler('respond-mod-warning'),
+  onModWarningRequest: (callback: (data: ModWarningRequest) => void) =>
+    ipcRenderer.on('mod-warning-request', (event, data) => callback(data)),
   toggleMod: invokeModHandler('toggle-mod'),
   applyModBatchState: invokeModHandler('apply-mod-batch-state'),
   ensureModsFolderAvailable: invokeModHandler('ensure-mods-folder-available'),
@@ -133,9 +138,16 @@ const electronAPI = {
   ),
   deletePlugin: invokePluginHandler('delete-plugin'),
   checkPluginUpdates: invokePluginHandler('check-plugin-updates'),
-  checkPluginRecordedVersions: invokePluginHandler('check-plugin-recorded-versions'),
-  applyPluginRecordedVersions: invokePluginHandler('apply-plugin-recorded-versions'),
+  checkPluginRecordedVersions: invokePluginHandler(
+    'check-plugin-recorded-versions',
+  ),
+  applyPluginRecordedVersions: invokePluginHandler(
+    'apply-plugin-recorded-versions',
+  ),
   updatePlugin: invokePluginHandler('update-plugin'),
+  listPluginBackups: invokePluginHandler('list-plugin-backups'),
+  restorePluginBackup: invokePluginHandler('restore-plugin-backup'),
+  deletePluginBackups: invokePluginHandler('delete-plugin-backups'),
   inspectCskCollectionArchive: invokePluginHandler(
     'inspect-csk-collection-archive',
   ),
@@ -148,10 +160,19 @@ const electronAPI = {
   relaunchApp: invokeAppHandler('relaunch-app'),
   scanMod: invokeModHandler('scan-mod'),
   changeSlots: invokeModHandler('change-slots'),
+  previewSlotConfig: invokeModHandler('preview-slot-config'),
   hasSlotBackup: invokeModHandler('has-slot-backup'),
   restoreSlotBackup: invokeModHandler('restore-slot-backup'),
+  isSoundMod: invokeModHandler('is-sound-mod'),
+  getSoundAssignTargets: invokeModHandler('get-sound-assign-targets'),
+  assignSoundToModel: invokeModHandler('assign-sound-to-model'),
   detectConflicts: invokeModHandler('detect-conflicts'),
   checkNroLimit: invokeModHandler('check-nro-limit'),
+  checkSlotCounts: invokeModHandler('check-slot-counts'),
+  fixSlotCounts: invokeModHandler('fix-slot-counts'),
+  getModSlotCounts: invokeModHandler('get-mod-slot-counts'),
+  getModSizes: invokeModHandler('get-mod-sizes'),
+  setModSlotCounts: invokeModHandler('set-mod-slot-counts'),
   openTutorialWindow: invokeTutorialHandler('open-tutorial-window'),
   getGithubRelease: invokeTutorialHandler('get-github-release'),
   getSkylineRelease: invokeTutorialHandler('get-skyline-release'),
@@ -204,42 +225,87 @@ const electronAPI = {
   minimize: invokeWindowHandler('minimize-window'),
   maximize: invokeWindowHandler('maximize-window'),
   close: invokeWindowHandler('close-window'),
+  setTaskbarProgress: invokeWindowHandler('set-taskbar-progress'),
+  notifyWhenUnfocused: invokeWindowHandler('notify-when-unfocused'),
   updateDiscordRPC: invokeDiscordHandler('discord-rpc-update'),
   setDiscordRpcEnabled: (enabled: boolean) =>
     ipcRenderer.invoke('set-discord-rpc-enabled', enabled),
 
-  // Analytics
   trackEvent: invokeAnalyticsHandler('analytics-track-event'),
   trackError: invokeAnalyticsHandler('analytics-track-error'),
   testPosthogEvent: invokeAnalyticsHandler('analytics-test-event'),
   testPosthogError: invokeAnalyticsHandler('analytics-test-error'),
   getAnalyticsEnabled: invokeAnalyticsHandler('analytics-get-enabled'),
   setAnalyticsEnabled: invokeAnalyticsHandler('analytics-set-enabled'),
+  getHardwareReportPreview: invokeAnalyticsHandler(
+    'analytics-hardware-report-preview',
+  ),
+  acceptHardwareReport: invokeAnalyticsHandler(
+    'analytics-hardware-report-accept',
+  ),
 
   openConfigFile: invokeSystemHandler('open-config-file'),
 
-  createFpp: (name: string, fppVersion: string, thumbnailPath: string | null, modPaths: string[]) => ipcRenderer.invoke('createFpp', name, fppVersion, thumbnailPath, modPaths),
+  createFpp: (
+    name: string,
+    fppVersion: string,
+    thumbnailPath: string | null,
+    modPaths: string[],
+  ) =>
+    ipcRenderer.invoke('createFpp', name, fppVersion, thumbnailPath, modPaths),
   readFpp: (fppPath: string) => ipcRenderer.invoke('read-fpp', fppPath),
   installFpp: invokeFppHandler('install-fpp'),
   selectFppFile: invokeFppHandler('select-fpp-file'),
+  listCharacterCssProfiles: invokeCharacterCssHandler(
+    'list-character-css-profiles',
+  ),
+  createCharacterCssProfile: invokeCharacterCssHandler(
+    'create-character-css-profile',
+  ),
+  renameCharacterCssProfile: invokeCharacterCssHandler(
+    'rename-character-css-profile',
+  ),
+  switchCharacterCssProfile: invokeCharacterCssHandler(
+    'switch-character-css-profile',
+  ),
+  deleteCharacterCssProfile: invokeCharacterCssHandler(
+    'delete-character-css-profile',
+  ),
   getCharacterCssLayout: invokeCharacterCssHandler('get-character-css-layout'),
   getCssCharacterImages: invokeCharacterCssHandler('get-css-character-images'),
-  selectCssCharacterImage: invokeCharacterCssHandler('select-css-character-image'),
-  removeCssCharacterImage: invokeCharacterCssHandler('remove-css-character-image'),
-  selectCharacterCssSourceFile: invokeCharacterCssHandler('select-character-css-source-file'),
-  importCharacterCssSourceFiles: invokeCharacterCssHandler('import-character-css-source-files'),
-  saveCharacterCssLayout: invokeCharacterCssHandler('save-character-css-layout'),
-  duplicateCharacterCssEntry: invokeCharacterCssHandler('duplicate-character-css-entry'),
+  selectCssCharacterImage: invokeCharacterCssHandler(
+    'select-css-character-image',
+  ),
+  removeCssCharacterImage: invokeCharacterCssHandler(
+    'remove-css-character-image',
+  ),
+  selectCharacterCssSourceFile: invokeCharacterCssHandler(
+    'select-character-css-source-file',
+  ),
+  importCharacterCssSourceFiles: invokeCharacterCssHandler(
+    'import-character-css-source-files',
+  ),
+  saveCharacterCssLayout: invokeCharacterCssHandler(
+    'save-character-css-layout',
+  ),
+  duplicateCharacterCssEntry: invokeCharacterCssHandler(
+    'duplicate-character-css-entry',
+  ),
   createEchoSlot: invokeCharacterCssHandler('create-echo-slot'),
   removeEchoSlot: invokeCharacterCssHandler('remove-echo-slot'),
-  removeCharacterCssEntry: invokeCharacterCssHandler('remove-character-css-entry'),
+  removeCharacterCssEntry: invokeCharacterCssHandler(
+    'remove-character-css-entry',
+  ),
   loadModProfiles: invokeModProfileHandler('load-mod-profiles'),
   saveModProfiles: invokeModProfileHandler('save-mod-profiles'),
   exportConfigBackup: invokeConfigBackupHandler('export-config-backup'),
   restoreConfigBackup: invokeConfigBackupHandler('restore-config-backup'),
   submitFeedback: invokeFeedbackHandler('submit-feedback'),
+  selectFeedbackLogFiles: invokeFeedbackHandler('select-feedback-log-files'),
   getUmcMovesets: invokeUmcHandler('get-umc-movesets'),
-  getUmcMovesetsByGameBanana: invokeUmcHandler('get-umc-movesets-by-gamebanana'),
+  getUmcMovesetsByGameBanana: invokeUmcHandler(
+    'get-umc-movesets-by-gamebanana',
+  ),
   getUmcCharacterImage: invokeUmcHandler('get-umc-character-image'),
   getUmcCompatibility: invokeUmcHandler('get-umc-compatibility'),
 
@@ -303,12 +369,10 @@ const tutorialAPI = {
   getAppVersion: invokeAppHandler('get-app-version'),
   loadLocale: invokeSystemHandler('load-locale'),
 
-  // Settings & File System
   selectFolder: invokeFileHandler('select-folder'),
   saveSetting: invokeStoreHandler('store-set'),
   getSetting: invokeStoreHandler('store-get'),
 
-  // ARCropolis Installation
   detectSdDrives: invokeTutorialHandler('detect-sd-drives'),
   detectYuzuPath: invokeTutorialHandler('detect-yuzu-path'),
   detectRyujinxPath: invokeTutorialHandler('detect-ryujinx-path'),
@@ -324,6 +388,7 @@ const tutorialAPI = {
   selectDrive: invokeTutorialHandler('select-drive'),
   joinPath: invokeTutorialHandler('join-path'),
   getTempDir: invokeTutorialHandler('get-temp-dir'),
+  exportDebugReport: invokeTutorialHandler('export-tutorial-debug-report'),
   openUrl: invokeSystemHandler('open-url'),
 
   store: {
@@ -352,7 +417,5 @@ if (windowType === 'main') {
 }
 
 if (windowType === 'tutorial') {
-  console.log('Tutorial preload.js loaded!');
   contextBridge.exposeInMainWorld('tutorialAPI', tutorialAPI);
-  console.log('tutorialAPI exposed to window');
 }

@@ -3,17 +3,26 @@ import * as path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
 import { randomUUID } from 'crypto';
-import PluginUtils, { SimplePlugin } from '../../plugin-utils';
+import PluginUtils, { SimplePlugin } from '../../plugins/plugin-utils';
 import { capturePluginsDebugSnapshot } from '../../debug-library-snapshot';
 import {
   getPluginSha256,
   identifyPluginVersions,
-} from '../../plugin-version-identification';
+} from '../../plugins/plugin-version-identification';
 import PluginUpdateChecker, {
   PluginUpdateResult,
-} from '../../plugin-update-checker';
-import PluginUpdateInstaller from '../../plugin-update-installer';
-import store from '../../store';
+} from '../../plugins/plugin-update-checker';
+import PluginUpdateInstaller, {
+  PluginInstallResult,
+} from '../../plugins/plugin-update-installer';
+import {
+  savePluginBackup,
+  deletePluginBackups,
+  listPluginBackups,
+  PluginBackup,
+  restorePluginBackup,
+} from '../../plugins/plugin-backups';
+import store from '../../store/store';
 import {
   handleError,
   createErrorResponse,
@@ -23,6 +32,7 @@ import { resolveVirtualPath } from '../../utils/virtual-paths';
 import { HandlerResponse } from '../../types/common';
 import { BaseHandlerArg, GenericHandler } from '../../types/common';
 import { FileExtractor } from '../../utils/file-extractor';
+import { moveToTrash } from '../../utils/trash';
 
 export type PluginHandlers = typeof PluginHandlers;
 
@@ -69,7 +79,10 @@ let pendingVersionCorrections = new Map<string, PendingVersionCorrection>();
 let pendingVersionCorrectionsPath: string | null = null;
 
 function normalizeVersion(version: string) {
-  return version.trim().replace(/^v(?=\d)/i, '').toLowerCase();
+  return version
+    .trim()
+    .replace(/^v(?=\d)/i, '')
+    .toLowerCase();
 }
 
 function findFileByRelativePath(rootDir: string, relativePath: string) {
@@ -157,6 +170,57 @@ async function downloadAndExtractCskArchive(downloadUrl: string) {
   return { tempRoot, archivePath, extractDir };
 }
 
+async function updateCskCollection(
+  downloadUrl: string,
+  pluginPath: string,
+  previousVersion: string | null,
+): Promise<PluginInstallResult> {
+  const extracted = await downloadAndExtractCskArchive(downloadUrl);
+  try {
+    const pluginSourcePath = findFileByRelativePath(
+      extracted.extractDir,
+      CSK_PLUGIN_RELATIVE_PATH,
+    );
+    if (!pluginSourcePath) {
+      return {
+        success: false,
+        error: 'CSK Collection plugin file was not found in the archive',
+      };
+    }
+
+    const actualFileName = path.basename(pluginSourcePath);
+    const finalPluginPath = path.join(path.dirname(pluginPath), actualFileName);
+    if (fs.existsSync(pluginPath)) {
+      savePluginBackup(pluginPath, actualFileName, previousVersion);
+    }
+    fs.copyFileSync(pluginSourcePath, finalPluginPath);
+
+    const modsPath = store.get('modsPath') as string | null | undefined;
+    const cskModsRoot = findCskModsRoot(extracted.extractDir);
+    if (modsPath && cskModsRoot) {
+      const resolvedModsPath = resolveVirtualPath(modsPath);
+      const disabledModsPath = path.join(
+        path.dirname(resolvedModsPath),
+        '{disabled_mod}',
+      );
+      for (const modName of listCskModFolders(extracted.extractDir)) {
+        for (const destRoot of [resolvedModsPath, disabledModsPath]) {
+          const destPath = path.join(destRoot, modName);
+          if (!fs.existsSync(destPath)) continue;
+          fs.rmSync(destPath, { recursive: true, force: true });
+          fs.cpSync(path.join(cskModsRoot, modName), destPath, {
+            recursive: true,
+          });
+        }
+      }
+    }
+
+    return { success: true, pluginPath: finalPluginPath, actualFileName };
+  } finally {
+    cleanupTempDir(extracted.tempRoot);
+  }
+}
+
 function cleanupTempDir(tempRoot: string) {
   try {
     if (tempRoot && fs.existsSync(tempRoot)) {
@@ -212,14 +276,8 @@ const PluginHandlers = {
     disabledPlugins: SimplePlugin[];
   }> => {
     try {
-      console.log('[PluginHandlers] Reading plugins folder:', pluginsPath);
       const result = PluginUtils.readAllPlugins(pluginsPath);
       capturePluginsDebugSnapshot(pluginsPath, result);
-      console.log('[PluginHandlers] Plugins folder read complete:', {
-        pluginsPath,
-        activeCount: result.activePlugins.length,
-        disabledCount: result.disabledPlugins.length,
-      });
 
       return { success: true, ...result };
     } catch (error) {
@@ -251,10 +309,7 @@ const PluginHandlers = {
       };
     } catch (error) {
       handleError(error, 'apply-plugin-batch-state');
-      return createErrorResponse(
-        ErrorCodes.PLUGIN_READ_ERROR,
-        error.message,
-      );
+      return createErrorResponse(ErrorCodes.PLUGIN_READ_ERROR, error.message);
     }
   },
 
@@ -263,17 +318,13 @@ const PluginHandlers = {
     pluginsPath: string,
   ): HandlerResponse => {
     try {
-      console.log(
-        '[PluginHandlers] Ensuring plugins folder is available:',
-        pluginsPath,
-      );
       const resolvedPluginsPath = pluginsPath
         ? resolveVirtualPath(pluginsPath)
         : '';
       if (
-        !resolvedPluginsPath
-        || !fs.existsSync(resolvedPluginsPath)
-        || !fs.statSync(resolvedPluginsPath).isDirectory()
+        !resolvedPluginsPath ||
+        !fs.existsSync(resolvedPluginsPath) ||
+        !fs.statSync(resolvedPluginsPath).isDirectory()
       ) {
         console.error('[PluginHandlers] Plugins folder unavailable:', {
           requestedPath: pluginsPath,
@@ -284,11 +335,6 @@ const PluginHandlers = {
           `Plugins folder is not available. Reconnect your Switch and make sure this folder exists: ${pluginsPath}`,
         );
       }
-
-      console.log('[PluginHandlers] Plugins folder is available:', {
-        requestedPath: pluginsPath,
-        resolvedPath: resolvedPluginsPath,
-      });
 
       return { success: true };
     } catch (error) {
@@ -339,11 +385,67 @@ const PluginHandlers = {
     }
   },
 
-  ['delete-plugin']: async (common: BaseHandlerArg, pluginPath: string) => {
+  ['delete-plugin']: async (
+    common: BaseHandlerArg,
+    pluginPath: string,
+    options: { permanent?: boolean } = {},
+  ) => {
     try {
-      return PluginUtils.deletePlugin(pluginPath);
+      if (!fs.existsSync(pluginPath)) {
+        return createErrorResponse(
+          ErrorCodes.PLUGIN_NOT_FOUND,
+          'Plugin file does not exist',
+        );
+      }
+      return await moveToTrash(pluginPath, options.permanent);
     } catch (error) {
       handleError(error, 'delete-plugin');
+      return createErrorResponse(ErrorCodes.PLUGIN_READ_ERROR, error.message);
+    }
+  },
+
+  ['list-plugin-backups']: async (): HandlerResponse<{
+    backups: PluginBackup[];
+  }> => {
+    try {
+      return { success: true, backups: listPluginBackups() };
+    } catch (error) {
+      handleError(error, 'list-plugin-backups');
+      return createErrorResponse(ErrorCodes.PLUGIN_READ_ERROR, error.message);
+    }
+  },
+
+  ['restore-plugin-backup']: async (
+    common: BaseHandlerArg,
+    pluginPath: string,
+  ): HandlerResponse => {
+    try {
+      const currentPath = resolveVirtualPath(pluginPath);
+      const backup = restorePluginBackup(currentPath);
+      const versions = (store.get('pluginVersions') || {}) as Record<
+        string,
+        string
+      >;
+      delete versions[path.basename(currentPath).replace(/\.nro$/i, '')];
+      const restoredName = backup.fileName.replace(/\.nro$/i, '');
+      if (backup.version) versions[restoredName] = backup.version;
+      else delete versions[restoredName];
+      store.set('pluginVersions', versions);
+      return { success: true };
+    } catch (error) {
+      handleError(error, 'restore-plugin-backup');
+      return createErrorResponse(
+        ErrorCodes.PLUGIN_UPDATE_FAILED,
+        error.message,
+      );
+    }
+  },
+
+  ['delete-plugin-backups']: async (): HandlerResponse<{ count: number }> => {
+    try {
+      return { success: true, count: deletePluginBackups() };
+    } catch (error) {
+      handleError(error, 'delete-plugin-backups');
       return createErrorResponse(ErrorCodes.PLUGIN_READ_ERROR, error.message);
     }
   },
@@ -398,7 +500,10 @@ const PluginHandlers = {
     pendingVersionCorrectionsPath = null;
     try {
       const pluginsPath = store.get('pluginsPath') as string | null;
-      if (!pluginsPath || !fs.statSync(resolveVirtualPath(pluginsPath)).isDirectory()) {
+      if (
+        !pluginsPath ||
+        !fs.statSync(resolveVirtualPath(pluginsPath)).isDirectory()
+      ) {
         return createErrorResponse(
           ErrorCodes.FOLDER_NOT_FOUND,
           'Plugins folder is not available',
@@ -418,17 +523,27 @@ const PluginHandlers = {
       const identified = await identifyPluginVersions(
         uniqueFiles.map((file) => file.path),
       );
-      const recorded = (store.get('pluginVersions') || {}) as Record<string, string>;
+      const recorded = (store.get('pluginVersions') || {}) as Record<
+        string,
+        string
+      >;
       const mismatches: RecordedVersionMismatch[] = [];
       let complete = true;
       let recognizedCount = 0;
 
       for (const file of uniqueFiles) {
         const identity = identified.get(file.path);
-        if (identity?.status === 'lookup-failed' || identity?.status === 'unreadable') {
+        if (
+          identity?.status === 'lookup-failed' ||
+          identity?.status === 'unreadable'
+        ) {
           complete = false;
         }
-        if (identity?.status !== 'matched' || !identity.actualVersion || !identity.sha256) {
+        if (
+          identity?.status !== 'matched' ||
+          !identity.actualVersion ||
+          !identity.sha256
+        ) {
           continue;
         }
         recognizedCount++;
@@ -436,7 +551,8 @@ const PluginHandlers = {
         const recordedVersion = recorded[pluginName] || null;
         if (
           recordedVersion &&
-          normalizeVersion(recordedVersion) === normalizeVersion(identity.actualVersion)
+          normalizeVersion(recordedVersion) ===
+            normalizeVersion(identity.actualVersion)
         ) {
           continue;
         }
@@ -471,17 +587,29 @@ const PluginHandlers = {
     pluginNames: string[],
   ): HandlerResponse<{ updated: string[]; skipped: string[] }> => {
     try {
-      if (!Array.isArray(pluginNames) || pluginNames.length > 500 ||
-          pluginNames.some((name) => typeof name !== 'string')) {
-        return createErrorResponse(ErrorCodes.PLUGIN_READ_ERROR, 'Invalid plugin selection');
+      if (
+        !Array.isArray(pluginNames) ||
+        pluginNames.length > 500 ||
+        pluginNames.some((name) => typeof name !== 'string')
+      ) {
+        return createErrorResponse(
+          ErrorCodes.PLUGIN_READ_ERROR,
+          'Invalid plugin selection',
+        );
       }
       const pluginsPath = store.get('pluginsPath') as string | null;
       if (!pluginsPath || pluginsPath !== pendingVersionCorrectionsPath) {
-        return createErrorResponse(ErrorCodes.PLUGIN_READ_ERROR, 'Run the version check again');
+        return createErrorResponse(
+          ErrorCodes.PLUGIN_READ_ERROR,
+          'Run the version check again',
+        );
       }
       const plugins = PluginUtils.readAllPlugins(pluginsPath);
       const files = [...plugins.activePlugins, ...plugins.disabledPlugins];
-      const versions = (store.get('pluginVersions') || {}) as Record<string, string>;
+      const versions = (store.get('pluginVersions') || {}) as Record<
+        string,
+        string
+      >;
       const updated: string[] = [];
       const skipped: string[] = [];
 
@@ -490,13 +618,16 @@ const PluginHandlers = {
         const matchingFiles = files.filter(
           (file) => file.name.replace(/\.nro$/i, '') === pluginName,
         );
-        if (!pending || matchingFiles.length !== 1 ||
-            matchingFiles[0].path !== pending.filePath) {
+        if (
+          !pending ||
+          matchingFiles.length !== 1 ||
+          matchingFiles[0].path !== pending.filePath
+        ) {
           skipped.push(pluginName);
           continue;
         }
         try {
-          if (await getPluginSha256(pending.filePath) !== pending.sha256) {
+          if ((await getPluginSha256(pending.filePath)) !== pending.sha256) {
             skipped.push(pluginName);
             continue;
           }
@@ -513,7 +644,10 @@ const PluginHandlers = {
       return { success: true, updated, skipped };
     } catch (error) {
       handleError(error, 'apply-plugin-recorded-versions');
-      return createErrorResponse(ErrorCodes.STORE_OPERATION_ERROR, error.message);
+      return createErrorResponse(
+        ErrorCodes.STORE_OPERATION_ERROR,
+        error.message,
+      );
     }
   },
 
@@ -523,13 +657,32 @@ const PluginHandlers = {
     downloadUrl: string,
     pluginPath: string,
     targetVersion: string | null,
+    reinstallAll = false,
   ) => {
     try {
-      const result = await PluginUpdateInstaller.installUpdate(
-        downloadUrl,
-        resolveVirtualPath(pluginPath),
-        store.get('modsPath') as string | null | undefined,
-      );
+      const resolvedPluginPath = resolveVirtualPath(pluginPath);
+      const previousVersions = (store.get('pluginVersions') || {}) as Record<
+        string,
+        string
+      >;
+      const previousVersion =
+        previousVersions[
+          path.basename(resolvedPluginPath).replace(/\.nro$/i, '')
+        ] ?? null;
+      const result =
+        path.basename(resolvedPluginPath).toLowerCase() ===
+        path.basename(CSK_PLUGIN_RELATIVE_PATH)
+          ? await updateCskCollection(
+              downloadUrl,
+              resolvedPluginPath,
+              previousVersion,
+            )
+          : await PluginUpdateInstaller.installUpdate(
+              downloadUrl,
+              resolvedPluginPath,
+              store.get('modsPath') as string | null | undefined,
+              { reinstallAll, previousVersion },
+            );
 
       if (result.success) {
         const actualFileName =
@@ -881,10 +1034,6 @@ const PluginHandlers = {
   },
 } as const;
 
-/**
- * Register all IPC handlers related to plugin operations
- * @param {Electron.IpcMain} ipcMain - Electron IPC main instance
- */
 export function registerPluginHandlers(ipcMain: IpcMain) {
   for (const channel of Object.keys(PluginHandlers) as Array<
     keyof typeof PluginHandlers

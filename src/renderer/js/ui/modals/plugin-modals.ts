@@ -1,6 +1,14 @@
 export {};
 (function () {
-  const M = (window as any).ModalManagerClass;
+  const ssbuVersionLabel = (version: string | null) =>
+    version === 'any'
+      ? window.i18n?.t?.('plugins.ssbuAnyVersion') ||
+        'Let me choose any version'
+      : version ||
+        window.i18n?.t?.('plugins.ssbuNotSelected') ||
+        'Not selected';
+
+  const M = window.ModalManagerClass;
   if (!M) {
     console.error('[plugin-modals] ModalManagerClass not found');
     return;
@@ -23,7 +31,7 @@ export {};
         return `
         <div class="plugin-update-item" data-plugin-name="${update.pluginName}">
           <div class="plugin-update-info">
-            <span class="plugin-update-name">${this.escapeHtml(update.pluginName)}</span>
+            <span class="plugin-update-name">${escapeHtml(update.pluginName)}</span>
             <span class="plugin-update-versions">
               ${update.currentVersion} → ${update.latestVersion}
             </span>
@@ -35,6 +43,17 @@ export {};
                   data-latest-version="${update.latestVersion || ''}">
             Update
           </button>
+          ${
+            /arcropolis/i.test(update.pluginName) && pluginPath
+              ? `<button class="modal-btn modal-btn-secondary reinstall-plugin-btn"
+                  data-plugin-name="${escapeHtml(update.pluginName)}"
+                  data-download-url="${escapeHtml(update.downloadUrl || '')}"
+                  data-plugin-path="${escapeHtml(pluginPath)}"
+                  data-latest-version="${escapeHtml(update.latestVersion || '')}">
+                  ${escapeHtml(window.i18n?.t?.('plugins.reinstallAll') || 'Reinstall all')}
+                </button>`
+              : ''
+          }
         </div>
       `;
       })
@@ -45,7 +64,7 @@ export {};
       <h2>Plugin Updates Available</h2>
     </div>
     <div class="modal-body">
-      <p style="margin-bottom: 15px; color: #aaa;">
+      <p class="plugin-modal-intro">
         The following plugins have updates available:
       </p>
       <div class="plugin-updates-list">
@@ -137,6 +156,38 @@ export {};
         }
       }, 1000);
     });
+
+    modal
+      .querySelectorAll<HTMLButtonElement>('.reinstall-plugin-btn')
+      .forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const { pluginName, downloadUrl, pluginPath, latestVersion } =
+            btn.dataset;
+          if (!downloadUrl || !pluginPath) return;
+          if (
+            !(await this.confirmModWarning('reinstallArcropolis', pluginName))
+          ) {
+            return;
+          }
+
+          btn.disabled = true;
+          const updated = await window.pluginManager?.updatePlugin(
+            pluginName,
+            downloadUrl,
+            pluginPath,
+            latestVersion,
+            true,
+          );
+          btn.disabled = updated === true;
+          if (updated) {
+            modal
+              .querySelector<HTMLButtonElement>(
+                `.update-plugin-btn[data-plugin-path="${CSS.escape(pluginPath)}"]`,
+              )
+              ?.setAttribute('disabled', 'true');
+          }
+        });
+      });
 
     const updateButtons =
       modal.querySelectorAll<HTMLButtonElement>('.update-plugin-btn');
@@ -239,25 +290,25 @@ export {};
             (update) => `
         <div class="plugin-update-item">
           <div class="plugin-update-info">
-            <span class="plugin-update-name">${this.escapeHtml(update.name)}</span>
+            <span class="plugin-update-name">${escapeHtml(update.name)}</span>
             ${
               update.latestVersion
-                ? `<span class="plugin-update-versions">${this.escapeHtml(
+                ? `<span class="plugin-update-versions">${escapeHtml(
                     update.currentVersion || '?',
-                  )} → ${this.escapeHtml(update.latestVersion)}</span>`
+                  )} → ${escapeHtml(update.latestVersion)}</span>`
                 : ''
             }
             ${
               update.changes
-                ? `<span class="plugin-update-versions">${this.escapeHtml(update.changes)}</span>`
+                ? `<span class="plugin-update-versions">${escapeHtml(update.changes)}</span>`
                 : ''
             }
           </div>
-          <div style="display: flex; flex-direction: column; gap: 8px">
-            <button class="modal-btn modal-btn-primary update-plugin-btn" data-install="${this.escapeHtml(update.url)}">
+          <div class="plugin-modal-stack">
+            <button class="modal-btn modal-btn-primary update-plugin-btn" data-install="${escapeHtml(update.url)}">
               ${t('tools.modInfo.update')}
             </button>
-            <button class="modal-btn modal-btn-secondary update-plugin-btn" data-url="${this.escapeHtml(update.url)}">
+            <button class="modal-btn modal-btn-secondary update-plugin-btn" data-url="${escapeHtml(update.url)}">
               ${t('tools.modInfo.openOnGameBanana')}
             </button>
           </div>
@@ -286,21 +337,26 @@ export {};
     // Marks versions as seen so each one is reported once.
     const markSeen = async (seenUpdates) => {
       const watch =
-        ((await window.electronAPI.store.get('modUpdateWatch')) as any) || {};
+        ((await window.electronAPI.store.get('modUpdateWatch')) as Record<
+          string,
+          { seen: number }
+        > | null) || {};
       for (const update of seenUpdates) {
         if (watch[update.url]) watch[update.url].seen = update.latest;
       }
       await window.electronAPI.store.set('modUpdateWatch', watch);
     };
 
-    modal.querySelectorAll<HTMLButtonElement>('[data-install]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const update = updates.find((u) => u.url === btn.dataset.install);
-        btn.disabled = true;
-        await window.electronAPI.openFightPlannerLink(update.installLink);
-        await markSeen([update]);
+    modal
+      .querySelectorAll<HTMLButtonElement>('[data-install]')
+      .forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const update = updates.find((u) => u.url === btn.dataset.install);
+          btn.disabled = true;
+          await window.electronAPI.openFightPlannerLink(update.installLink);
+          await markSeen([update]);
+        });
       });
-    });
 
     modal
       .querySelector<HTMLButtonElement>('#close-mod-update-modal')!
@@ -359,14 +415,17 @@ export {};
       '#marketplace-results',
     );
 
-    const versionLabel = modal.querySelector<HTMLElement>('#marketplace-ssbu-version')!;
+    const versionLabel = modal.querySelector<HTMLElement>(
+      '#marketplace-ssbu-version',
+    )!;
     const refreshVersion = async () => {
-      versionLabel.textContent =
-        (await window.pluginMarketplace.getConfiguredSsbuVersion()) ||
-        (window.i18n?.t?.('plugins.ssbuNotSelected') || 'Not selected');
+      versionLabel.textContent = ssbuVersionLabel(
+        await window.pluginMarketplace.getConfiguredSsbuVersion(),
+      );
     };
     await refreshVersion();
-    modal.querySelector<HTMLButtonElement>('#marketplace-change-ssbu-version')!
+    modal
+      .querySelector<HTMLButtonElement>('#marketplace-change-ssbu-version')!
       .addEventListener('click', async () => {
         await this.openSsbuVersionModal(modal);
         await refreshVersion();
@@ -385,6 +444,14 @@ export {};
           error,
         );
       }
+    }
+
+    if (window.pluginManager) {
+      installedRepos.push(
+        (await window.pluginManager.getLoader()) === 'ozone'
+          ? 'WuBoytH/ozone'
+          : 'skyline-dev/skyline',
+      );
     }
 
     if (window.pluginMarketplace) {
@@ -409,7 +476,9 @@ export {};
     document.addEventListener('keydown', escapeHandler);
   };
 
-  M.prototype.openSsbuVersionModal = async function (marketplaceModal: HTMLElement) {
+  M.prototype.openSsbuVersionModal = async function (
+    marketplaceModal: HTMLElement,
+  ) {
     const current = await window.pluginMarketplace.getConfiguredSsbuVersion();
     const modal = document.createElement('div');
     modal.className = 'modal';
@@ -422,6 +491,10 @@ export {};
         <fieldset class="ssbu-version-choices">
           <label><input type="radio" name="ssbu-marketplace-version" value="13.0.4" ${current === '13.0.4' ? 'checked' : ''}> 13.0.4</label>
           <label><input type="radio" name="ssbu-marketplace-version" value="13.0.5" ${current === '13.0.5' ? 'checked' : ''}> 13.0.5</label>
+          <label class="ssbu-version-any">
+            <span><input type="radio" name="ssbu-marketplace-version" value="any" ${current === 'any' ? 'checked' : ''}> <span data-i18n="plugins.ssbuAnyVersion">Let me choose any version</span></span>
+            <small data-i18n="plugins.ssbuAnyVersionHint">Only select this if you know exactly which version you want for every plugin.</small>
+          </label>
         </fieldset>
         <p class="ssbu-version-warning" data-i18n="plugins.ssbuReinstallWarning">After switching version, reinstall every installed plugin so it matches your game.</p>
       </div>
@@ -436,7 +509,8 @@ export {};
     window.i18n?.updateDOM();
 
     return new Promise<string | null>((resolve) => {
-      const save = modal.querySelector<HTMLButtonElement>('#save-ssbu-version')!;
+      const save =
+        modal.querySelector<HTMLButtonElement>('#save-ssbu-version')!;
       const escapeHandler = (event: KeyboardEvent) => {
         if (event.key === 'Escape') {
           event.stopPropagation();
@@ -456,20 +530,36 @@ export {};
         });
       };
       document.addEventListener('keydown', escapeHandler, true);
-      modal.querySelectorAll<HTMLInputElement>('input[name="ssbu-marketplace-version"]')
-        .forEach((radio) => radio.addEventListener('change', () => { save.disabled = false; }));
-      modal.querySelector<HTMLButtonElement>('#cancel-ssbu-version')!
+      modal
+        .querySelectorAll<HTMLInputElement>(
+          'input[name="ssbu-marketplace-version"]',
+        )
+        .forEach((radio) =>
+          radio.addEventListener('change', () => {
+            save.disabled = false;
+          }),
+        );
+      modal
+        .querySelector<HTMLButtonElement>('#cancel-ssbu-version')!
         .addEventListener('click', () => close(null));
       save.addEventListener('click', async () => {
-        const version = modal.querySelector<HTMLInputElement>('input[name="ssbu-marketplace-version"]:checked')?.value;
-        if (version !== '13.0.4' && version !== '13.0.5') return;
+        const version = modal.querySelector<HTMLInputElement>(
+          'input[name="ssbu-marketplace-version"]:checked',
+        )?.value;
+        if (version !== '13.0.4' && version !== '13.0.5' && version !== 'any')
+          return;
         save.disabled = true;
         try {
-          const saved = await window.electronAPI.store.set('ssbuVersion', version);
+          const saved = await window.electronAPI.store.set(
+            'ssbuVersion',
+            version,
+          );
           if (!saved?.success) throw new Error('Failed to save SSBU version');
           if (version !== current) {
-            window.toastManager?.info(window.i18n?.t?.('plugins.ssbuReinstallWarning') ||
-              'After switching version, reinstall every installed plugin so it matches your game.');
+            window.toastManager?.info(
+              window.i18n?.t?.('plugins.ssbuReinstallWarning') ||
+                'After switching version, reinstall every installed plugin so it matches your game.',
+            );
           }
           close(version);
         } catch (error) {
@@ -488,7 +578,7 @@ export {};
     if (!plugins || plugins.length === 0) {
       container.innerHTML = `
       <div class="marketplace-empty">
-        <i class="bi bi-inbox" style="font-size: 48px; opacity: 0.3; margin-bottom: 16px;"></i>
+        <i class="bi bi-inbox plugin-empty-icon"></i>
         <p data-i18n="plugins.marketplaceNoResults">No plugins available</p>
       </div>
     `;
@@ -498,14 +588,76 @@ export {};
       return;
     }
 
+    const isRepoInstalled = (repo: string) =>
+      installedRepos.some(
+        (installedRepo) => installedRepo.toLowerCase() === repo.toLowerCase(),
+      );
+
+    const showInstalledLoader = (repo: string) => {
+      const loaderRepos = plugins
+        .filter((item) => item.specialInstaller === 'plugin-loader')
+        .map((item) => item.repo.toLowerCase());
+      this.renderMarketplaceResults(plugins, container, [
+        ...installedRepos.filter(
+          (installed) => !loaderRepos.includes(installed.toLowerCase()),
+        ),
+        repo,
+      ]);
+    };
+
+    const switchLoaderFromCard = async (
+      repo: string,
+      btn: HTMLButtonElement,
+    ) => {
+      const marketplaceModal = btn.closest<HTMLElement>(
+        '#plugin-marketplace-modal',
+      );
+      const loader = plugins.find((item) => item.repo === repo);
+      if (
+        (await window.pluginMarketplace.getConfiguredSsbuVersion()) === 'any' &&
+        loader &&
+        marketplaceModal
+      ) {
+        this.openPluginVersionModal(loader, marketplaceModal, () =>
+          showInstalledLoader(repo),
+        );
+        return;
+      }
+      const restore = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML =
+        '<i class="bi bi-arrow-repeat spin"></i> <span data-i18n="plugins.installing">Installing...</span>';
+      window.i18n?.updateDOM();
+      if (
+        await window.pluginManager.switchLoader(
+          repo === 'WuBoytH/ozone' ? 'ozone' : 'skyline',
+        )
+      ) {
+        showInstalledLoader(repo);
+        return;
+      }
+      btn.disabled = false;
+      btn.innerHTML = restore;
+      window.i18n?.updateDOM();
+    };
+
     const pluginsGrid = plugins
+      .filter(
+        (plugin) =>
+          plugin.specialInstaller !== 'plugin-loader' ||
+          isRepoInstalled(plugin.repo),
+      )
       .map((plugin) => {
+        const replacement = plugin.replaceWith
+          ? plugins.find((item) => item.repo === plugin.replaceWith)
+          : null;
         const isInstalled = installedRepos.some(
           (installedRepo) =>
             installedRepo.toLowerCase() === plugin.repo.toLowerCase(),
         );
         const isGameBanana = plugin.source === 'gamebanana';
         const isCskCollection = plugin.specialInstaller === 'csk-collection';
+        const isLoader = plugin.specialInstaller === 'plugin-loader';
         const buttonClass = isInstalled
           ? 'marketplace-card-install-btn installed'
           : 'marketplace-card-install-btn';
@@ -533,26 +685,77 @@ export {};
       <div class="${cardClass}" data-installed="${isInstalled}">
         <div class="marketplace-card-header">
           <div class="marketplace-card-title-section">
-            <h3 class="marketplace-card-name">${this.escapeHtml(plugin.name)}</h3>
-            <span class="marketplace-card-repo">${this.escapeHtml(plugin.repo)}</span>
+            <h3 class="marketplace-card-name">${escapeHtml(plugin.name)}</h3>
+            <span class="marketplace-card-repo">${escapeHtml(plugin.repo)}</span>
           </div>
         </div>
         <div class="marketplace-card-body">
-          <p class="marketplace-card-description">${this.escapeHtml(plugin.description || 'No description available')}</p>
+          <p class="marketplace-card-description">${escapeHtml(plugin.description || 'No description available')}</p>
         </div>
         <div class="marketplace-card-footer">
-          <a href="${this.escapeHtml(plugin.url || `https://github.com/${plugin.repo}`)}" target="_blank" class="marketplace-card-link" rel="noopener noreferrer">
+          <a href="${escapeHtml(plugin.url || `https://github.com/${plugin.repo}`)}" target="_blank" class="marketplace-card-link" rel="noopener noreferrer">
             <i class="bi ${isGameBanana ? 'bi-box-arrow-up-right' : 'bi-github'}"></i>
             <span>${isGameBanana ? 'View on GameBanana' : 'View on GitHub'}</span>
           </a>
-          <button class="${buttonClass}" 
-                  data-plugin-name="${this.escapeHtml(plugin.name)}"
-                  data-plugin-repo="${this.escapeHtml(plugin.repo)}"
-                  data-special-installer="${this.escapeHtml(plugin.specialInstaller || '')}"
-                  data-is-installed="${isInstalled}">
-            <i class="bi ${buttonIcon}"></i>
-            <span ${buttonTextKey ? `data-i18n="${buttonTextKey}"` : ''}>${buttonDefaultText}</span>
-          </button>
+          <div class="marketplace-install-group">
+            <button class="${buttonClass}"
+                    data-plugin-name="${escapeHtml(plugin.name)}"
+                    data-plugin-repo="${escapeHtml(plugin.repo)}"
+                    data-special-installer="${escapeHtml(plugin.specialInstaller || '')}"
+                    data-is-installed="${isInstalled}">
+              <i class="bi ${buttonIcon}"></i>
+              <span ${buttonTextKey ? `data-i18n="${buttonTextKey}"` : ''}>${buttonDefaultText}</span>
+            </button>
+            ${
+              isLoader && replacement
+                ? `
+            <button type="button" class="marketplace-card-version-btn"
+                    data-plugin-repo="${escapeHtml(plugin.repo)}"
+                    aria-haspopup="menu" aria-expanded="false"
+                    data-i18n="plugins.moreInstallOptions" data-i18n-aria-label aria-label="More install options">
+              <i class="bi bi-chevron-down"></i>
+            </button>
+            <div class="marketplace-version-menu marketplace-loader-menu" role="menu" hidden>
+              <button type="button" role="menuitem" class="marketplace-version-menu-item"
+                      data-replace-repo="${escapeHtml(replacement.repo)}">
+                <i class="bi bi-arrow-left-right"></i>
+                <span class="marketplace-loader-option">
+                  <span>Replace with ${escapeHtml(replacement.name)}</span>
+                  <span class="marketplace-loader-option-description">${escapeHtml(replacement.description)}</span>
+                </span>
+              </button>
+              <button type="button" role="menuitem" class="marketplace-version-menu-item"
+                      data-version-repo="${escapeHtml(plugin.repo)}">
+                <i class="bi bi-clock-history"></i>
+                <span>Change version of ${escapeHtml(plugin.name)}</span>
+              </button>
+            </div>`
+                : isCskCollection || isLoader
+                  ? ''
+                  : `
+            <button type="button" class="marketplace-card-version-btn"
+                    data-plugin-repo="${escapeHtml(plugin.repo)}"
+                    aria-haspopup="menu" aria-expanded="false"
+                    data-i18n="plugins.moreInstallOptions" data-i18n-aria-label aria-label="More install options">
+              <i class="bi bi-chevron-down"></i>
+            </button>
+            <div class="marketplace-version-menu" role="menu" hidden>
+              <button type="button" role="menuitem" class="marketplace-version-menu-item">
+                <i class="bi bi-clock-history"></i>
+                <span data-i18n="plugins.chooseVersion">Choose version</span>
+              </button>
+              ${
+                isInstalled && plugin.specialInstaller === 'arcropolis'
+                  ? `<button type="button" role="menuitem" class="marketplace-version-menu-item"
+                      data-reinstall-all="true">
+                <i class="bi bi-arrow-repeat"></i>
+                <span data-i18n="plugins.reinstallAll">Reinstall all</span>
+              </button>`
+                  : ''
+              }
+            </div>`
+            }
+          </div>
         </div>
       </div>
     `;
@@ -611,128 +814,168 @@ export {};
           (item) => item.name === pluginName && item.repo === pluginRepo,
         );
 
-        let ssbuVersion = await window.pluginMarketplace.getConfiguredSsbuVersion();
+        if (specialInstaller === 'plugin-loader') {
+          await switchLoaderFromCard(pluginRepo, btn);
+          return;
+        }
+
+        const marketplaceModal = btn.closest<HTMLElement>(
+          '#plugin-marketplace-modal',
+        );
+        let ssbuVersion =
+          await window.pluginMarketplace.getConfiguredSsbuVersion();
         if (!ssbuVersion) {
-          const marketplaceModal = btn.closest<HTMLElement>('#plugin-marketplace-modal');
           if (!marketplaceModal) return;
           ssbuVersion = await this.openSsbuVersionModal(marketplaceModal);
           if (!ssbuVersion) return;
-          marketplaceModal.querySelector<HTMLElement>('#marketplace-ssbu-version')!.textContent = ssbuVersion;
+          marketplaceModal.querySelector<HTMLElement>(
+            '#marketplace-ssbu-version',
+          )!.textContent = ssbuVersionLabel(ssbuVersion);
         }
-
-        btn.disabled = true;
-        btn.innerHTML =
-          '<i class="bi bi-arrow-repeat" style="animation: spin 1s linear infinite;"></i> <span data-i18n="plugins.installing">Installing...</span>';
-        if (window.i18n) {
-          window.i18n.updateDOM();
-        }
-
-        try {
-        if (window.pluginMarketplace) {
-          if (specialInstaller === 'arcropolis' && plugin) {
-            const release = await window.electronAPI.getGithubRelease(
-              pluginRepo, ssbuVersion === '13.0.4' ? 'v4.0.8' : 'v4.1.1',
-            );
-            if (!release.success) throw new Error(release.error || 'ARCropolis release unavailable');
-            const installed = await window.pluginMarketplace.downloadAndInstallPlugin(
-              pluginName, pluginRepo,
-              { url: release.downloadUrl, version: release.version },
-            );
-            if (!installed) {
-              btn.disabled = false;
-              btn.innerHTML = `<i class="bi ${restoreIcon}"></i> <span ${restoreTextKey ? `data-i18n="${restoreTextKey}"` : ''}>${restoreText}</span>`;
-              window.i18n?.updateDOM();
-              return;
-            }
-            btn.closest('.marketplace-plugin-card')?.classList.add('installed');
-            btn.dataset.isInstalled = 'true';
-            btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> <span data-i18n="plugins.reinstall">Reinstall</span>';
-            window.i18n?.updateDOM();
-            return;
-          }
-
-          if (specialInstaller === 'csk-collection' && plugin) {
-            btn.disabled = false;
-            btn.innerHTML = `<i class="bi ${restoreIcon}"></i> <span ${restoreTextKey ? `data-i18n="${restoreTextKey}"` : ''}>${restoreText}</span>`;
-            if (window.i18n) {
-              window.i18n.updateDOM();
-            }
-            const marketplaceModal = btn.closest<HTMLElement>(
-              '#plugin-marketplace-modal',
-            );
-            if (marketplaceModal) {
-              marketplaceModal.style.display = 'none';
-            }
+        if (ssbuVersion === 'any') {
+          if (!plugin || !marketplaceModal) return;
+          if (isCskCollection) {
+            marketplaceModal.style.display = 'none';
             await this.openCskCollectionInstallModal(
               plugin,
               marketplaceModal,
               isInstalled,
             );
-            return;
+          } else {
+            this.openPluginVersionModal(plugin, marketplaceModal);
           }
+          return;
+        }
 
-          if (specialInstaller === 'one-slot-effects' && plugin) {
-            const file = await window.pluginMarketplace.getCompatibleOneSlotEffectsFile(ssbuVersion);
-            await window.pluginMarketplace.installOneSlotEffects({
-              downloadUrl: file._sDownloadUrl,
-              version: file._sVersion || file._sFile || '',
-            });
-            btn.closest('.marketplace-plugin-card')?.classList.add('installed');
-            btn.dataset.isInstalled = 'true';
-            btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> <span data-i18n="plugins.reinstall">Reinstall</span>';
-            window.i18n?.updateDOM();
-            window.toastManager?.success('One Slot Effects installed');
-            return;
-          }
+        btn.disabled = true;
+        btn.innerHTML =
+          '<i class="bi bi-arrow-repeat spin"></i> <span data-i18n="plugins.installing">Installing...</span>';
+        if (window.i18n) {
+          window.i18n.updateDOM();
+        }
 
-          const downloadUrl =
-            await window.pluginMarketplace.getCompatibleGithubDownload(
-              pluginRepo, ssbuVersion,
-            );
-
-          if (downloadUrl) {
-            const installed =
-              (await window.pluginMarketplace.downloadAndInstallPlugin(
-                pluginName,
+        try {
+          if (window.pluginMarketplace) {
+            if (specialInstaller === 'arcropolis' && plugin) {
+              const release = await window.electronAPI.getGithubRelease(
                 pluginRepo,
-                downloadUrl,
-              )) === true;
-
-            const card = btn.closest('.marketplace-plugin-card');
-            if (installed && card) {
-              card.classList.add('installed');
+                ssbuVersion === '13.0.4' ? 'v4.0.8' : 'v4.1.1',
+              );
+              if (!release.success)
+                throw new Error(
+                  release.error || 'ARCropolis release unavailable',
+                );
+              const installed =
+                await window.pluginMarketplace.downloadAndInstallPlugin(
+                  pluginName,
+                  pluginRepo,
+                  { url: release.downloadUrl, version: release.version },
+                );
+              if (!installed) {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="bi ${restoreIcon}"></i> <span ${restoreTextKey ? `data-i18n="${restoreTextKey}"` : ''}>${restoreText}</span>`;
+                window.i18n?.updateDOM();
+                return;
+              }
+              btn
+                .closest('.marketplace-plugin-card')
+                ?.classList.add('installed');
+              btn.dataset.isInstalled = 'true';
               btn.disabled = false;
               btn.innerHTML =
-                '<i class="bi bi-check-circle-fill"></i> <span data-i18n="plugins.installed">Installed</span>';
-              if (window.i18n) {
-                window.i18n.updateDOM();
-              }
-            } else if (!installed) {
+                '<i class="bi bi-arrow-clockwise"></i> <span data-i18n="plugins.reinstall">Reinstall</span>';
+              window.i18n?.updateDOM();
+              return;
+            }
+
+            if (specialInstaller === 'csk-collection' && plugin) {
               btn.disabled = false;
               btn.innerHTML = `<i class="bi ${restoreIcon}"></i> <span ${restoreTextKey ? `data-i18n="${restoreTextKey}"` : ''}>${restoreText}</span>`;
               if (window.i18n) {
                 window.i18n.updateDOM();
               }
-            }
-          } else {
-            console.error(
-              `[renderMarketplaceResults] Failed to get download URL for ${pluginName} from repo ${pluginRepo}`,
-            );
-            if (window.toastManager) {
-              window.toastManager.error(
-                `No .nro or .zip file found in latest release for ${pluginName}. Please check the GitHub repository.`,
+              const marketplaceModal = btn.closest<HTMLElement>(
+                '#plugin-marketplace-modal',
               );
+              if (marketplaceModal) {
+                marketplaceModal.style.display = 'none';
+              }
+              await this.openCskCollectionInstallModal(
+                plugin,
+                marketplaceModal,
+                isInstalled,
+              );
+              return;
             }
-            btn.disabled = false;
-            btn.innerHTML =
-              '<i class="bi bi-download"></i> <span data-i18n="plugins.install">Install</span>';
-            if (window.i18n) {
-              window.i18n.updateDOM();
+
+            if (specialInstaller === 'one-slot-effects' && plugin) {
+              const file =
+                await window.pluginMarketplace.getCompatibleOneSlotEffectsFile(
+                  ssbuVersion,
+                );
+              await window.pluginMarketplace.installOneSlotEffects({
+                downloadUrl: file._sDownloadUrl,
+                version: file._sVersion || file._sFile || '',
+              });
+              btn
+                .closest('.marketplace-plugin-card')
+                ?.classList.add('installed');
+              btn.dataset.isInstalled = 'true';
+              btn.disabled = false;
+              btn.innerHTML =
+                '<i class="bi bi-arrow-clockwise"></i> <span data-i18n="plugins.reinstall">Reinstall</span>';
+              window.i18n?.updateDOM();
+              window.toastManager?.success('One Slot Effects installed');
+              return;
+            }
+
+            const downloadUrl =
+              await window.pluginMarketplace.getCompatibleGithubDownload(
+                pluginRepo,
+                ssbuVersion,
+              );
+
+            if (downloadUrl) {
+              const installed =
+                (await window.pluginMarketplace.downloadAndInstallPlugin(
+                  pluginName,
+                  pluginRepo,
+                  downloadUrl,
+                )) === true;
+
+              const card = btn.closest('.marketplace-plugin-card');
+              if (installed && card) {
+                card.classList.add('installed');
+                btn.disabled = false;
+                btn.innerHTML =
+                  '<i class="bi bi-check-circle-fill"></i> <span data-i18n="plugins.installed">Installed</span>';
+                if (window.i18n) {
+                  window.i18n.updateDOM();
+                }
+              } else if (!installed) {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="bi ${restoreIcon}"></i> <span ${restoreTextKey ? `data-i18n="${restoreTextKey}"` : ''}>${restoreText}</span>`;
+                if (window.i18n) {
+                  window.i18n.updateDOM();
+                }
+              }
+            } else {
+              console.error(
+                `[renderMarketplaceResults] Failed to get download URL for ${pluginName} from repo ${pluginRepo}`,
+              );
+              if (window.toastManager) {
+                window.toastManager.error(
+                  `No .nro or .zip file found in latest release for ${pluginName}. Please check the GitHub repository.`,
+                );
+              }
+              btn.disabled = false;
+              btn.innerHTML =
+                '<i class="bi bi-download"></i> <span data-i18n="plugins.install">Install</span>';
+              if (window.i18n) {
+                window.i18n.updateDOM();
+              }
             }
           }
-        }
         } catch (error) {
           console.error('[Marketplace] Install failed:', error);
           window.toastManager?.error(error.message || String(error));
@@ -741,6 +984,352 @@ export {};
           window.i18n?.updateDOM();
         }
       });
+    });
+
+    const reinstallArcropolisFromCard = async (plugin: any) => {
+      if (!(await this.confirmModWarning('reinstallArcropolis', plugin.name))) {
+        return;
+      }
+      const ssbuVersion =
+        await window.pluginMarketplace.getConfiguredSsbuVersion();
+      const recordedVersion = ((await window.electronAPI.store
+        .get('pluginVersions')
+        .catch(() => null)) || {})['libarcropolis'] as string | undefined;
+      const tag =
+        ssbuVersion === '13.0.4'
+          ? 'v4.0.8'
+          : ssbuVersion === '13.0.5' || !recordedVersion
+            ? 'v4.1.1'
+            : `v${recordedVersion.replace(/^v/i, '')}`;
+      try {
+        const release = await window.electronAPI.getGithubRelease(
+          plugin.repo,
+          tag,
+        );
+        if (!release.success) {
+          throw new Error(release.error || 'ARCropolis release unavailable');
+        }
+        await window.pluginMarketplace.downloadAndInstallPlugin(
+          plugin.name,
+          plugin.repo,
+          { url: release.downloadUrl, version: release.version },
+          undefined,
+          true,
+        );
+      } catch (error) {
+        window.toastManager?.error(
+          `Failed to reinstall ${plugin.name}: ${error.message}`,
+        );
+      }
+    };
+
+    const closeVersionMenus = () => {
+      container
+        .querySelectorAll<HTMLElement>('.marketplace-version-menu')
+        .forEach((menu) => {
+          menu.hidden = true;
+          menu.previousElementSibling?.setAttribute('aria-expanded', 'false');
+        });
+    };
+    if (!container.dataset.versionMenuBound) {
+      container.dataset.versionMenuBound = 'true';
+      const outsideClick = (event: MouseEvent) => {
+        if (!document.body.contains(container)) {
+          document.removeEventListener('click', outsideClick);
+          return;
+        }
+        if (
+          !(event.target as HTMLElement).closest('.marketplace-install-group')
+        )
+          closeVersionMenus();
+      };
+      document.addEventListener('click', outsideClick);
+    }
+
+    container
+      .querySelectorAll<HTMLButtonElement>('.marketplace-card-version-btn')
+      .forEach((toggle) => {
+        const menu = toggle.nextElementSibling as HTMLElement;
+        toggle.addEventListener('click', () => {
+          const opening = menu.hidden;
+          closeVersionMenus();
+          menu.hidden = !opening;
+          toggle.setAttribute('aria-expanded', String(opening));
+        });
+        menu
+          .querySelectorAll<HTMLButtonElement>('.marketplace-version-menu-item')
+          .forEach((menuItem) => {
+            menuItem.addEventListener('click', () => {
+              closeVersionMenus();
+              if (menuItem.dataset.replaceRepo) {
+                const installBtn =
+                  toggle.parentElement!.querySelector<HTMLButtonElement>(
+                    '.marketplace-card-install-btn',
+                  )!;
+                void switchLoaderFromCard(
+                  menuItem.dataset.replaceRepo,
+                  installBtn,
+                );
+                return;
+              }
+              const repo =
+                menuItem.dataset.versionRepo || toggle.dataset.pluginRepo;
+              const plugin = plugins.find((item) => item.repo === repo);
+              if (menuItem.dataset.reinstallAll && plugin) {
+                void reinstallArcropolisFromCard(plugin);
+                return;
+              }
+              const marketplaceModal = toggle.closest<HTMLElement>(
+                '#plugin-marketplace-modal',
+              );
+              if (!plugin || !marketplaceModal) return;
+              const onInstalled =
+                plugin.specialInstaller === 'plugin-loader'
+                  ? () => showInstalledLoader(plugin.repo)
+                  : undefined;
+              this.openPluginVersionModal(
+                plugin,
+                marketplaceModal,
+                onInstalled,
+              );
+            });
+          });
+      });
+  };
+
+  M.prototype.openPluginVersionModal = async function (
+    plugin: any,
+    marketplaceModal: HTMLElement,
+    onInstalled?: () => void,
+  ) {
+    document
+      .querySelectorAll('#plugin-version-modal')
+      .forEach((existing) => existing.remove());
+    const confirmLabel =
+      '<i class="bi bi-download"></i><span data-i18n="plugins.installSelectedVersion">Install selected version</span>';
+    const modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.id = 'plugin-version-modal';
+    modal.style.maxWidth = '560px';
+    modal.innerHTML = `
+      <div class="modal-header">
+        <h2><span data-i18n="plugins.changeVersionOf">Change version of</span> ${escapeHtml(plugin.name)}</h2>
+      </div>
+      <div class="modal-body" id="plugin-version-body">
+        <div class="marketplace-loading"><i class="bi bi-arrow-repeat spin"></i><span data-i18n="plugins.loadingVersions">Loading versions...</span></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="modal-btn modal-btn-secondary" id="cancel-plugin-version" data-i18n="common.cancel">Cancel</button>
+        <button type="button" class="modal-btn modal-btn-primary" id="confirm-plugin-version" disabled>${confirmLabel}</button>
+      </div>`;
+    document.body.appendChild(modal);
+    marketplaceModal.style.display = 'none';
+    this.showOverlay();
+    modal.style.display = 'block';
+    window.i18n?.updateDOM();
+
+    const body = modal.querySelector<HTMLElement>('#plugin-version-body')!;
+    const confirmBtn = modal.querySelector<HTMLButtonElement>(
+      '#confirm-plugin-version',
+    )!;
+    let closing = false;
+    const escapeHandler = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        close();
+      }
+    };
+    const close = () => {
+      if (closing) return;
+      closing = true;
+      document.removeEventListener('keydown', escapeHandler, true);
+      this.closeModal(modal, {
+        skipHideOverlay: true,
+        onModalClosed: () => {
+          modal.remove();
+          if (document.body.contains(marketplaceModal))
+            marketplaceModal.style.display = 'block';
+          this.showOverlay();
+        },
+      });
+    };
+    document.addEventListener('keydown', escapeHandler, true);
+    modal
+      .querySelector<HTMLButtonElement>('#cancel-plugin-version')!
+      .addEventListener('click', close);
+
+    let choices: Array<{
+      label: string;
+      url: string;
+      version: string;
+      date: string;
+      tag?: string;
+    }>;
+    try {
+      choices = await window.pluginMarketplace.getVersionChoices(plugin);
+    } catch (error) {
+      if (closing) return;
+      body.innerHTML = `
+        <div class="marketplace-empty">
+          <i class="bi bi-exclamation-triangle"></i>
+          <p data-i18n="plugins.versionsUnavailable">Versions could not be loaded.</p>
+          <small>${escapeHtml(error.message || String(error))}</small>
+        </div>`;
+      window.i18n?.updateDOM();
+      return;
+    }
+    if (closing) return;
+
+    if (choices.length === 0) {
+      body.innerHTML = `
+        <div class="marketplace-empty">
+          <i class="bi bi-inbox"></i>
+          <p data-i18n="plugins.noVersions">No installable version found.</p>
+        </div>`;
+      window.i18n?.updateDOM();
+      return;
+    }
+
+    const normalizeVersion = (version: string) =>
+      String(version || '')
+        .trim()
+        .replace(/^v/i, '')
+        .toLowerCase();
+    let installedVersion = '';
+    try {
+      const [mappingResult, storedVersions] = await Promise.all([
+        window.electronAPI.getPluginRepoMapping(),
+        window.electronAPI.store.get('pluginVersions'),
+      ]);
+      const mappings = (
+        'mappings' in mappingResult ? mappingResult.mappings : {}
+      ) as Record<string, string>;
+      const fileKey = Object.entries(mappings).find(
+        ([, repo]) => repo.toLowerCase() === plugin.repo.toLowerCase(),
+      )?.[0];
+      installedVersion = fileKey
+        ? normalizeVersion((storedVersions || {})[fileKey])
+        : '';
+      if (plugin.specialInstaller === 'plugin-loader') {
+        const loader = await window.electronAPI.store.get('pluginLoader');
+        const loaderRepo =
+          loader === 'ozone' ? 'WuBoytH/ozone' : 'skyline-dev/skyline';
+        installedVersion =
+          loaderRepo === plugin.repo
+            ? normalizeVersion(
+                String(
+                  (await window.electronAPI.store.get('pluginLoaderVersion')) ||
+                    '',
+                ),
+              )
+            : '';
+      }
+    } catch (error) {
+      console.warn(
+        '[openPluginVersionModal] Failed to read installed version:',
+        error,
+      );
+    }
+    if (closing) return;
+
+    const isGitHub = plugin.source !== 'gamebanana';
+    body.innerHTML = `
+      <div class="plugin-version-choices-scroll">
+      <fieldset class="plugin-version-choices">
+        ${choices
+          .map(
+            (choice, index) => `
+          <label class="plugin-version-option">
+            <span class="plugin-version-option-title">
+              <input type="radio" name="marketplace-plugin-version" value="${index}" ${index === 0 ? 'checked' : ''}>
+              ${escapeHtml(choice.label)}
+              ${choice.tag && choice.tag !== choice.label ? `<code class="plugin-version-tag">${escapeHtml(choice.tag)}</code>` : ''}
+              ${isGitHub && index === 0 ? '<span class="plugin-version-badge" data-i18n="plugins.latestVersion">Latest</span>' : ''}
+              ${installedVersion && normalizeVersion(choice.version) === installedVersion ? '<span class="plugin-version-badge plugin-version-badge-installed"><i class="bi bi-check-circle-fill"></i> <span data-i18n="plugins.installedVersion">Installed version</span></span>' : ''}
+            </span>
+            ${choice.date ? `<span class="plugin-version-option-text">${escapeHtml(new Date(choice.date).toLocaleDateString())}</span>` : ''}
+          </label>`,
+          )
+          .join('')}
+      </fieldset>
+      </div>`;
+    window.i18n?.updateDOM();
+    confirmBtn.disabled = false;
+
+    const list = body.querySelector<HTMLElement>(
+      '.plugin-version-choices-scroll',
+    )!;
+    modal.addEventListener(
+      'wheel',
+      (event) => {
+        event.preventDefault();
+        list.scrollTop += event.deltaY;
+      },
+      { passive: false },
+    );
+
+    confirmBtn.addEventListener('click', async () => {
+      const selected = body.querySelector<HTMLInputElement>(
+        'input[name="marketplace-plugin-version"]:checked',
+      );
+      const choice = choices[Number(selected?.value)];
+      if (!choice) return;
+      confirmBtn.disabled = true;
+      confirmBtn.innerHTML =
+        '<i class="bi bi-arrow-repeat spin"></i><span data-i18n="plugins.installing">Installing...</span>';
+      window.i18n?.updateDOM();
+
+      let installed = false;
+      try {
+        if (plugin.specialInstaller === 'plugin-loader') {
+          installed = await window.pluginManager.switchLoader(
+            plugin.repo === 'WuBoytH/ozone' ? 'ozone' : 'skyline',
+            { downloadUrl: choice.url, version: choice.version },
+          );
+        } else if (plugin.specialInstaller === 'one-slot-effects') {
+          await window.pluginMarketplace.installOneSlotEffects({
+            downloadUrl: choice.url,
+            version: choice.version,
+          });
+          window.toastManager?.success(
+            `${plugin.name} ${choice.version} installed`,
+          );
+          installed = true;
+        } else {
+          installed =
+            (await window.pluginMarketplace.downloadAndInstallPlugin(
+              plugin.name,
+              plugin.repo,
+              { url: choice.url, version: choice.version },
+            )) === true;
+        }
+      } catch (error) {
+        window.toastManager?.error(error.message || String(error));
+      }
+
+      if (!installed) {
+        confirmBtn.disabled = false;
+        confirmBtn.innerHTML = confirmLabel;
+        window.i18n?.updateDOM();
+        return;
+      }
+
+      const installBtn = Array.from(
+        marketplaceModal.querySelectorAll<HTMLButtonElement>(
+          '.marketplace-card-install-btn',
+        ),
+      ).find((button) => button.dataset.pluginRepo === plugin.repo);
+      if (installBtn) {
+        installBtn.dataset.isInstalled = 'true';
+        installBtn
+          .closest('.marketplace-plugin-card')
+          ?.classList.add('installed');
+        installBtn.innerHTML =
+          '<i class="bi bi-arrow-clockwise"></i> <span data-i18n="plugins.reinstall">Reinstall</span>';
+        window.i18n?.updateDOM();
+      }
+      onInstalled?.();
+      close();
     });
   };
 
@@ -803,9 +1392,7 @@ export {};
     this.showOverlay();
     modal.style.display = 'block';
 
-    const body = modal.querySelector<HTMLElement>(
-      '#arcropolis-install-body',
-    )!;
+    const body = modal.querySelector<HTMLElement>('#arcropolis-install-body')!;
     const confirmBtn = modal.querySelector<HTMLButtonElement>(
       '#confirm-arcropolis-install',
     )!;
@@ -832,7 +1419,7 @@ export {};
         <div class="marketplace-empty">
           <i class="bi bi-exclamation-triangle"></i>
           <p>ARCropolis releases could not be loaded.</p>
-          <small>${this.escapeHtml(error.message || String(error))}</small>
+          <small>${escapeHtml(error.message || String(error))}</small>
         </div>
       `;
       return;
@@ -844,25 +1431,25 @@ export {};
       'Supports only Super Smash Bros. Ultimate 13.0.5.';
 
     body.innerHTML = `
-      <fieldset style="border: 0; margin: 0; padding: 0; display: grid; gap: 12px;">
-        <legend style="color: var(--text-primary); font-size: 16px; font-weight: 700; margin-bottom: 6px;">Choose a version</legend>
-        <label style="display: block; cursor: pointer; padding: 16px; border: 1px solid rgba(76, 175, 80, 0.45); border-radius: 12px; background: rgba(76, 175, 80, 0.1);">
-          <span style="display: flex; align-items: center; gap: 10px; color: var(--text-primary); font-weight: 700;">
+      <fieldset class="plugin-version-choices">
+        <legend class="plugin-version-legend">Choose a version</legend>
+        <label class="plugin-version-option plugin-version-option-recommended">
+          <span class="plugin-version-option-title">
             <input type="radio" name="marketplace-arcropolis-release" value="recommended" checked>
             ARCropolis 4.0.8
-            <span style="color: #81c784; font-size: 12px;">Recommended</span>
+            <span class="plugin-version-badge">Recommended</span>
           </span>
-          <span style="display: block; margin: 8px 0 0 24px; color: var(--text-secondary); font-size: 13px; line-height: 1.5;">
+          <span class="plugin-version-option-text">
             Supports only Super Smash Bros. Ultimate 13.0.4. Recommended now because it works better with existing mods while adoption catches up.
           </span>
         </label>
-        <label style="display: block; cursor: pointer; padding: 16px; border: 1px solid rgba(122, 155, 255, 0.35); border-radius: 12px; background: rgba(122, 155, 255, 0.08);">
-          <span style="display: flex; align-items: center; gap: 10px; color: var(--text-primary); font-weight: 700;">
+        <label class="plugin-version-option">
+          <span class="plugin-version-option-title">
             <input type="radio" name="marketplace-arcropolis-release" value="latest">
-            ARCropolis ${this.escapeHtml(choices.latest.version)}
-            <span style="color: #9db5ff; font-size: 12px;">Latest</span>
+            ARCropolis ${escapeHtml(choices.latest.version)}
+            <span class="plugin-version-badge">Latest</span>
           </span>
-          <span style="display: block; margin: 8px 0 0 24px; color: var(--text-secondary); font-size: 13px; line-height: 1.5;">
+          <span class="plugin-version-option-text">
             ${latestCompatibility} Some mods may not support this release yet.
           </span>
         </label>
@@ -879,7 +1466,7 @@ export {};
 
       confirmBtn.disabled = true;
       confirmBtn.innerHTML =
-        '<i class="bi bi-arrow-repeat" style="animation: spin 1s linear infinite;"></i><span>Installing...</span>';
+        '<i class="bi bi-arrow-repeat spin"></i><span>Installing...</span>';
 
       const installed =
         (await window.pluginMarketplace.downloadAndInstallPlugin(
@@ -901,9 +1488,9 @@ export {};
       ).find((button) => button.dataset.pluginRepo === plugin.repo);
       if (marketplaceButton) {
         marketplaceButton.dataset.isInstalled = 'true';
-        marketplaceButton.closest('.marketplace-plugin-card')?.classList.add(
-          'installed',
-        );
+        marketplaceButton
+          .closest('.marketplace-plugin-card')
+          ?.classList.add('installed');
         marketplaceButton.innerHTML =
           '<i class="bi bi-arrow-clockwise"></i><span data-i18n="plugins.reinstall">Reinstall</span>';
       }
@@ -979,16 +1566,18 @@ export {};
     this.showOverlay();
     modal.style.display = 'block';
 
-    const versionSelect =
-      modal.querySelector<HTMLSelectElement>('#csk-version-select')!;
-    const optionsList = modal.querySelector<HTMLElement>('#csk-options-list')!;
-    const confirmBtn =
-      modal.querySelector<HTMLButtonElement>('#confirm-csk-install')!;
-    const cancelBtn =
-      modal.querySelector<HTMLButtonElement>('#cancel-csk-install')!;
-    const closeBtn = modal.querySelector<HTMLButtonElement>(
-      '#close-csk-install',
+    const versionSelect = modal.querySelector<HTMLSelectElement>(
+      '#csk-version-select',
     )!;
+    const optionsList = modal.querySelector<HTMLElement>('#csk-options-list')!;
+    const confirmBtn = modal.querySelector<HTMLButtonElement>(
+      '#confirm-csk-install',
+    )!;
+    const cancelBtn = modal.querySelector<HTMLButtonElement>(
+      '#cancel-csk-install',
+    )!;
+    const closeBtn =
+      modal.querySelector<HTMLButtonElement>('#close-csk-install')!;
     const selectAllBtn =
       modal.querySelector<HTMLButtonElement>('#csk-select-all')!;
     const selectNoneBtn =
@@ -1000,11 +1589,11 @@ export {};
     let archiveId = '';
     let optionsLoadId = 0;
 
-    const escape = (value: string) => this.escapeHtml(String(value || ''));
+    const escape = (value: string) => escapeHtml(String(value || ''));
     const setBusy = (busy: boolean, text = 'Install') => {
       confirmBtn.disabled = busy;
       confirmBtn.innerHTML = busy
-        ? '<i class="bi bi-arrow-repeat" style="animation: spin 1s linear infinite;"></i><span>Installing...</span>'
+        ? '<i class="bi bi-arrow-repeat spin"></i><span>Installing...</span>'
         : `<i class="bi ${isInstalled ? 'bi-check2' : 'bi-download'}"></i><span>${text}</span>`;
     };
 
@@ -1038,7 +1627,10 @@ export {};
 
         return new Set(installedNames);
       } catch (error) {
-        console.warn('[CSK Collection] Failed to detect installed toggles:', error);
+        console.warn(
+          '[CSK Collection] Failed to detect installed toggles:',
+          error,
+        );
         return new Set<string>();
       }
     };
@@ -1250,7 +1842,7 @@ export {};
     )!;
 
     let files: any[] = [];
-    const escape = (value: string) => this.escapeHtml(String(value || ''));
+    const escape = (value: string) => escapeHtml(String(value || ''));
     const getSelectedFile = () =>
       files.find((file) => String(file._idRow) === versionSelect.value) ||
       files[0];
@@ -1258,7 +1850,7 @@ export {};
     const setBusy = (busy: boolean) => {
       confirmBtn.disabled = busy;
       confirmBtn.innerHTML = busy
-        ? '<i class="bi bi-arrow-repeat" style="animation: spin 1s linear infinite;"></i><span>Installing...</span>'
+        ? '<i class="bi bi-arrow-repeat spin"></i><span>Installing...</span>'
         : '<i class="bi bi-download"></i><span>Install</span>';
     };
 
@@ -1399,7 +1991,6 @@ export {};
       const shouldShake = pointerStartedOnOverlay && e.target === overlay;
       pointerStartedOnOverlay = false;
       if (shouldShake) {
-        console.log('[openPluginUpdateIntroModal] Shake handler triggered');
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();

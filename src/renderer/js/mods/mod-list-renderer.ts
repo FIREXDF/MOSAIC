@@ -87,7 +87,6 @@ class ModListRenderer {
 
     modItem.dataset.processed = 'false';
 
-    // Set CSS variable for staggered animation
     modItem.style.setProperty('--mod-index', index);
 
     if (mod.status) {
@@ -126,11 +125,24 @@ class ModListRenderer {
 
     textContainer.appendChild(modName);
 
+    if (this.modManager.sortOrder === 'size-desc') {
+      const modSize = document.createElement('span');
+      modSize.className = 'mod-size';
+      if (mod.sizeBytes === undefined) {
+        const spinner = document.createElement('i');
+        spinner.className = 'bi bi-arrow-repeat spin';
+        spinner.setAttribute('aria-hidden', 'true');
+        modSize.appendChild(spinner);
+      } else {
+        modSize.textContent = mod.size;
+      }
+      textContainer.appendChild(modSize);
+    }
+
     if (isStagesLayoutMod) {
       const badge = document.createElement('span');
       badge.className = 'mod-special-badge';
-      badge.textContent =
-        window.i18n?.t('stages.modBadge') || 'Stages Layout';
+      badge.textContent = window.i18n?.t('stages.modBadge') || 'Stages Layout';
       textContainer.appendChild(badge);
     }
 
@@ -180,6 +192,7 @@ class ModListRenderer {
     container: HTMLElement,
     searchQuery = '',
     categoryFilter = '',
+    characterModPaths: Set<string> | null = null,
   ) {
     if (!container) {
       console.warn('Mod list container not found');
@@ -196,7 +209,7 @@ class ModListRenderer {
       }
     });
 
-    container.innerHTML = '';
+    container.replaceChildren();
 
     if (mods.length === 0) {
       const gameBananaLink = this.gameBananaLink();
@@ -229,6 +242,12 @@ class ModListRenderer {
 
         return modCategory === filterCategory;
       });
+    }
+
+    if (characterModPaths) {
+      filteredMods = filteredMods.filter((mod) =>
+        characterModPaths.has(mod.path),
+      );
     }
 
     if (filteredMods.length === 0) {
@@ -272,6 +291,7 @@ class ModListRenderer {
     container: HTMLElement,
     searchQuery = '',
     categoryFilter = '',
+    characterModPaths: Set<string> | null = null,
   ) {
     if (!container) return;
 
@@ -313,7 +333,10 @@ class ModListRenderer {
         }
       }
 
-      if (matchesSearch && matchesCategory) {
+      const matchesCharacter =
+        !characterModPaths || characterModPaths.has(mod.path);
+
+      if (matchesSearch && matchesCategory && matchesCharacter) {
         item.style.display = '';
         visibleCount++;
 

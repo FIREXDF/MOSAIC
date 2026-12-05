@@ -468,12 +468,6 @@
   margin: 0 0 8px 0;
 }
 
-.social-section-subtitle {
-  font-size: 16px;
-  color: var(--text-muted);
-  margin: 0;
-}
-
 .social-loading {
   display: flex;
   flex-direction: column;
@@ -703,17 +697,10 @@
 }
 
 .social-gamebanana-skin-select {
-  min-height: 34px;
-  min-width: min(260px, 100%);
-  max-width: 100%;
-  padding: 0 34px 0 12px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: var(--bg-card);
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
+  width: min(260px, 100%);
+  flex-shrink: 0;
+  background-color: var(--border-color);
+  border-color: var(--border-hover);
 }
 
 .social-gamebanana-skin-select:focus {
@@ -728,12 +715,14 @@
   border-color: var(--border-hover);
 }
 
-.social-gamebanana-sort .custom-select-trigger {
+.social-gamebanana-sort .custom-select-trigger,
+.social-gamebanana-skin-select .custom-select-trigger {
   min-height: 34px;
   padding: 0 12px;
 }
 
-.social-gamebanana-sort .custom-select-trigger .selected-value {
+.social-gamebanana-sort .custom-select-trigger .selected-value,
+.social-gamebanana-skin-select .custom-select-trigger .selected-value {
   font-size: 12px;
   font-weight: 700;
 }
@@ -2112,8 +2101,7 @@
   color: #ff9ab9;
 }
 
-.social-supporter-profile-promo-content
-  .social-supporter-profile-promo-note {
+.social-supporter-profile-promo-content .social-supporter-profile-promo-note {
   margin-top: 10px;
   color: var(--text-muted);
   font-size: 12px;
@@ -2349,8 +2337,7 @@
 }
 
 #social-section-profile.is-customizing-profile .social-profile-modebar-copy,
-#social-section-profile.is-customizing-profile
-  .social-open-customizer-btn,
+#social-section-profile.is-customizing-profile .social-open-customizer-btn,
 #social-section-profile.is-customizing-profile .social-profile-content {
   display: none !important;
 }
@@ -4025,16 +4012,8 @@
 .social-user-profile-header.has-profile-background.profile-background-style-gradient {
   background: linear-gradient(
     145deg,
-    color-mix(
-      in srgb,
-      var(--profile-background-c1, #24213d) 42%,
-      #08080c
-    ),
-    color-mix(
-      in srgb,
-      var(--profile-background-c2, #111116) 42%,
-      #08080c
-    )
+    color-mix(in srgb, var(--profile-background-c1, #24213d) 42%, #08080c),
+    color-mix(in srgb, var(--profile-background-c2, #111116) 42%, #08080c)
   );
 }
 
@@ -4043,17 +4022,8 @@
 .social-user-profile-header.has-profile-background.profile-background-style-spotlight {
   background: radial-gradient(
     circle at 22% 18%,
-    color-mix(
-      in srgb,
-      var(--profile-background-c1, #24213d) 42%,
-      #08080c
-    ),
-    color-mix(
-        in srgb,
-        var(--profile-background-c2, #111116) 42%,
-        #08080c
-      )
-      72%
+    color-mix(in srgb, var(--profile-background-c1, #24213d) 42%, #08080c),
+    color-mix(in srgb, var(--profile-background-c2, #111116) 42%, #08080c) 72%
   );
 }
 
@@ -4174,17 +4144,17 @@
   text-shadow:
     0 0 6px var(--profile-accent, var(--accent-color)),
     0 0 12px
-      color-mix(in srgb, var(--profile-accent, var(--accent-color)) 42%, transparent);
+      color-mix(
+        in srgb,
+        var(--profile-accent, var(--accent-color)) 42%,
+        transparent
+      );
 }
 
 .profile-username-shadow {
   color: var(--profile-username-color, var(--text-primary));
   text-shadow: 2px 2px 0
-    color-mix(
-      in srgb,
-      var(--profile-banner-c1, var(--accent-color)) 74%,
-      black
-    );
+    color-mix(in srgb, var(--profile-banner-c1, var(--accent-color)) 74%, black);
 }
 
 .social-customization-heading {
@@ -4398,8 +4368,7 @@
     width: 100%;
   }
 
-  #social-section-profile.is-customizing-profile
-    .social-profile-preview-stage {
+  #social-section-profile.is-customizing-profile .social-profile-preview-stage {
     padding: 12px;
   }
 }

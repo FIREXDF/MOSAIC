@@ -20,6 +20,28 @@ interface DriveTransferFile {
 interface DriveTransferItem {
   itemName: string;
   files: DriveTransferFile[];
+  mirror?: { sourceDirectory: string; destinationDirectory: string };
+}
+
+async function removeStaleEntries(
+  sourceDirectory: string,
+  destinationDirectory: string,
+) {
+  const entries = await fs
+    .readdir(destinationDirectory, { withFileTypes: true })
+    .catch(() => []);
+
+  for (const entry of entries) {
+    const sourcePath = path.join(sourceDirectory, entry.name);
+    const destinationPath = path.join(destinationDirectory, entry.name);
+    const sourceStat = await fs.stat(sourcePath).catch(() => null);
+
+    if (entry.isDirectory() && sourceStat?.isDirectory()) {
+      await removeStaleEntries(sourcePath, destinationPath);
+    } else if (entry.isDirectory() || !sourceStat?.isFile()) {
+      await fs.rm(destinationPath, { recursive: true, force: true });
+    }
+  }
 }
 
 type ProgressCallback = (payload: SwitchTransferProgressPayload) => void;
@@ -193,6 +215,10 @@ async function collectDriveTransferItems(
       items.push({
         itemName: entry.name,
         files: await collectDirectoryFiles(sourcePath, destinationPath),
+        mirror: {
+          sourceDirectory: sourcePath,
+          destinationDirectory: destinationPath,
+        },
       });
     }
   }
@@ -309,14 +335,12 @@ export async function sendModsToDrive(
           (await filesMatch(file.sourcePath, file.destinationPath));
 
         if (matches) {
-          console.log(`Skipped existing file: ${file.destinationPath}`);
         } else {
           await fs.mkdir(path.dirname(file.destinationPath), {
             recursive: true,
           });
           await fs.copyFile(file.sourcePath, file.destinationPath);
           copiedCount++;
-          console.log(`Copied file: ${file.destinationPath}`);
         }
 
         processedCount++;
@@ -340,10 +364,17 @@ export async function sendModsToDrive(
           currentFileName: path.basename(file.sourcePath),
         });
       }
+
+      if (item.mirror) {
+        await removeStaleEntries(
+          item.mirror.sourceDirectory,
+          item.mirror.destinationDirectory,
+        );
+      }
     }
 
     console.log(
-      `Successfully copied ${copiedCount} files to drive ${config.switchDriveLetter}`,
+      `Copied ${copiedCount} files to drive ${config.switchDriveLetter}`,
     );
     return { success: true, transferredCount: copiedCount };
   } catch (error) {

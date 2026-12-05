@@ -2,14 +2,24 @@ import * as path from 'path';
 import * as fs from 'fs';
 import * as fsPromises from 'fs/promises';
 import * as crypto from 'crypto';
-import { app } from 'electron';
+import { app, shell } from 'electron';
 
-import { ModInstallResult } from '../plugin-update-installer';
+import { ModInstallResult } from '../plugins/plugin-update-installer';
 import { FileExtractor } from '../utils/file-extractor';
 import { resolveVirtualPath } from '../utils/virtual-paths';
-import { CONFLICT_WHITELIST_PATTERNS } from '../config';
-import sharedStore from '../store';
+import { CONFLICT_WHITELIST_PATTERNS, PATHS } from '../config';
+import sharedStore from '../store/store';
 import { prcXmlContentsConflict } from './prcxml-conflicts';
+import { SlotChanger } from './slot-changer';
+import { requestModWarning } from './mod-warnings';
+import {
+  FIGHTER_SLOT_PATTERN,
+  UI_CHARA_DB_PRCXML,
+  VANILLA_COLOR_NUM,
+  readColorNums,
+  setColorNum,
+} from './slot-counts';
+import PluginUtils from '../plugins/plugin-utils';
 
 interface ModInstallOptions {
   onExtractProgress?: (progress: {
@@ -18,6 +28,7 @@ interface ModInstallOptions {
     file?: string;
   }) => void;
   isCancelled?: () => boolean;
+  deleteSource?: boolean;
 }
 
 interface ModInfo {
@@ -54,6 +65,8 @@ export interface Mod {
   hash?: string;
   addedAt?: number;
   modifiedAt?: number;
+  sizeBytes?: number;
+  size?: string;
   folderName?: string;
 }
 
@@ -66,6 +79,25 @@ export interface NroLimitCheckResult {
     modPath: string;
     relativePath: string;
   }>;
+}
+
+export interface SlotCountIssue {
+  index: number;
+  fighter: string;
+  colorNum: number;
+  mods: Array<{
+    modName: string;
+    modPath: string;
+    colorNum: number | null;
+  }>;
+}
+
+export interface ModSlotCount {
+  index: number;
+  fighter: string;
+  colorNum: number;
+  highestSlot: number;
+  inPrcxml: boolean;
 }
 
 type BatchModState = 'active' | 'disabled';
@@ -124,7 +156,20 @@ export default class ModUtils {
       .join('/');
   }
 
-  private static async scanRelativeFilePaths(
+  private static pendingScans = new Map<string, Promise<string[]>>();
+
+  private static scanRelativeFilePaths(modPath: string): Promise<string[]> {
+    const pending = this.pendingScans.get(modPath);
+    if (pending) return pending;
+
+    const scan = this.walkRelativeFilePaths(modPath).finally(() => {
+      this.pendingScans.delete(modPath);
+    });
+    this.pendingScans.set(modPath, scan);
+    return scan;
+  }
+
+  private static async walkRelativeFilePaths(
     modPath: string,
   ): Promise<string[]> {
     const relativeFilePaths: string[] = [];
@@ -208,13 +253,8 @@ export default class ModUtils {
     };
   }
 
-  private static getDirectorySize(dirPath: string): number {
+  private static async getDirectorySize(dirPath: string): Promise<number> {
     let total = 0;
-
-    if (!fs.existsSync(dirPath)) {
-      return total;
-    }
-
     const stack = [dirPath];
     while (stack.length) {
       const currentPath = stack.pop();
@@ -222,7 +262,9 @@ export default class ModUtils {
 
       let entries: fs.Dirent[];
       try {
-        entries = fs.readdirSync(currentPath, { withFileTypes: true });
+        entries = await fsPromises.readdir(currentPath, {
+          withFileTypes: true,
+        });
       } catch {
         continue;
       }
@@ -236,7 +278,7 @@ export default class ModUtils {
 
         if (entry.isFile()) {
           try {
-            total += fs.statSync(fullPath).size;
+            total += (await fsPromises.stat(fullPath)).size;
           } catch {
             // File may still be in the middle of extraction.
           }
@@ -245,6 +287,20 @@ export default class ModUtils {
     }
 
     return total;
+  }
+
+  static async getModSizes(
+    modPaths: string[],
+  ): Promise<Record<string, { sizeBytes: number; size: string }>> {
+    const sizes = await Promise.all(
+      modPaths.map((modPath) => this.getDirectorySize(modPath)),
+    );
+    return Object.fromEntries(
+      modPaths.map((modPath, i) => [
+        modPath,
+        { sizeBytes: sizes[i], size: PluginUtils.formatFileSize(sizes[i]) },
+      ]),
+    );
   }
 
   private static _gatherDirsWithModFiles(rootDir: string): string[] {
@@ -275,7 +331,6 @@ export default class ModUtils {
 
     const modDirs: string[] = [];
 
-    // If the root directory itself contains mod files, return it and skip subdirectories
     if (checkIfModDir(rootDir)) {
       return [rootDir];
     }
@@ -290,10 +345,8 @@ export default class ModUtils {
 
       if (stats.isDirectory()) {
         if (checkIfModDir(itemPath)) {
-          // Found a directory with mod files, add it and skip its subdirectories
           modDirs.push(itemPath);
         } else {
-          // This directory doesn't have mod files, recursively search its subdirectories
           const nested = this._gatherDirsWithModFiles(itemPath);
           modDirs.push(...nested);
         }
@@ -327,7 +380,9 @@ export default class ModUtils {
         };
       }
 
-      queue.push(...childDirs.map((entry) => path.join(currentDir, entry.name)));
+      queue.push(
+        ...childDirs.map((entry) => path.join(currentDir, entry.name)),
+      );
     }
 
     return null;
@@ -361,9 +416,6 @@ export default class ModUtils {
 
     const userUltimateDir = path.dirname(modsPath);
     for (const entry of siblingDirs) {
-      console.log(
-        `[installFromArchive] Copying ${entry.name} into ultimate folder...`,
-      );
       await this.copyRecursive(
         path.join(archiveUltimateDir, entry.name),
         path.join(userUltimateDir, entry.name),
@@ -372,36 +424,18 @@ export default class ModUtils {
     }
   }
 
-  /**
-   * Get the path to the disabled mods folder
-   * @param {string} activeModsPath - Path to the active mods folder
-   * @returns {string} Path to the disabled mods folder
-   */
   static getDisabledModsFolder(activeModsPath) {
     activeModsPath = resolveVirtualPath(activeModsPath);
     const parentDir = path.dirname(activeModsPath);
     return path.join(parentDir, '{disabled_mod}');
   }
 
-  /**
-   * Read all mods from a folder
-   * @param {string} folderPath - Path to the folder containing mods
-   * @param {string} status - Status of the mods ('active' or 'disabled')
-   * @returns {Array<Object>} Array of mod objects with name, path, and status
-   */
   static readModsFromFolder(
     folderPath: string,
     status: 'active' | 'disabled' = 'active',
   ) {
     const requestedFolderPath = folderPath;
     folderPath = resolveVirtualPath(folderPath);
-    if (folderPath !== requestedFolderPath) {
-      console.log('[ModUtils] Folder path resolved:', {
-        requestedPath: requestedFolderPath,
-        resolvedPath: folderPath,
-        status,
-      });
-    }
 
     const mods: Mod[] = [];
 
@@ -463,21 +497,9 @@ export default class ModUtils {
       });
     }
 
-    console.log('[ModUtils] Mods folder scanned:', {
-      requestedPath: requestedFolderPath,
-      resolvedPath: folderPath,
-      status,
-      count: mods.length,
-    });
-
     return mods;
   }
 
-  /**
-   * Get the path to the preview image for a mod
-   * @param {string} modPath - Path to the mod folder
-   * @returns {string|null} Path to the preview image or null if not found
-   */
   static getPreviewImagePath(modPath: string) {
     try {
       for (const extension of ['webp', 'jpg', 'jpeg', 'png']) {
@@ -492,11 +514,6 @@ export default class ModUtils {
     }
   }
 
-  /**
-   * Convert a file path to a file:// URL
-   * @param {string} filePath - File path to convert
-   * @returns {string|null} File URL or null if path is invalid
-   */
   static pathToFileUrl(filePath: string) {
     if (!filePath) return null;
 
@@ -504,11 +521,6 @@ export default class ModUtils {
     return 'file://' + normalizedPath;
   }
 
-  /**
-   * Read mod information from info.toml file
-   * @param {string} modPath - Path to the mod folder
-   * @returns {Object|null} Mod info object or null if not found/error
-   */
   static readModInfo(modPath: string): ModInfo | null {
     try {
       const infoPath = path.join(modPath, 'info.toml');
@@ -596,20 +608,12 @@ export default class ModUtils {
     }
   }
 
-  /**
-   * Read all mods (active and disabled) from a mods directory
-   * @param {string} activeModsPath - Path to the active mods folder
-   * @returns {Object} Object with activeMods and disabledMods arrays
-   */
   static readAllMods(activeModsPath: string) {
     activeModsPath = resolveVirtualPath(activeModsPath);
     const activeMods = this.readModsFromFolder(activeModsPath, 'active');
 
     const disabledModsPath = this.getDisabledModsFolder(activeModsPath);
     const disabledMods = this.readModsFromFolder(disabledModsPath, 'disabled');
-
-    console.log(`Found ${activeMods.length} active mods`);
-    console.log(`Found ${disabledMods.length} disabled mods`);
 
     return {
       activeMods,
@@ -909,7 +913,6 @@ export default class ModUtils {
       }
     }
 
-    // Convert to array format for return
     return Array.from(conflictGroups.values()).sort((groupA, groupB) => {
       if (groupA.fighter === groupB.fighter) {
         return groupA.slot.localeCompare(groupB.slot);
@@ -974,6 +977,212 @@ export default class ModUtils {
       exceedsLimit: files.length > limit,
       files,
     };
+  }
+
+  private static async readModSlotCounts(
+    modPath: string,
+    fighterIndexes: Map<string, number>,
+  ): Promise<Map<number, number>> {
+    const slotCounts = new Map<number, number>();
+
+    for (const relativePath of await this.scanRelativeFilePaths(modPath)) {
+      const match = this.normalizeRelativeModPath(relativePath)
+        .toLowerCase()
+        .match(FIGHTER_SLOT_PATTERN);
+      if (!match) continue;
+
+      const colorNum = parseInt(match[2]) + 1;
+      for (const name of SlotChanger.getPrcxmlGroup(match[1])) {
+        const index = fighterIndexes.get(name);
+        if (index !== undefined && colorNum > (slotCounts.get(index) ?? 0)) {
+          slotCounts.set(index, colorNum);
+        }
+      }
+    }
+
+    return slotCounts;
+  }
+
+  private static async readModColorNums(
+    modPath: string,
+    fighterIndexes: Map<string, number>,
+  ): Promise<Map<number, number>> {
+    try {
+      const content = await fsPromises.readFile(
+        path.join(modPath, UI_CHARA_DB_PRCXML),
+        'utf8',
+      );
+      return readColorNums(content, fighterIndexes);
+    } catch {
+      return new Map();
+    }
+  }
+
+  private static async writeModColorNums(
+    modPath: string,
+    entries: Array<[number, number]>,
+    fighterIndexes: Map<string, number>,
+  ): Promise<boolean> {
+    const prcxmlPath = path.join(modPath, UI_CHARA_DB_PRCXML);
+    let content: string | null = await fsPromises.readFile(
+      fs.existsSync(prcxmlPath)
+        ? prcxmlPath
+        : path.join(PATHS.dataDir(), 'ui_chara_db.prcxml'),
+      'utf8',
+    );
+
+    for (const [index, colorNum] of entries) {
+      content =
+        content && setColorNum(content, index, colorNum, fighterIndexes);
+    }
+    if (!content) return false;
+
+    await fsPromises.mkdir(path.dirname(prcxmlPath), { recursive: true });
+    await fsPromises.writeFile(prcxmlPath, content, 'utf8');
+    return true;
+  }
+
+  static async checkSlotCounts(activeMods: Mod[]): Promise<SlotCountIssue[]> {
+    const fighterIndexes = await SlotChanger.readFighterIndexes();
+    const fighterNames = new Map(
+      [...fighterIndexes].map(([name, index]) => [index, name]),
+    );
+    const highestSlots = new Map<
+      number,
+      { colorNum: number; modIndex: number }
+    >();
+    const modColorNums = new Map<number, Map<number, number>>();
+
+    await Promise.all(
+      activeMods.map(async (mod, modIndex) => {
+        if (!mod.path || !fs.existsSync(mod.path)) return;
+
+        for (const [index, colorNum] of await this.readModSlotCounts(
+          mod.path,
+          fighterIndexes,
+        )) {
+          const highest = highestSlots.get(index);
+          if (
+            colorNum > (highest?.colorNum ?? VANILLA_COLOR_NUM) ||
+            (colorNum === highest?.colorNum && modIndex < highest.modIndex)
+          ) {
+            highestSlots.set(index, { colorNum, modIndex });
+          }
+        }
+
+        for (const [index, colorNum] of await this.readModColorNums(
+          mod.path,
+          fighterIndexes,
+        )) {
+          if (!modColorNums.has(index)) modColorNums.set(index, new Map());
+          modColorNums.get(index)!.set(modIndex, colorNum);
+        }
+      }),
+    );
+
+    const issues: SlotCountIssue[] = [];
+
+    for (const index of new Set([
+      ...highestSlots.keys(),
+      ...modColorNums.keys(),
+    ])) {
+      const colorNums = modColorNums.get(index) || new Map<number, number>();
+      const highestSlot = highestSlots.get(index);
+      const colorNum = Math.max(
+        VANILLA_COLOR_NUM,
+        highestSlot?.colorNum ?? 0,
+        ...colorNums.values(),
+      );
+      const mods = [...colorNums]
+        .filter(([, modColorNum]) => modColorNum < colorNum)
+        .sort(([a], [b]) => a - b)
+        .map(([modIndex, modColorNum]) => ({
+          modIndex,
+          colorNum: modColorNum as number | null,
+        }));
+
+      if (colorNums.size === 0 && highestSlot) {
+        mods.push({ modIndex: highestSlot.modIndex, colorNum: null });
+      }
+      if (mods.length === 0) continue;
+
+      issues.push({
+        index,
+        fighter: fighterNames.get(index) || String(index),
+        colorNum,
+        mods: mods.map((mod) => ({
+          modName: activeMods[mod.modIndex].name,
+          modPath: activeMods[mod.modIndex].path,
+          colorNum: mod.colorNum,
+        })),
+      });
+    }
+
+    return issues.sort((a, b) => a.fighter.localeCompare(b.fighter));
+  }
+
+  static async fixSlotCounts(
+    activeMods: Mod[],
+  ): Promise<{ fixedMods: number; failedMods: string[] }> {
+    const fighterIndexes = await SlotChanger.readFighterIndexes();
+    const updates = new Map<string, Array<[number, number]>>();
+
+    for (const issue of await this.checkSlotCounts(activeMods)) {
+      for (const mod of issue.mods) {
+        if (!updates.has(mod.modPath)) updates.set(mod.modPath, []);
+        updates.get(mod.modPath)!.push([issue.index, issue.colorNum]);
+      }
+    }
+
+    const failedMods: string[] = [];
+
+    for (const [modPath, entries] of updates) {
+      if (!(await this.writeModColorNums(modPath, entries, fighterIndexes))) {
+        failedMods.push(path.basename(modPath));
+      }
+    }
+
+    return { fixedMods: updates.size - failedMods.length, failedMods };
+  }
+
+  static async getModSlotCounts(modPath: string): Promise<ModSlotCount[]> {
+    const fighterIndexes = await SlotChanger.readFighterIndexes();
+    const fighterNames = new Map(
+      [...fighterIndexes].map(([name, index]) => [index, name]),
+    );
+    const slotCounts = await this.readModSlotCounts(modPath, fighterIndexes);
+    const colorNums = await this.readModColorNums(modPath, fighterIndexes);
+
+    return [...new Set([...slotCounts.keys(), ...colorNums.keys()])]
+      .map((index) => ({
+        index,
+        fighter: fighterNames.get(index) || String(index),
+        colorNum:
+          colorNums.get(index) ??
+          Math.max(VANILLA_COLOR_NUM, slotCounts.get(index) ?? 0),
+        highestSlot: (slotCounts.get(index) ?? 0) - 1,
+        inPrcxml: colorNums.has(index),
+      }))
+      .sort((a, b) => a.fighter.localeCompare(b.fighter));
+  }
+
+  static async setModSlotCounts(
+    modPath: string,
+    entries: Array<{ index: number; colorNum: number }>,
+  ): Promise<boolean> {
+    const invalid = entries.some(
+      (entry) =>
+        !Number.isInteger(entry.colorNum) ||
+        entry.colorNum < 1 ||
+        entry.colorNum > 255,
+    );
+    if (invalid) throw new Error('Slot count must be between 1 and 255');
+
+    return this.writeModColorNums(
+      modPath,
+      entries.map((entry) => [entry.index, entry.colorNum]),
+      await SlotChanger.readFighterIndexes(),
+    );
   }
 
   static copyRecursiveSync(src, dest) {
@@ -1056,6 +1265,58 @@ export default class ModUtils {
     return textFiles.sort((a, b) => a.localeCompare(b));
   }
 
+  static confirmReplaceMod(modName: string): Promise<boolean> {
+    return requestModWarning('replace', modName);
+  }
+
+  static async writeModFolder(
+    modPath: string,
+    fill: (stagingPath: string) => Promise<void>,
+  ) {
+    const parentDir = path.dirname(modPath);
+    const modName = path.basename(modPath);
+    const stagingPath = path.join(parentDir, `.${modName}.fp-installing`);
+    const oldPath = path.join(parentDir, `.${modName}.fp-old`);
+
+    await fsPromises.rm(stagingPath, { recursive: true, force: true });
+
+    try {
+      await fill(stagingPath);
+
+      await fsPromises.rm(oldPath, { recursive: true, force: true });
+      const hadOld = fs.existsSync(modPath);
+      if (hadOld) {
+        await fsPromises.rename(modPath, oldPath);
+      }
+
+      try {
+        await fsPromises.rename(stagingPath, modPath);
+      } catch (error) {
+        if (hadOld) {
+          await fsPromises.rename(oldPath, modPath);
+        }
+        throw error;
+      }
+
+      if (hadOld) {
+        try {
+          await shell.trashItem(oldPath);
+        } catch {
+          await fsPromises
+            .rm(oldPath, { recursive: true, force: true })
+            .catch((err) =>
+              console.warn('[writeModFolder] Failed to remove old mod:', err),
+            );
+        }
+      }
+    } catch (error) {
+      await fsPromises
+        .rm(stagingPath, { recursive: true, force: true })
+        .catch(() => {});
+      throw error;
+    }
+  }
+
   static async installFromArchive(
     sourceArchivePath: string,
     modsPath: string,
@@ -1083,11 +1344,6 @@ export default class ModUtils {
       await FileExtractor.estimateArchiveUncompressedSize(sourceArchivePath);
     let lastProgress = -1;
     let lastLoggedProgress = -1;
-    console.log('[extract-progress][mod-utils] extraction prepared', {
-      archive: sourceArchivePath,
-      tempExtractDir,
-      estimatedSize,
-    });
 
     const reportProgress = (
       percent: number,
@@ -1105,24 +1361,21 @@ export default class ModUtils {
         nextProgress - lastLoggedProgress >= 5
       ) {
         lastLoggedProgress = nextProgress;
-        console.log('[extract-progress][mod-utils] report', {
-          source,
-          percent: nextProgress,
-          archive: sourceArchivePath,
-          file,
-          extractedSize,
-          estimatedSize,
-        });
       }
       options.onExtractProgress?.({ percent: nextProgress, file });
     };
 
     reportProgress(0, undefined, 'initial');
-    const progressTimer = setInterval(() => {
-      if (options.isCancelled?.()) return;
+    let polling = false;
+    let extractionDone = false;
+    const progressTimer = setInterval(async () => {
+      if (polling || options.isCancelled?.()) return;
       if (estimatedSize <= 0) return;
 
-      const extractedSize = this.getDirectorySize(tempExtractDir!);
+      polling = true;
+      const extractedSize = await this.getDirectorySize(tempExtractDir!);
+      polling = false;
+      if (extractionDone) return;
       const percent = Math.min(95, (extractedSize / estimatedSize) * 100);
       reportProgress(percent, undefined, 'poll', extractedSize);
     }, 250);
@@ -1137,6 +1390,7 @@ export default class ModUtils {
           },
         });
       } finally {
+        extractionDone = true;
         clearInterval(progressTimer);
       }
     } catch (error) {
@@ -1159,7 +1413,7 @@ export default class ModUtils {
       100,
       undefined,
       'complete',
-      this.getDirectorySize(tempExtractDir),
+      await this.getDirectorySize(tempExtractDir),
     );
     if (options.isCancelled?.()) {
       throw new Error('Installation cancelled');
@@ -1215,6 +1469,8 @@ export default class ModUtils {
       dirsWithModFiles = this._gatherDirsWithModFiles(tempExtractDir);
     }
 
+    let declinedCount = 0;
+
     async function _prepareModPath(modDirectory: string) {
       if (options.isCancelled?.()) {
         throw new Error('Installation cancelled');
@@ -1223,94 +1479,89 @@ export default class ModUtils {
       const modName = path.basename(modDirectory);
       const modPath = path.join(modsPath, modName);
 
+      if (
+        fs.existsSync(modPath) &&
+        !(await ModUtils.confirmReplaceMod(modName))
+      ) {
+        declinedCount++;
+        return null;
+      }
+
       resultingMods.push({
         modPath,
         modName,
       });
 
-      try {
-        await fsPromises.access(modPath);
-        console.log(
-          `[installFromArchive] Mod ${modName} already exists, removing old version`,
-        );
-        await fsPromises.rm(modPath, { recursive: true, force: true });
-      } catch {}
-
       return modPath;
     }
 
     if (!dirsWithModFiles.length && !archiveUltimateRoot) {
-      console.log(
-        '[installFromArchive] Copying multiple items to mods folder...',
-      );
-      await this.copyRecursive(
-        tempExtractDir,
-        await _prepareModPath(tempExtractDir),
-        options.isCancelled,
-      );
+      const modPath = await _prepareModPath(tempExtractDir);
+      if (modPath) {
+        await this.writeModFolder(modPath, (stagingPath) =>
+          this.copyRecursive(tempExtractDir, stagingPath, options.isCancelled),
+        );
+      }
     } else {
       for (const dir of dirsWithModFiles) {
         if (options.isCancelled?.()) {
           throw new Error('Installation cancelled');
         }
 
-        console.log(
-          `[installFromArchive] Copying mod files from ${dir} to mods folder...`,
-        );
+        const finalModPath = await _prepareModPath(dir);
+        if (!finalModPath) continue;
 
-        const modPath = await _prepareModPath(dir);
-        await this.copyRecursive(dir, modPath, options.isCancelled);
+        await this.writeModFolder(finalModPath, async (modPath) => {
+          await this.copyRecursive(dir, modPath, options.isCancelled);
 
-        if (dir !== topLevelModDir) {
-          const infoTomlSource = path.join(topLevelModDir, 'info.toml');
-          const infoTomlDest = path.join(modPath, 'info.toml');
-
-          try {
-            await fsPromises.access(infoTomlSource);
-            try {
-              await fsPromises.access(infoTomlDest);
-            } catch {
-              await fsPromises.copyFile(infoTomlSource, infoTomlDest);
-              console.log(
-                '[installFromArchive] Copied info.toml from top level directory',
-              );
-            }
-          } catch {}
-
-          const topLevelTextFiles = (
-            await fsPromises.readdir(topLevelModDir, { withFileTypes: true })
-          ).filter(
-            (entry) =>
-              entry.isFile() &&
-              path.extname(entry.name).toLowerCase() === '.txt',
-          );
-
-          for (const textFile of topLevelTextFiles) {
-            const textFileSource = path.join(topLevelModDir, textFile.name);
-            const textFileDest = path.join(modPath, textFile.name);
+          if (dir !== topLevelModDir) {
+            const infoTomlSource = path.join(topLevelModDir, 'info.toml');
+            const infoTomlDest = path.join(modPath, 'info.toml');
 
             try {
-              await fsPromises.access(textFileDest);
-            } catch {
-              await fsPromises.copyFile(textFileSource, textFileDest);
-              console.log(
-                `[installFromArchive] Copied ${textFile.name} from top level directory`,
-              );
-            }
-          }
-
-          for (const extension of ['webp', 'jpg', 'jpeg', 'png']) {
-            const previewName = `preview.${extension}`;
-            const previewSource = path.join(topLevelModDir, previewName);
-            const previewDest = path.join(modPath, previewName);
-            try {
-              await fsPromises.access(previewSource);
-              await fsPromises.copyFile(previewSource, previewDest, fs.constants.COPYFILE_EXCL);
-              console.log(`[installFromArchive] Copied ${previewName} from top level directory`);
-              break;
+              await fsPromises.access(infoTomlSource);
+              try {
+                await fsPromises.access(infoTomlDest);
+              } catch {
+                await fsPromises.copyFile(infoTomlSource, infoTomlDest);
+              }
             } catch {}
+
+            const topLevelTextFiles = (
+              await fsPromises.readdir(topLevelModDir, { withFileTypes: true })
+            ).filter(
+              (entry) =>
+                entry.isFile() &&
+                path.extname(entry.name).toLowerCase() === '.txt',
+            );
+
+            for (const textFile of topLevelTextFiles) {
+              const textFileSource = path.join(topLevelModDir, textFile.name);
+              const textFileDest = path.join(modPath, textFile.name);
+
+              try {
+                await fsPromises.access(textFileDest);
+              } catch {
+                await fsPromises.copyFile(textFileSource, textFileDest);
+              }
+            }
+
+            for (const extension of ['webp', 'jpg', 'jpeg', 'png']) {
+              const previewName = `preview.${extension}`;
+              const previewSource = path.join(topLevelModDir, previewName);
+              const previewDest = path.join(modPath, previewName);
+              try {
+                await fsPromises.access(previewSource);
+                await fsPromises.copyFile(
+                  previewSource,
+                  previewDest,
+                  fs.constants.COPYFILE_EXCL,
+                );
+                break;
+              } catch {}
+            }
           }
-        }
+        });
       }
     }
 
@@ -1325,14 +1576,19 @@ export default class ModUtils {
       }
     }
 
-    try {
-      await fsPromises.unlink(sourceArchivePath);
-      console.log('[installFromArchive] Deleted original archive file');
-    } catch (err) {
-      console.warn(
-        '[installFromArchive] Failed to delete original archive:',
-        err.message,
-      );
+    if (options.deleteSource) {
+      try {
+        await fsPromises.unlink(sourceArchivePath);
+      } catch (err) {
+        console.warn(
+          '[installFromArchive] Failed to delete original archive:',
+          err.message,
+        );
+      }
+    }
+
+    if (!resultingMods.length && declinedCount > 0) {
+      throw new Error('Installation cancelled');
     }
 
     return resultingMods;
@@ -1340,40 +1596,31 @@ export default class ModUtils {
 
   static async installFromDirectory(sourceDirPath: string, modsPath: string) {
     modsPath = resolveVirtualPath(modsPath);
-    console.log('Installing mod from directory:', sourceDirPath);
     const modName = path.basename(sourceDirPath);
+    const modPath = path.join(modsPath, modName);
 
-    let modPath = path.join(modsPath, modName);
-
-    if (fs.existsSync(modPath)) {
-      console.log('Mod already exists, removing old version');
-      fs.rmSync(modPath, { recursive: true, force: true });
+    if (path.resolve(sourceDirPath) === path.resolve(modPath)) {
+      throw new Error('This folder is already in the mods folder');
     }
 
-    console.log('Moving mod directory to mods folder...');
-    fs.renameSync(sourceDirPath, modPath);
+    if (fs.existsSync(modPath) && !(await this.confirmReplaceMod(modName))) {
+      throw new Error('Installation cancelled');
+    }
+
+    await this.writeModFolder(modPath, (stagingPath) =>
+      this.copyRecursive(sourceDirPath, stagingPath),
+    );
 
     return { modPath, modName };
   }
 
-  /**
-   * Install a mod from a source path (archive or directory) to the mods directory
-   * @param {string} sourcePath - Source path (archive file or directory)
-   * @param {string} modsPath - Destination mods directory
-   * @returns {Promise<Object>} Result object with success status, modPath, and modName
-   */
   static async installModFromPath(
     sourcePath: string,
     modsPath: string,
     options: ModInstallOptions = {},
   ): Promise<ModInstallResult> {
     try {
-      console.log('[ModUtils] Install mod requested:', {
-        sourcePath,
-        modsPath,
-      });
       modsPath = resolveVirtualPath(modsPath);
-      console.log('[ModUtils] Install mod destination resolved:', modsPath);
       if (!fs.existsSync(sourcePath)) {
         throw new Error(`Source path does not exist: ${sourcePath}`);
       }
@@ -1445,7 +1692,7 @@ export default class ModUtils {
           }
         }
 
-        console.log('Mod installed successfully to:', modPath);
+        console.log('Mod installed to:', modPath);
 
         if (sharedStore.get('autoDisableNewMods')) {
           try {
@@ -1471,6 +1718,7 @@ export default class ModUtils {
               console.warn(
                 `[AutoDisable] Cannot move ${modName}, target already exists`,
               );
+              await requestModWarning('duplicateDisabled', modName);
             }
           } catch (disableError) {
             console.error('[AutoDisable] Failed to disable mod:', disableError);

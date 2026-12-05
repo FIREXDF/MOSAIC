@@ -1,5 +1,4 @@
 class SocialManagerBase {
-  [key: string]: any;
   GAMEBANANA_TOP_SUBS_URL: string;
   GAMEBANANA_SUBFEED_URL: string;
   GAMEBANANA_API_URL: string;
@@ -27,6 +26,7 @@ class SocialManagerBase {
     movesets: import('../../../main/ipc/handlers/umc-handlers').UmcGameBananaMoveset[];
   } | null = null;
   gameBananaSearchListenerBound: boolean;
+  gameBananaClickFallbackListenerBound: boolean;
   gameBananaSubmissionCache: Map<string, GameBananaTopSubmission>;
   gameBananaDownloadCountCache: Map<string, number | null>;
   gameBananaDownloadCountRequests: Map<string, Promise<number | null>>;
@@ -152,13 +152,6 @@ class SocialManagerBase {
         this.cache[k].timestamp = 0;
       });
     }
-    console.log('[Social] Cache invalidated:', key || 'all');
-  }
-
-  escapeHtml(value) {
-    const div = document.createElement('div');
-    div.textContent = value == null ? '' : String(value);
-    return div.innerHTML;
   }
 
   getSocialTranslation(
@@ -169,7 +162,6 @@ class SocialManagerBase {
     const translation = window.i18n?.t?.(key, params);
     return translation && translation !== key ? translation : fallback;
   }
-
 
   async parseJsonResponse(response: Response) {
     const text = await response.text();
@@ -193,7 +185,11 @@ class SocialManagerBase {
     }
   }
 
-  async fetchWithCache(url: string, options: RequestInit = {}, cacheKey: string | null = null) {
+  async fetchWithCache(
+    url: string,
+    options: RequestInit = {},
+    cacheKey: string | null = null,
+  ) {
     if (cacheKey && this.isCacheValid(cacheKey)) {
       return this.getCached(cacheKey);
     }

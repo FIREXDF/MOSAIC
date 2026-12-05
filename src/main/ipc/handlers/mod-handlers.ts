@@ -1,19 +1,17 @@
-import { shell, dialog, ipcMain, IpcMainInvokeEvent, app, IpcMain, BrowserWindow } from 'electron';
+import { dialog, IpcMain, BrowserWindow } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
 
-import ModUtils, { Mod } from '../../mod-utils';
+import ModUtils, { Mod, ModSlotCount, SlotCountIssue } from '../../mod-utils';
 import { captureModsDebugSnapshot } from '../../debug-library-snapshot';
-import store from '../../store';
-import downloadsStore from '../../store-downloads';
-import ProtocolHandler from '../../protocol-handler';
+import store from '../../store/store';
 import {
   handleError,
   createErrorResponse,
   ErrorCodes,
 } from '../../utils/error-handler';
 import { resolveVirtualPath } from '../../utils/virtual-paths';
-import FppHandler from '../../fpp-handler';
+import FppHandler from '../../transfer/fpp-handler';
 import { HandlerResponse } from '../../types/common';
 import { BaseHandlerArg, GenericHandler } from '../../types/common';
 import {
@@ -22,10 +20,14 @@ import {
   ScanModResult,
 } from '../../mod-utils/mod-scanner';
 import { ConfigMode, SlotChanger } from '../../mod-utils/slot-changer';
+import { SoundAssigner } from '../../mod-utils/sound-assigner';
+import { resolveModWarning } from '../../mod-utils/mod-warnings';
+import { PATHS } from '../../config';
+import { moveToTrash } from '../../utils/trash';
 import PluginUpdateChecker, {
   ModUpdateResult,
   ModUpdateWatch,
-} from '../../plugin-update-checker';
+} from '../../plugins/plugin-update-checker';
 
 const MOD_LOCK_ERROR_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
 const MOD_RENAME_RETRY_DELAYS_MS = [0, 50, 100, 250];
@@ -78,7 +80,9 @@ const ModHandlers = {
     }>;
   }> => {
     try {
-      const modRoot = fs.realpathSync(path.resolve(resolveVirtualPath(modPath)));
+      const modRoot = fs.realpathSync(
+        path.resolve(resolveVirtualPath(modPath)),
+      );
       const requestedPath = path.resolve(modRoot, relativePath);
       const relativeTarget = path.relative(modRoot, requestedPath);
 
@@ -163,7 +167,9 @@ const ModHandlers = {
     truncated: boolean;
   }> => {
     try {
-      const modRoot = fs.realpathSync(path.resolve(resolveVirtualPath(modPath)));
+      const modRoot = fs.realpathSync(
+        path.resolve(resolveVirtualPath(modPath)),
+      );
       const requestedPath = path.resolve(modRoot, relativePath);
       const relativeTarget = path.relative(modRoot, requestedPath);
 
@@ -175,7 +181,10 @@ const ModHandlers = {
         !fs.existsSync(requestedPath) ||
         !fs.statSync(requestedPath).isFile()
       ) {
-        return createErrorResponse(ErrorCodes.MOD_READ_ERROR, 'Invalid file path');
+        return createErrorResponse(
+          ErrorCodes.MOD_READ_ERROR,
+          'Invalid file path',
+        );
       }
 
       const realRequestedPath = fs.realpathSync(requestedPath);
@@ -193,9 +202,31 @@ const ModHandlers = {
 
       const stat = await fs.promises.stat(realRequestedPath);
       const previewableExtensions = new Set([
-        '.txt', '.md', '.json', '.toml', '.ini', '.cfg', '.xml', '.prcxml',
-        '.csv', '.yaml', '.yml', '.lua', '.nut', '.py', '.js', '.ts', '.css',
-        '.html', '.rs', '.c', '.h', '.cpp', '.hpp', '.sh', '.log',
+        '.txt',
+        '.md',
+        '.json',
+        '.toml',
+        '.ini',
+        '.cfg',
+        '.xml',
+        '.prcxml',
+        '.csv',
+        '.yaml',
+        '.yml',
+        '.lua',
+        '.nut',
+        '.py',
+        '.js',
+        '.ts',
+        '.css',
+        '.html',
+        '.rs',
+        '.c',
+        '.h',
+        '.cpp',
+        '.hpp',
+        '.sh',
+        '.log',
       ]);
       const extension = path.extname(realRequestedPath).toLowerCase();
       const previewable = previewableExtensions.has(extension);
@@ -242,14 +273,8 @@ const ModHandlers = {
     disabledMods: Mod[];
   }> => {
     try {
-      console.log('[ModHandlers] Reading mods folder:', modsPath);
       const result = ModUtils.readAllMods(modsPath);
       captureModsDebugSnapshot(modsPath, result);
-      console.log('[ModHandlers] Mods folder read complete:', {
-        modsPath,
-        activeCount: result.activeMods.length,
-        disabledCount: result.disabledMods.length,
-      });
 
       return {
         success: true,
@@ -289,9 +314,12 @@ const ModHandlers = {
     modsPath: string,
   ): HandlerResponse => {
     try {
-      console.log('[ModHandlers] Ensuring mods folder is available:', modsPath);
       const resolvedModsPath = modsPath ? resolveVirtualPath(modsPath) : '';
-      if (!resolvedModsPath || !fs.existsSync(resolvedModsPath) || !fs.statSync(resolvedModsPath).isDirectory()) {
+      if (
+        !resolvedModsPath ||
+        !fs.existsSync(resolvedModsPath) ||
+        !fs.statSync(resolvedModsPath).isDirectory()
+      ) {
         console.error('[ModHandlers] Mods folder unavailable:', {
           requestedPath: modsPath,
           resolvedPath: resolvedModsPath,
@@ -301,11 +329,6 @@ const ModHandlers = {
           `Mods folder is not available. Reconnect your Switch and make sure this folder exists: ${modsPath}`,
         );
       }
-
-      console.log('[ModHandlers] Mods folder is available:', {
-        requestedPath: modsPath,
-        resolvedPath: resolvedModsPath,
-      });
 
       return { success: true };
     } catch (error) {
@@ -397,7 +420,11 @@ const ModHandlers = {
     previewData: ArrayBuffer | Uint8Array,
   ): HandlerResponse<{ previewPath: string }> => {
     try {
-      if (!modPath || !fs.existsSync(modPath) || !fs.statSync(modPath).isDirectory()) {
+      if (
+        !modPath ||
+        !fs.existsSync(modPath) ||
+        !fs.statSync(modPath).isDirectory()
+      ) {
         return createErrorResponse(
           ErrorCodes.MOD_NOT_FOUND,
           'Mod folder does not exist',
@@ -405,9 +432,11 @@ const ModHandlers = {
       }
 
       const previewPath = path.join(modPath, 'preview.webp');
-      const buffer = Buffer.from(previewData instanceof Uint8Array
-        ? previewData
-        : new Uint8Array(previewData));
+      const buffer = Buffer.from(
+        previewData instanceof Uint8Array
+          ? previewData
+          : new Uint8Array(previewData),
+      );
 
       fs.writeFileSync(previewPath, buffer);
 
@@ -429,7 +458,12 @@ const ModHandlers = {
     modPaths: string[],
   ): HandlerResponse<{ filePath?: string }> => {
     try {
-      if (!name || !modPaths || !Array.isArray(modPaths) || modPaths.length === 0) {
+      if (
+        !name ||
+        !modPaths ||
+        !Array.isArray(modPaths) ||
+        modPaths.length === 0
+      ) {
         return createErrorResponse(
           ErrorCodes.UNKNOWN_ERROR,
           'Name and modPaths array are required',
@@ -456,10 +490,19 @@ const ModHandlers = {
         return { success: false, canceled: true };
       }
 
-      console.log(`Creating FPP pack: ${name} (v${fppVersion}) with ${modPaths.length} mods`);
+      console.log(
+        `Creating FPP pack: ${name} (v${fppVersion}) with ${modPaths.length} mods`,
+      );
 
       const outputPath = saveResult.filePath;
-      const result = await FppHandler.createFpp(name, fppVersion, thumbnailPath, modPaths, outputPath, mainWindow);
+      const result = await FppHandler.createFpp(
+        name,
+        fppVersion,
+        thumbnailPath,
+        modPaths,
+        outputPath,
+        mainWindow,
+      );
 
       return {
         success: result.success,
@@ -488,6 +531,9 @@ const ModHandlers = {
         );
       }
       await renameModFolderWithRetry(modPath, newPath);
+      await SlotChanger.renameBackup(modPath, newPath).catch((error) =>
+        console.warn('[rename-mod] Failed to rename slot backup:', error),
+      );
       return { success: true, newPath };
     } catch (error) {
       handleError(error, 'rename-mod');
@@ -504,7 +550,8 @@ const ModHandlers = {
   ['delete-mod']: async (
     common: BaseHandlerArg,
     modPath: string,
-  ): HandlerResponse => {
+    options: { permanent?: boolean } = {},
+  ): HandlerResponse<{ permanent: boolean }> => {
     try {
       if (!fs.existsSync(modPath)) {
         return createErrorResponse(
@@ -512,21 +559,79 @@ const ModHandlers = {
           'Mod folder does not exist',
         );
       }
-      fs.rmSync(modPath, { recursive: true, force: true });
-      return { success: true };
+      const configuredModsPath = store.get('modsPath') as string | null;
+      if (!configuredModsPath) {
+        return createErrorResponse(
+          ErrorCodes.FOLDER_NOT_FOUND,
+          'Mods folder not configured. Please set it in Settings.',
+        );
+      }
+
+      const modsRoot = path.resolve(resolveVirtualPath(configuredModsPath));
+      const allowedRoots = [
+        modsRoot,
+        path.join(path.dirname(modsRoot), '{disabled_mod}'),
+      ];
+      const target = path.resolve(modPath);
+      const isInsideModsFolder = allowedRoots.some((root) => {
+        const relative = path.relative(root, target);
+        return (
+          !!relative && !relative.startsWith('..') && !path.isAbsolute(relative)
+        );
+      });
+
+      if (!isInsideModsFolder) {
+        return createErrorResponse(
+          ErrorCodes.MOD_DELETE_ERROR,
+          'Mod path is outside the mods folder',
+        );
+      }
+
+      const ownsBackup = await SlotChanger.hasBackup(target);
+      const result = await moveToTrash(target, options.permanent);
+      if (result.success && ownsBackup) await SlotChanger.deleteBackup(target);
+      return result;
     } catch (error) {
       handleError(error, 'delete-mod');
       return createErrorResponse(ErrorCodes.MOD_DELETE_ERROR, error.message);
     }
   },
 
+  ['delete-slot-backups']: async (): HandlerResponse<{ count: number }> => {
+    try {
+      const backupsDir = PATHS.slotBackupsDir();
+      const count = fs.existsSync(backupsDir)
+        ? fs.readdirSync(backupsDir).length
+        : 0;
+      fs.rmSync(backupsDir, { recursive: true, force: true });
+      return { success: true, count };
+    } catch (error) {
+      handleError(error, 'delete-slot-backups');
+      return createErrorResponse(ErrorCodes.MOD_DELETE_ERROR, error.message);
+    }
+  },
+
+  ['respond-mod-warning']: async (
+    common: BaseHandlerArg,
+    requestId: string,
+    accepted: boolean,
+  ): HandlerResponse => {
+    resolveModWarning(requestId, accepted === true);
+    return { success: true };
+  },
+
   ['delete-conflict-file']: async (
     common: BaseHandlerArg,
     modPath: string,
     conflictFilePath: string,
-  ): HandlerResponse => {
+    options: { permanent?: boolean } = {},
+  ): HandlerResponse<{ permanent: boolean }> => {
     try {
-      if (!modPath || !fs.existsSync(modPath) || !fs.statSync(modPath).isDirectory()) {
+      if (
+        !modPath ||
+        !fs.existsSync(modPath) ||
+        !fs.statSync(modPath).isDirectory()
+      ) {
         return createErrorResponse(
           ErrorCodes.MOD_NOT_FOUND,
           'Mod folder does not exist',
@@ -558,9 +663,7 @@ const ModHandlers = {
         );
       }
 
-      fs.rmSync(targetPath, { recursive: true, force: true });
-
-      return { success: true };
+      return await moveToTrash(targetPath, options.permanent);
     } catch (error) {
       handleError(error, 'delete-conflict-file');
       return createErrorResponse(ErrorCodes.MOD_DELETE_ERROR, error.message);
@@ -576,16 +679,13 @@ const ModHandlers = {
     isNowActive: boolean;
   }> => {
     try {
-      console.log('[ModHandlers] Toggle mod requested:', {
-        modPath,
-        modsBasePath,
-      });
       const resolvedModsBasePath = resolveVirtualPath(modsBasePath);
       const modName = path.basename(modPath);
       const parentDir = path.dirname(resolvedModsBasePath);
       const disabledModsPath = path.join(parentDir, '{disabled_mod}');
       const isInActiveMods =
-        modPath.includes(resolvedModsBasePath) && !modPath.includes('{disabled_mods}');
+        modPath.includes(resolvedModsBasePath) &&
+        !modPath.includes('{disabled_mods}');
 
       let targetPath;
       if (isInActiveMods) {
@@ -605,11 +705,6 @@ const ModHandlers = {
       }
 
       await renameModFolderWithRetry(modPath, targetPath);
-      console.log('[ModHandlers] Toggle mod complete:', {
-        modPath,
-        targetPath,
-        isNowActive: !isInActiveMods,
-      });
 
       return {
         success: true,
@@ -656,24 +751,11 @@ const ModHandlers = {
         await SlotChanger.backupMod(modPath);
       }
 
-      await SlotChanger.removeSlots(modPath, deletedSlots, pathData);
-
-      for (const [fighterName, slots] of deletedSlots) {
-        for (const slot of slots) {
-          const fighterAssignments = slotAssignments.get(fighterName);
-
-          if (fighterAssignments) {
-            fighterAssignments.delete(slot);
-          }
-        }
-      }
-
-      await SlotChanger.changeSlots(
+      await SlotChanger.applySlotChanges(
         modPath,
-        slotAssignments,
         pathData,
-        {},
-        true,
+        slotAssignments,
+        deletedSlots,
         options.configMode,
       );
 
@@ -681,6 +763,27 @@ const ModHandlers = {
     } catch (error) {
       handleError(error, 'change-slots');
       return createErrorResponse(ErrorCodes.MOD_SAVE_ERROR, error.message);
+    }
+  },
+
+  ['preview-slot-config']: async (
+    common: BaseHandlerArg,
+    modPath: string,
+    pathData: PathData,
+    slotAssignments: Map<string, Map<string, string>>,
+    deletedSlots: Map<string, Set<string>>,
+  ): HandlerResponse<{ config: string }> => {
+    try {
+      const config = await SlotChanger.previewRegeneratedConfig(
+        modPath,
+        pathData,
+        slotAssignments,
+        deletedSlots,
+      );
+      return { success: true, config };
+    } catch (error) {
+      handleError(error, 'preview-slot-config');
+      return createErrorResponse(ErrorCodes.MOD_READ_ERROR, error.message);
     }
   },
 
@@ -705,6 +808,81 @@ const ModHandlers = {
       return { success: true };
     } catch (error) {
       handleError(error, 'restore-slot-backup');
+      return createErrorResponse(ErrorCodes.MOD_SAVE_ERROR, error.message);
+    }
+  },
+
+  ['is-sound-mod']: async (
+    common: BaseHandlerArg,
+    modPath: string,
+  ): HandlerResponse<{ soundMod: boolean }> => {
+    try {
+      return {
+        success: true,
+        soundMod: await SoundAssigner.isSoundMod(modPath),
+      };
+    } catch (error) {
+      handleError(error, 'is-sound-mod');
+      return createErrorResponse(ErrorCodes.MOD_READ_ERROR, error.message);
+    }
+  },
+
+  ['get-sound-assign-targets']: async (
+    common: BaseHandlerArg,
+    soundModPath: string,
+    modsPath: string,
+  ): HandlerResponse<{
+    fighter: string;
+    targets: Array<{
+      name: string;
+      path: string;
+      status: Mod['status'];
+      slots: string[];
+    }>;
+  }> => {
+    try {
+      const { fighters } = await SoundAssigner.readSoundMod(soundModPath);
+      const { activeMods, disabledMods } = ModUtils.readAllMods(modsPath);
+      const targets: Array<
+        Pick<Mod, 'name' | 'path' | 'status'> & { slots: string[] }
+      > = [];
+
+      for (const mod of [...activeMods, ...disabledMods]) {
+        if (path.resolve(mod.path) === path.resolve(soundModPath)) continue;
+
+        const slots = await SoundAssigner.listModelSlots(mod.path, fighters);
+        if (slots.length > 0) {
+          targets.push({
+            name: mod.name,
+            path: mod.path,
+            status: mod.status,
+            slots,
+          });
+        }
+      }
+
+      return { success: true, fighter: fighters.join(' + '), targets };
+    } catch (error) {
+      handleError(error, 'get-sound-assign-targets');
+      return createErrorResponse(ErrorCodes.MOD_READ_ERROR, error.message);
+    }
+  },
+
+  ['assign-sound-to-model']: async (
+    common: BaseHandlerArg,
+    soundModPath: string,
+    targetModPath: string,
+    slot: string,
+  ): HandlerResponse<{ copiedFiles: number }> => {
+    try {
+      const { copiedFiles } = await SoundAssigner.assignToModel(
+        soundModPath,
+        targetModPath,
+        slot,
+      );
+      return { success: true, copiedFiles };
+    } catch (error) {
+      handleError(error, 'assign-sound-to-model');
       return createErrorResponse(ErrorCodes.MOD_SAVE_ERROR, error.message);
     }
   },
@@ -736,7 +914,6 @@ const ModHandlers = {
         whitelistPatterns,
       );
 
-      // Calculate total conflicts across all groups
       const totalConflicts = conflictGroups.reduce(
         (sum, group) => sum + group.conflicts.length,
         0,
@@ -783,6 +960,83 @@ const ModHandlers = {
       };
     } catch (error) {
       handleError(error, 'check-nro-limit');
+      return createErrorResponse(ErrorCodes.MOD_READ_ERROR, error.message);
+    }
+  },
+
+  ['check-slot-counts']: async (
+    common: BaseHandlerArg,
+    modsPath: string,
+  ): HandlerResponse<{ issues: SlotCountIssue[] }> => {
+    try {
+      const result = ModUtils.readAllMods(modsPath);
+      return {
+        success: true,
+        issues: await ModUtils.checkSlotCounts(result.activeMods),
+      };
+    } catch (error) {
+      handleError(error, 'check-slot-counts');
+      return createErrorResponse(ErrorCodes.MOD_READ_ERROR, error.message);
+    }
+  },
+
+  ['fix-slot-counts']: async (
+    common: BaseHandlerArg,
+    modsPath: string,
+  ): HandlerResponse<{ fixedMods: number; failedMods: string[] }> => {
+    try {
+      const result = ModUtils.readAllMods(modsPath);
+      return {
+        success: true,
+        ...(await ModUtils.fixSlotCounts(result.activeMods)),
+      };
+    } catch (error) {
+      handleError(error, 'fix-slot-counts');
+      return createErrorResponse(ErrorCodes.MOD_READ_ERROR, error.message);
+    }
+  },
+
+  ['get-mod-sizes']: async (
+    common: BaseHandlerArg,
+    modPaths: string[],
+  ): HandlerResponse<{
+    sizes: Record<string, { sizeBytes: number; size: string }>;
+  }> => {
+    try {
+      return { success: true, sizes: await ModUtils.getModSizes(modPaths) };
+    } catch (error) {
+      handleError(error, 'get-mod-sizes');
+      return createErrorResponse(ErrorCodes.MOD_READ_ERROR, error.message);
+    }
+  },
+
+  ['get-mod-slot-counts']: async (
+    common: BaseHandlerArg,
+    modPath: string,
+  ): HandlerResponse<{ slotCounts: ModSlotCount[] }> => {
+    try {
+      return {
+        success: true,
+        slotCounts: await ModUtils.getModSlotCounts(modPath),
+      };
+    } catch (error) {
+      handleError(error, 'get-mod-slot-counts');
+      return createErrorResponse(ErrorCodes.MOD_READ_ERROR, error.message);
+    }
+  },
+
+  ['set-mod-slot-counts']: async (
+    common: BaseHandlerArg,
+    modPath: string,
+    entries: Array<{ index: number; colorNum: number }>,
+  ): HandlerResponse<{ written: boolean }> => {
+    try {
+      return {
+        success: true,
+        written: await ModUtils.setModSlotCounts(modPath, entries),
+      };
+    } catch (error) {
+      handleError(error, 'set-mod-slot-counts');
       return createErrorResponse(ErrorCodes.MOD_READ_ERROR, error.message);
     }
   },
@@ -868,10 +1122,6 @@ const ModHandlers = {
   },
 } as const;
 
-/**
- * Register all IPC handlers related to mod operations
- * @param {Electron.IpcMain} ipcMain - Electron IPC main instance
- */
 export function registerModHandlers(ipcMain: IpcMain) {
   for (const channel of Object.keys(ModHandlers) as Array<
     keyof typeof ModHandlers

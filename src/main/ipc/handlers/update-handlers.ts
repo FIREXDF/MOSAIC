@@ -52,15 +52,11 @@ const UpdateHandlers = {
     return autoUpdater.getForceUpdateAvailable();
   },
 
-  ['simulate-update']: async (common: BaseHandlerArg) => {
-    return autoUpdater.simulateUpdate();
+  ['simulate-update']: async (common: BaseHandlerArg, version?: string) => {
+    return autoUpdater.simulateUpdate(version);
   },
 } as const;
 
-/**
- * Register all IPC handlers related to update operations
- * @param {Electron.IpcMain} ipcMain - Electron IPC main instance
- */
 export function registerUpdateHandlers(ipcMain: IpcMain) {
   for (const channel of Object.keys(UpdateHandlers) as Array<
     keyof typeof UpdateHandlers

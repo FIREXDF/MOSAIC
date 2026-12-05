@@ -9,20 +9,17 @@ type BatchTestingUiSummary = {
 
 type BatchTestingUiDeps = {
   t: (key: string, fallback: string, params?: Record<string, any>) => string;
-  escapeHtml: (value: string) => string;
   getCategoryLabel: (category: 'mods' | 'plugins') => string;
   getStatusLabel: (status: 'active' | 'disabled') => string;
 };
 
 class BatchTestingUiHelpers {
   t: BatchTestingUiDeps['t'];
-  escapeHtml: BatchTestingUiDeps['escapeHtml'];
   getCategoryLabel: BatchTestingUiDeps['getCategoryLabel'];
   getStatusLabel: BatchTestingUiDeps['getStatusLabel'];
 
   constructor(deps: BatchTestingUiDeps) {
     this.t = deps.t;
-    this.escapeHtml = deps.escapeHtml;
     this.getCategoryLabel = deps.getCategoryLabel;
     this.getStatusLabel = deps.getStatusLabel;
   }
@@ -55,10 +52,7 @@ class BatchTestingUiHelpers {
       const culpritLabel =
         session.result.culpritNames?.length === 1
           ? session.result.culpritNames[0]
-          : this.t(
-              'settings.batchTestingGroupCause',
-              'Suspect group of items',
-            );
+          : this.t('settings.batchTestingGroupCause', 'Suspect group of items');
 
       return {
         badge: this.t('settings.batchTestingStateFound', 'Cause found'),
@@ -115,9 +109,9 @@ class BatchTestingUiHelpers {
         tone: 'warning',
         title: this.t(
           'settings.batchTestingWaitingTitle',
-          'Step {{step}} - test {{category}}',
+          'Test {{current}} - {{category}}',
           {
-            step: prompt.step,
+            current: prompt.testNumber,
             category: categoryLabel,
           },
         ),
@@ -137,7 +131,8 @@ class BatchTestingUiHelpers {
       };
     }
 
-    const currentCategory = session.order?.[session.currentCategoryIndex] || 'mods';
+    const currentCategory =
+      session.order?.[session.currentCategoryIndex] || 'mods';
 
     return {
       badge: this.t('settings.batchTestingStateRunning', 'In progress'),
@@ -168,58 +163,17 @@ class BatchTestingUiHelpers {
     badgeEl: HTMLElement,
     tone: BatchTestingUiSummary['tone'],
   ) {
-    const styles = {
-      neutral: {
-        background: 'rgba(255,255,255,0.06)',
-        border: 'rgba(255,255,255,0.12)',
-        color: 'var(--text-secondary)',
-      },
-      info: {
-        background: 'rgba(var(--primary-rgb), 0.12)',
-        border: 'rgba(var(--primary-rgb), 0.28)',
-        color: 'var(--primary-color)',
-      },
-      warning: {
-        background: 'rgba(245, 158, 11, 0.12)',
-        border: 'rgba(245, 158, 11, 0.28)',
-        color: '#f59e0b',
-      },
-      success: {
-        background: 'rgba(34, 197, 94, 0.12)',
-        border: 'rgba(34, 197, 94, 0.28)',
-        color: '#22c55e',
-      },
-    }[tone];
-
-    badgeEl.style.background = styles.background;
-    badgeEl.style.borderColor = styles.border;
-    badgeEl.style.color = styles.color;
+    badgeEl.dataset.tone = tone;
   }
 
   renderInfoCard(title: string, value: string) {
     return `
-      <div style="padding: 14px 16px; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-color);">
-        <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">
-          ${this.escapeHtml(title)}
+      <div class="batch-card">
+        <div class="batch-label">
+          ${escapeHtml(title)}
         </div>
-        <div style="font-size: 16px; font-weight: 600; color: var(--text-primary);">
-          ${this.escapeHtml(value)}
-        </div>
-      </div>
-    `;
-  }
-
-  renderStepCard(index: string, title: string, description: string) {
-    return `
-      <div style="padding: 14px 16px; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-color); min-width: 0;">
-        <div style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: rgba(var(--primary-rgb), 0.14); border: 1px solid rgba(var(--primary-rgb), 0.22); color: var(--primary-color); font-size: 13px; font-weight: 700; margin-bottom: 10px;">
-          ${this.escapeHtml(index)}
-        </div>
-        <div style="font-size: 14px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px;">
-          ${this.escapeHtml(title)}
-        </div>
-        <div style="font-size: 13px; line-height: 1.6; color: var(--text-secondary);">
-          ${this.escapeHtml(description)}
+        <div class="batch-stat-value">
+          ${escapeHtml(value)}
         </div>
       </div>
     `;
@@ -227,13 +181,11 @@ class BatchTestingUiHelpers {
 
   renderDetailRow(label: string, value: string, multiline = false) {
     return `
-      <div style="padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-color); min-width: 0;">
-        <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">
-          ${this.escapeHtml(label)}
+      <div class="batch-card">
+        <div class="batch-label">
+          ${escapeHtml(label)}
         </div>
-        <div style="display: block; max-width: 100%; min-width: 0; font-size: 14px; color: var(--text-primary); line-height: 1.6; overflow-wrap: anywhere; ${multiline ? 'white-space: pre-wrap; word-break: break-word;' : ''}">
-          ${this.escapeHtml(value)}
-        </div>
+        <div class="batch-field-value${multiline ? ' batch-field-value-multiline' : ''}">${escapeHtml(value)}</div>
       </div>
     `;
   }
@@ -243,21 +195,15 @@ class BatchTestingUiHelpers {
     name: string,
     variant: 'chip' | 'list',
   ) {
-    const baseStyle =
-      variant === 'chip'
-        ? 'display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); color: var(--text-secondary); font-size: 12px; text-align: left; white-space: normal;'
-        : 'display: inline-flex; align-items: center; gap: 6px; padding: 0; background: transparent; border: none; color: var(--primary-color); font-size: 14px;';
-
     return `
       <button
         type="button"
-        class="batch-testing-item-trigger"
+        class="batch-testing-item-trigger batch-trigger-${variant}"
         data-batch-category="${category}"
-        data-batch-name="${this.escapeHtml(name)}"
-        style="${baseStyle} cursor: pointer;"
+        data-batch-name="${escapeHtml(name)}"
       >
-        <span style="min-width: 0; overflow-wrap: anywhere; line-height: 1.25;">${this.escapeHtml(name)}</span>
-        <i class="bi bi-info-circle" style="font-size: 12px; opacity: 0.8; flex: 0 0 auto;"></i>
+        <span class="batch-trigger-name">${escapeHtml(name)}</span>
+        <i class="bi bi-info-circle batch-trigger-icon"></i>
       </button>
     `;
   }
@@ -391,9 +337,9 @@ class BatchTestingUiHelpers {
     }
 
     return `
-      <div style="display: flex; flex-direction: column; gap: 14px; min-width: 0;">
-        <div style="padding: 14px 16px; border-radius: 12px; background: rgba(var(--primary-rgb), 0.08); border: 1px solid rgba(var(--primary-rgb), 0.18); color: var(--text-secondary); line-height: 1.6;">
-          ${this.escapeHtml(
+      <div class="batch-stack-sm">
+        <div class="batch-note">
+          ${escapeHtml(
             modInfo.description ||
               this.t(
                 'tools.modInfo.noDetailedInfo',
@@ -401,7 +347,7 @@ class BatchTestingUiHelpers {
               ),
           )}
         </div>
-        <div style="display: flex; flex-direction: column; gap: 10px; min-width: 0;">
+        <div class="batch-list">
           ${rows.join('')}
         </div>
       </div>
@@ -414,11 +360,8 @@ class BatchTestingUiHelpers {
     entry: { path: string; size: string },
   ) {
     return `
-      <div style="display: flex; flex-direction: column; gap: 10px; min-width: 0;">
-        ${this.renderDetailRow(
-          this.t('tools.modInfo.name', 'Name'),
-          itemName,
-        )}
+      <div class="batch-list">
+        ${this.renderDetailRow(this.t('tools.modInfo.name', 'Name'), itemName)}
         ${this.renderDetailRow(
           this.t('settings.batchTestingInfoStatus', 'Status'),
           this.getStatusLabel(status),
@@ -438,7 +381,7 @@ class BatchTestingUiHelpers {
 }
 
 if (typeof window !== 'undefined') {
-  (window as any).BatchTestingUiHelpers = BatchTestingUiHelpers;
+  window.BatchTestingUiHelpers = BatchTestingUiHelpers;
 }
 
 export {};

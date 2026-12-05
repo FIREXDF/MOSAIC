@@ -39,10 +39,7 @@ class ModDragDropHandler {
     }
 
     this.setupEventListeners();
-    this.setupWindowDropListener();
   }
-
-  setupWindowDropListener() { }
 
   setupEventListeners() {
     document.addEventListener('dragenter', (e) => this.handleDragEnter(e));
@@ -68,7 +65,6 @@ class ModDragDropHandler {
       this.statusBar.classList.add('drag-active');
     }
 
-    // Add hover effect if entering the status bar itself
     if (this.statusBar.contains(e.target as Node)) {
       this.statusBar.classList.add('drag-hover');
     }
@@ -79,7 +75,6 @@ class ModDragDropHandler {
     e.preventDefault();
     e.stopPropagation();
 
-    // Ensure data details show it's a copy operation
     if (e.dataTransfer) {
       e.dataTransfer.dropEffect = 'copy';
     }
@@ -94,7 +89,6 @@ class ModDragDropHandler {
       this.statusBar.classList.remove('drag-active');
     }
 
-    // Remove hover effect if leaving the status bar
     if (!this.statusBar.contains(e.relatedTarget as Node)) {
       this.statusBar.classList.remove('drag-hover');
     }
@@ -162,8 +156,8 @@ class ModDragDropHandler {
 
       for (const filePath of filePaths) {
         if (filePath.toLowerCase().endsWith('.fpp')) {
-          if ((window as any).fppManager) {
-            (window as any).fppManager.openInstallModal(filePath);
+          if (window.fppManager) {
+            window.fppManager.openInstallModal(filePath);
           }
           continue;
         }

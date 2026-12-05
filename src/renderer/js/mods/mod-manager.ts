@@ -16,6 +16,7 @@ export interface Mod {
   hash?: string;
   addedAt?: number;
   modifiedAt?: number;
+  sizeBytes?: number;
 }
 
 export interface SimpleMod {
@@ -37,6 +38,8 @@ interface FolderModState {
     hash?: string;
     addedAt?: number;
     modifiedAt?: number;
+    sizeBytes?: number;
+    size?: string;
   }>;
   disabledMods: Array<{
     name: string;
@@ -44,20 +47,26 @@ interface FolderModState {
     hash?: string;
     addedAt?: number;
     modifiedAt?: number;
+    sizeBytes?: number;
+    size?: string;
   }>;
 }
 
-type ModSortOrder = 'name-asc' | 'added-desc' | 'modified-desc';
+type ModSortOrder = 'name-asc' | 'added-desc' | 'modified-desc' | 'size-desc';
 
 class ModManager {
   mods: Mod[];
   hasLoadedMods: boolean;
+  shownSlotCountIssues: string | null = null;
+  loadingModSizes = false;
   selectedMod: Mod | null;
   selectedMods: Mod[];
   modListContainer: HTMLElement | null;
   modsPath: string | null;
   searchQuery: string;
   categoryFilter: string;
+  characterFilter = '';
+  loadingCharacterFilter = false;
   sortOrder: ModSortOrder;
   renderedModIds: Set<string>;
   selectionAnchorId: string | null;
@@ -138,8 +147,6 @@ class ModManager {
     if (!this.keybindsHandler) {
       this.keybindsHandler = new window.ModKeybindsHandler(this);
     }
-
-    console.log('Mod Manager components initialized');
   }
 
   reinitialize() {
@@ -162,9 +169,95 @@ class ModManager {
     this.updateVisibility();
   }
 
+  filterByCharacter(characterId: string) {
+    this.characterFilter = characterId;
+    this.updateVisibility();
+  }
+
+  getCharacterModPaths(): Set<string> | null {
+    if (!this.characterFilter) return null;
+    const character = window.charactersManager?.characters.get(
+      this.characterFilter,
+    );
+    return new Set(character?.mods.map((mod) => mod.path) ?? []);
+  }
+
+  async syncCharacterFilterOptions() {
+    const charactersManager = window.charactersManager;
+    if (!charactersManager || this.loadingCharacterFilter) return;
+
+    const getDropdown = () =>
+      document.querySelector<HTMLElement>(
+        '#character-filter .custom-select-dropdown',
+      );
+    const createOption = (icon: string, label: string) => {
+      const option = document.createElement('div');
+      option.className = 'custom-select-option';
+      option.dataset.character = '';
+      option.innerHTML = `<i class="bi ${icon}"></i><span></span>`;
+      option.querySelector('span')!.textContent = label;
+      return option;
+    };
+
+    getDropdown()
+      ?.querySelectorAll('[data-character]')
+      .forEach((option) => option.remove());
+
+    if (!charactersManager.initialized) {
+      this.loadingCharacterFilter = true;
+      const loading = createOption(
+        'bi-hourglass-split',
+        window.i18n?.t?.('characters.loading') || 'Loading characters...',
+      );
+      loading.dataset.loading = '';
+      getDropdown()?.appendChild(loading);
+      try {
+        await charactersManager.initialize();
+      } finally {
+        this.loadingCharacterFilter = false;
+        loading.remove();
+      }
+    }
+
+    const dropdown = getDropdown();
+    if (!dropdown) return;
+
+    const characters = [...charactersManager.characters.values()].sort((a, b) =>
+      a.info.name.localeCompare(b.info.name),
+    );
+    for (const character of characters) {
+      const option = createOption(
+        'bi-person-fill',
+        `${character.info.name} (${character.mods.length})`,
+      );
+      option.dataset.value = character.id;
+      const imageUrl = window.CHARACTER_IMAGES[character.id];
+      if (imageUrl) {
+        const icon = option.querySelector('i')!;
+        const image = document.createElement('img');
+        image.className = 'custom-select-image';
+        image.src = imageUrl;
+        image.alt = '';
+        image.loading = 'lazy';
+        image.addEventListener('error', () => image.replaceWith(icon));
+        icon.replaceWith(image);
+      }
+      option.classList.toggle('active', character.id === this.characterFilter);
+      dropdown.appendChild(option);
+    }
+
+    if (
+      this.characterFilter &&
+      !charactersManager.characters.has(this.characterFilter)
+    ) {
+      this.clearFilters();
+    }
+  }
+
   clearFilters() {
     this.searchQuery = '';
     this.categoryFilter = '';
+    this.characterFilter = '';
 
     const searchInput =
       document.querySelector<HTMLInputElement>('#search-mods-input');
@@ -172,9 +265,9 @@ class ModManager {
       searchInput.value = '';
     }
 
-    const categoryFilter =
-      document.querySelector<HTMLElement>('#category-filter');
-    if (categoryFilter) {
+    for (const categoryFilter of document.querySelectorAll<HTMLElement>(
+      '#category-filter, #character-filter',
+    )) {
       const options = categoryFilter.querySelectorAll<HTMLElement>(
         '.custom-select-option',
       );
@@ -192,6 +285,13 @@ class ModManager {
       if (selectedValue && allCategoriesLabel) {
         selectedValue.textContent = allCategoriesLabel;
       }
+      const selectedIcon = categoryFilter.querySelector('.selected-icon');
+      const allCategoriesIcon = allCategoriesOption?.querySelector('i');
+      if (selectedIcon && allCategoriesIcon) {
+        const icon = allCategoriesIcon.cloneNode(true) as HTMLElement;
+        icon.classList.add('selected-icon');
+        selectedIcon.replaceWith(icon);
+      }
 
       categoryFilter.classList.remove('open');
     }
@@ -204,6 +304,7 @@ class ModManager {
       'name-asc',
       'added-desc',
       'modified-desc',
+      'size-desc',
     ];
     this.sortOrder = allowedOrders.includes(order as ModSortOrder)
       ? (order as ModSortOrder)
@@ -211,19 +312,46 @@ class ModManager {
     this.renderModList(true);
   }
 
+  async loadModSizes() {
+    const missing = this.mods.filter((mod) => mod.sizeBytes === undefined);
+    if (this.loadingModSizes || missing.length === 0) return;
+
+    this.loadingModSizes = true;
+    let sizes: Record<string, { sizeBytes: number; size: string }> = {};
+    try {
+      const result = await window.electronAPI.getModSizes(
+        missing.map((mod) => mod.path),
+      );
+      if (result?.success) sizes = result.sizes;
+    } catch (error) {
+      console.error('Failed to load mod sizes:', error);
+    } finally {
+      this.loadingModSizes = false;
+    }
+    for (const mod of missing) {
+      mod.sizeBytes = sizes[mod.path]?.sizeBytes ?? 0;
+      mod.size = sizes[mod.path]?.size || 'Unknown';
+    }
+
+    if (this.sortOrder === 'size-desc') this.renderModList(true);
+  }
+
   getSortedMods(mods: Mod[] = this.mods) {
     const statusRank = { active: 0, conflict: 1, disabled: 2 };
-    const getTime = (mod: Mod, field: 'addedAt' | 'modifiedAt') => {
+    const sortField = {
+      'added-desc': 'addedAt',
+      'modified-desc': 'modifiedAt',
+      'size-desc': 'sizeBytes',
+    } as const;
+    const field = sortField[this.sortOrder];
+    const getValue = (mod: Mod) => {
       const value = Number(mod[field] || 0);
       return Number.isFinite(value) ? value : 0;
     };
 
     return [...mods].sort((a, b) => {
-      if (this.sortOrder === 'added-desc') {
-        const delta = getTime(b, 'addedAt') - getTime(a, 'addedAt');
-        if (delta !== 0) return delta;
-      } else if (this.sortOrder === 'modified-desc') {
-        const delta = getTime(b, 'modifiedAt') - getTime(a, 'modifiedAt');
+      if (field) {
+        const delta = getValue(b) - getValue(a);
         if (delta !== 0) return delta;
       } else {
         const statusDelta = statusRank[a.status] - statusRank[b.status];
@@ -258,6 +386,7 @@ class ModManager {
       this.modListContainer,
       this.searchQuery,
       this.categoryFilter,
+      this.getCharacterModPaths(),
     );
 
     if (!success) {
@@ -286,13 +415,14 @@ class ModManager {
         version: 'Unknown',
         author: 'Unknown',
         description: 'Active mod',
-        size: 'Unknown',
+        size: mod.size || 'Unknown',
         status: 'active',
         path: mod.path,
         category: null,
         hash: mod.hash,
         addedAt: mod.addedAt,
         modifiedAt: mod.modifiedAt,
+        sizeBytes: mod.sizeBytes,
       });
     }
 
@@ -303,13 +433,14 @@ class ModManager {
         version: 'Unknown',
         author: 'Unknown',
         description: 'Disabled mod',
-        size: 'Unknown',
+        size: mod.size || 'Unknown',
         status: 'disabled',
         path: mod.path,
         category: null,
         hash: mod.hash,
         addedAt: mod.addedAt,
         modifiedAt: mod.modifiedAt,
+        sizeBytes: mod.sizeBytes,
       });
     }
 
@@ -361,6 +492,7 @@ class ModManager {
     }
 
     this.scheduleNroLimitCheck();
+    this.scheduleSlotCountCheck();
     window.dispatchEvent(
       new CustomEvent('mods-library-updated', {
         detail: {
@@ -382,8 +514,14 @@ class ModManager {
     }, 1200);
   }
 
+  scheduleSlotCountCheck() {
+    setTimeout(() => {
+      this.checkSlotCounts();
+    }, 1400);
+  }
+
   isBatchTestingLocked() {
-    const batchManager = (window as any).batchTestingManager;
+    const batchManager = window.batchTestingManager;
     const isModalOpen = !!(
       batchManager?.modal && document.body.contains(batchManager.modal)
     );
@@ -401,7 +539,11 @@ class ModManager {
     this.batchTestingOverrideActive = false;
   }
 
-  private t(key: string, fallback: string, params: Record<string, string> = {}) {
+  private t(
+    key: string,
+    fallback: string,
+    params: Record<string, string> = {},
+  ) {
     const translated = window.i18n?.t?.(key, params);
     return translated && translated !== key ? translated : fallback;
   }
@@ -417,10 +559,7 @@ class ModManager {
     return `fightplanner.hardwareModsCache:${modsPath || 'unknown'}`;
   }
 
-  private saveHardwareLibraryCache(
-    modsPath: string,
-    result: FolderModState,
-  ) {
+  private saveHardwareLibraryCache(modsPath: string, result: FolderModState) {
     if (!this.isDirectHardwareLibraryMode()) {
       return;
     }
@@ -440,7 +579,9 @@ class ModManager {
 
   private readHardwareLibraryCache(modsPath: string | null) {
     try {
-      const raw = localStorage.getItem(this.getHardwareLibraryCacheKey(modsPath));
+      const raw = localStorage.getItem(
+        this.getHardwareLibraryCacheKey(modsPath),
+      );
       if (!raw) {
         return null;
       }
@@ -548,7 +689,8 @@ class ModManager {
 
   private createModsPathUnavailableMessage(targetPath: string | null) {
     const blocker = document.createElement('div');
-    blocker.className = 'hardware-library-message mods-path-unavailable-message';
+    blocker.className =
+      'hardware-library-message mods-path-unavailable-message';
 
     const icon = document.createElement('i');
     icon.className = 'bi bi-folder-x';
@@ -597,10 +739,14 @@ class ModManager {
       'Go to Settings',
     )}</span>`;
     settingsButton.addEventListener('click', () => {
-      document.querySelector<HTMLElement>('.sidebar-btn[data-tab="settings"]')?.click();
+      document
+        .querySelector<HTMLElement>('.sidebar-btn[data-tab="settings"]')
+        ?.click();
       setTimeout(() => {
         document
-          .querySelector<HTMLElement>('.settings-tab-btn[data-settings-tab="library"]')
+          .querySelector<HTMLElement>(
+            '.settings-tab-btn[data-settings-tab="library"]',
+          )
           ?.click();
       }, 150);
     });
@@ -625,7 +771,7 @@ class ModManager {
     this.modsPath = targetPath;
     this.renderedModIds.clear();
     this.setHardwareLibraryBlockedState(true);
-    this.modListContainer.innerHTML = '';
+    this.modListContainer.replaceChildren();
     this.modListContainer.appendChild(
       this.createModsPathUnavailableMessage(targetPath),
     );
@@ -672,7 +818,7 @@ class ModManager {
     this.modsPath = targetPath;
     this.renderedModIds.clear();
     this.setHardwareLibraryBlockedState(true);
-    this.modListContainer.innerHTML = '';
+    this.modListContainer.replaceChildren();
     this.modListContainer.appendChild(
       this.createHardwareLibraryMessage(targetPath, false),
     );
@@ -714,8 +860,15 @@ class ModManager {
         ? t('tools.noModsAvailable', 'No mods available.')
         : t('tools.modsFolderNotConfigured', 'No mods folder configured.');
       const message = this.modsPath
-        ? t('tools.downloadOnGameBanana', `Go download some on ${gameBananaLink}!`, { site: gameBananaLink })
-        : t('tools.chooseModsFolderInSettings', 'Choose a mods folder in Settings > Library.');
+        ? t(
+            'tools.downloadOnGameBanana',
+            `Go download some on ${gameBananaLink}!`,
+            { site: gameBananaLink },
+          )
+        : t(
+            'tools.chooseModsFolderInSettings',
+            'Choose a mods folder in Settings > Library.',
+          );
 
       this.modListContainer.innerHTML =
         '<div class="no-results-message" style="color: var(--text-muted); text-align: center; padding: 30px 20px; display: flex; flex-direction: column; align-items: center; gap: 12px;">' +
@@ -738,11 +891,14 @@ class ModManager {
       return;
     }
 
+    if (this.sortOrder === 'size-desc') this.loadModSizes();
+
     this.listRenderer.renderModList(
       this.getSortedMods(),
       this.modListContainer,
       this.searchQuery,
       this.categoryFilter,
+      this.getCharacterModPaths(),
     );
     this.renderedModIds = currentModIds;
 
@@ -935,7 +1091,7 @@ class ModManager {
 
   getGsapRuntime() {
     if (window.gsap) {
-      return window.gsap as any;
+      return window.gsap;
     }
 
     if (typeof require === 'function') {
@@ -1297,15 +1453,11 @@ class ModManager {
 
     if (mod.path && window.electronAPI?.getModInfo) {
       try {
-        console.log('Loading mod info for:', mod.path);
         const modInfo = await window.electronAPI.getModInfo(mod.path);
 
         if (updateToken !== this.selectionUpdateToken) return;
 
-        console.log('Received mod info from main process:', modInfo);
-
         if (modInfo) {
-          console.log('Displaying mod info:', modInfo);
           window.modInfoManager.displayModInfo(modInfo, mod.path);
           return;
         }
@@ -1449,7 +1601,7 @@ class ModManager {
     if (!stack) {
       stack = document.createElement('div');
       stack.className = 'preview-stack';
-      previewArea.innerHTML = '';
+      previewArea.replaceChildren();
       previewArea.appendChild(stack);
     }
 
@@ -1483,7 +1635,7 @@ class ModManager {
     if (animationsDisabled) {
       removedCards.forEach((card) => card.remove());
       if (stack.childElementCount === 0) {
-        previewArea.innerHTML = '';
+        previewArea.replaceChildren();
       }
       return;
     }
@@ -1521,7 +1673,7 @@ class ModManager {
         removedCards.forEach((card) => card.remove());
         nextCards.forEach((card) => card.style.removeProperty('will-change'));
         if (stack && stack.childElementCount === 0) {
-          previewArea.innerHTML = '';
+          previewArea.replaceChildren();
         }
       },
     });
@@ -1611,9 +1763,6 @@ class ModManager {
     forcedChangedPaths: string[] = [],
   ) {
     if (this.isBatchTestingLocked()) {
-      console.log(
-        '[ModManager] Skipping folder refresh while batch testing is active',
-      );
       return;
     }
 
@@ -1845,7 +1994,6 @@ class ModManager {
 
   async fetchMods(forcedChangedPaths: string[] = []) {
     if (this.isBatchTestingLocked()) {
-      console.log('[ModManager] Ignoring fetch request during batch testing');
       return;
     }
 
@@ -1861,21 +2009,19 @@ class ModManager {
             return;
           }
 
-        this.renderHardwareReconnectBlocker(modsPath);
+          this.renderHardwareReconnectBlocker(modsPath);
+          return;
+        }
+
+        if (await this.isModsFolderUnavailable(modsPath)) {
+          this.renderModsPathUnavailableBlocker(modsPath);
+          return;
+        }
+
+        this.setHardwareLibraryBlockedState(false);
+        await this.loadModsFromFolder(modsPath, forcedChangedPaths);
         return;
       }
-
-      if (await this.isModsFolderUnavailable(modsPath)) {
-        this.renderModsPathUnavailableBlocker(modsPath);
-        return;
-      }
-
-      this.setHardwareLibraryBlockedState(false);
-      console.log('Loading mods from saved path:', modsPath);
-      await this.loadModsFromFolder(modsPath, forcedChangedPaths);
-        return;
-      }
-
     }
 
     this.setHardwareLibraryBlockedState(false);
@@ -1959,7 +2105,6 @@ class ModManager {
 
       if (window.statusBarManager) {
         if (result.success && result.totalConflicts > 0) {
-          // Collect unique mods from all conflict groups
           const modsWithConflicts = this.conflictGroups.reduce<Set<string>>(
             (mods, group) => {
               group.conflicts.forEach((conflict) => {
@@ -1980,7 +2125,7 @@ class ModManager {
         } else {
           window.statusBarManager.updateConflictStatus(0, 0);
         }
-        if (!window.statusBarManager.checkActiveDownloads()) {
+        if (!window.statusBarManager.downloads.checkActiveDownloads()) {
           if (window.statusBarManager.currentTab) {
             window.statusBarManager.updateStatus(
               window.statusBarManager.currentTab,
@@ -1999,9 +2144,9 @@ class ModManager {
         const statusRight =
           document.querySelector<HTMLElement>('.bottom-text-right');
         if (statusRight) {
-          statusRight.innerHTML = '';
+          statusRight.replaceChildren();
         }
-        if (!window.statusBarManager.checkActiveDownloads()) {
+        if (!window.statusBarManager.downloads.checkActiveDownloads()) {
           if (window.statusBarManager.currentTab) {
             window.statusBarManager.updateStatus(
               window.statusBarManager.currentTab,
@@ -2109,8 +2254,7 @@ class ModManager {
 
     window.modalManager.showCustomModal({
       id: 'nro-limit-warning-modal',
-      title:
-        window.i18n?.t?.('modals.nroLimit.title') || 'NRO limit exceeded',
+      title: window.i18n?.t?.('modals.nroLimit.title') || 'NRO limit exceeded',
       body,
       size: 'normal',
       buttons: [
@@ -2120,6 +2264,140 @@ class ModManager {
         },
       ],
     });
+  }
+
+  async checkSlotCounts(force = false) {
+    if (!this.modsPath || !window.electronAPI?.checkSlotCounts) return;
+    if (window.settingsManager?.settings.slotCountCheckEnabled !== true) {
+      return;
+    }
+
+    try {
+      const result = await window.electronAPI.checkSlotCounts(this.modsPath);
+      if (result?.success && result.issues.length > 0) {
+        const issuesKey = JSON.stringify(result.issues);
+        if (!force && issuesKey === this.shownSlotCountIssues) return;
+        this.shownSlotCountIssues = issuesKey;
+        this.showSlotCountWarningModal(result.issues);
+      } else if (result?.success) {
+        this.shownSlotCountIssues = null;
+      }
+    } catch (error) {
+      console.error('Failed to check slot counts:', error);
+    }
+  }
+
+  showSlotCountWarningModal(
+    issues,
+    onFix: () => void | Promise<void> = () => this.fixSlotCounts(),
+  ) {
+    if (!window.modalManager?.showCustomModal) return;
+
+    const t = (key: string, params?: Record<string, string>) =>
+      window.i18n?.t?.(key, params) || key;
+
+    const body = document.createElement('div');
+    body.className = 'slot-count-warning-modal';
+
+    const summary = document.createElement('p');
+    summary.style.cssText =
+      'margin: 0 0 14px; color: var(--text-secondary); line-height: 1.6;';
+    summary.textContent = t('modals.slotCount.message');
+    body.appendChild(summary);
+
+    const list = document.createElement('div');
+    list.style.cssText =
+      'display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow: auto;';
+
+    issues.forEach((issue) => {
+      const fighterId = window.resolveFolderName
+        ? window.resolveFolderName(issue.fighter)
+        : issue.fighter;
+
+      issue.mods.forEach((mod) => {
+        const item = document.createElement('div');
+        item.style.cssText =
+          'padding: 10px 12px; border: 1px solid var(--border-hover); border-radius: 8px; background: var(--bg-primary);';
+
+        const name = document.createElement('strong');
+        name.style.cssText =
+          'display: block; color: var(--text-primary); font-size: 13px; margin-bottom: 4px;';
+        name.textContent = mod.modName;
+
+        const detail = document.createElement('span');
+        detail.style.cssText =
+          'display: block; color: var(--text-muted); font-size: 12px;';
+        detail.textContent = t('modals.slotCount.item', {
+          fighter: window.SSBU_CHARACTERS?.[fighterId]?.name || issue.fighter,
+          current: String(mod.colorNum ?? t('modals.slotCount.missing')),
+          expected: String(issue.colorNum),
+        });
+
+        item.append(name, detail);
+        list.appendChild(item);
+      });
+    });
+
+    body.appendChild(list);
+
+    const modal = window.modalManager.showCustomModal({
+      id: 'slot-count-warning-modal',
+      title: t('modals.slotCount.title'),
+      body,
+      size: 'normal',
+      buttons: [
+        {
+          text: t('common.cancel'),
+          type: 'cancel',
+        },
+        {
+          text: t('modals.slotCount.fix'),
+          type: 'primary',
+          onClick: onFix,
+        },
+      ],
+    });
+
+    const badge = document.createElement('span');
+    badge.className = 'beta-badge experimental-badge';
+    badge.textContent = t('common.experimental');
+    modal.querySelector('.modal-header h3')?.appendChild(badge);
+
+    const disableButton = document.createElement('button');
+    disableButton.type = 'button';
+    disableButton.className = 'input-btn';
+    disableButton.innerHTML = `<i class="bi bi-gear"></i><span>${t('modals.slotCount.disable')}</span>`;
+    disableButton.addEventListener('click', async () => {
+      modal.querySelector<HTMLElement>('.modal-btn-cancel')?.click();
+      await window.settingsManager?.setSetting('slotCountCheckEnabled', false);
+      window.settingsManager?.updateSlotCountCheckUI();
+      openSettingsTab('diagnostics', 'slot-count-check-enabled');
+    });
+    modal.querySelector('.modal-header')?.appendChild(disableButton);
+  }
+
+  async fixSlotCounts() {
+    if (!this.modsPath) return;
+
+    try {
+      const result = await window.electronAPI.fixSlotCounts(this.modsPath);
+      if (!result?.success) throw new Error(result?.error);
+
+      if (result.failedMods.length > 0) {
+        window.toastManager?.error('toasts.slotCountFixFailed', 6000, {
+          mods: result.failedMods.join(', '),
+        });
+      } else {
+        window.toastManager?.success('toasts.slotCountFixed', undefined, {
+          count: String(result.fixedMods),
+        });
+      }
+    } catch (error) {
+      console.error('Failed to fix slot counts:', error);
+      window.toastManager?.error('toasts.slotCountFixFailed', 6000, {
+        mods: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   createExactConflictPathPattern(filePath: string) {
@@ -2201,7 +2479,6 @@ class ModManager {
       return;
     }
 
-    // Get all enabled mods
     const enabledMods = this.mods.filter((mod) => mod.status === 'active');
 
     if (enabledMods.length === 0) {
@@ -2215,13 +2492,11 @@ class ModManager {
       return;
     }
 
-    // Ask for export format
     const format = await this.askExportFormat();
     if (!format) {
       return; // User cancelled
     }
 
-    // Group mods by character
     const modsByCharacter: Map<
       string,
       {
@@ -2236,12 +2511,10 @@ class ModManager {
       }
 
       try {
-        // Get mod info
         const modInfo = await window.electronAPI.getModInfo(mod.path);
         const modName = modInfo?.display_name || mod.name;
         const modUrl = modInfo?.url || '';
 
-        // Scan for characters
         const scanModResult = await window.electronAPI.scanMod(mod.path);
 
         if (
@@ -2269,7 +2542,6 @@ class ModManager {
             });
           });
         } else {
-          // Mod doesn't have character folders, add to "Other" category
           if (!modsByCharacter.has('Other')) {
             modsByCharacter.set('Other', []);
           }
@@ -2284,7 +2556,6 @@ class ModManager {
       }
     }
 
-    // Build the content based on format
     const t = (key, params = {}) => {
       return window.i18n && window.i18n.t ? window.i18n.t(key, params) : key;
     };
@@ -2298,25 +2569,21 @@ class ModManager {
       content = `${enabledMods.length} mods loaded\n\n`;
     }
 
-    // Sort characters alphabetically
     const sortedCharacters = Array.from(modsByCharacter.keys()).sort((a, b) => {
       if (a === 'Other') return 1;
       if (b === 'Other') return -1;
       return a.localeCompare(b);
     });
 
-    // Write mods grouped by character
     for (const charName of sortedCharacters) {
       const mods = modsByCharacter.get(charName)!;
 
-      // Format character name based on format
       if (isMarkdown) {
         content += `## ${charName}\n\n`;
       } else {
         content += `${charName}\n`;
       }
 
-      // Remove duplicates (same mod name)
       const uniqueMods: {
         name: string;
         url: string;
@@ -2350,7 +2617,6 @@ class ModManager {
       content += '\n';
     }
 
-    // Save to file
     try {
       const extension = format === 'md' ? 'md' : 'txt';
       const fileName = `mods_list.${extension}`;
@@ -2396,7 +2662,6 @@ class ModManager {
 
 if (typeof window !== 'undefined') {
   window.modManager = new ModManager();
-  console.log('Mod Manager initialized');
 }
 
 export { type ModManager };

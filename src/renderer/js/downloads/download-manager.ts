@@ -159,8 +159,6 @@ class DownloadManager {
   }
 
   initialize() {
-    console.log('Initializing Download Manager...');
-
     this.activeDownloadsList = document.querySelector<HTMLElement>(
       '#active-downloads-list',
     );
@@ -190,19 +188,14 @@ class DownloadManager {
     this.renderAllDownloads();
 
     this.updateUI();
-
-    console.log('Download Manager initialized');
   }
 
-  /**
-   * Render all stored downloads (called when tab is opened)
-   */
   renderAllDownloads() {
     if (this.activeDownloadsList) {
-      this.activeDownloadsList.innerHTML = '';
+      this.activeDownloadsList.replaceChildren();
     }
     if (this.completedDownloadsList) {
-      this.completedDownloadsList.innerHTML = '';
+      this.completedDownloadsList.replaceChildren();
     }
 
     this.activeDownloads.forEach((download) => {
@@ -228,9 +221,6 @@ class DownloadManager {
     }
   }
 
-  /**
-   * Start a new download
-   */
   startDownload(
     url: string,
     forcedId: string,
@@ -299,9 +289,6 @@ class DownloadManager {
     return downloadId;
   }
 
-  /**
-   * Update download progress
-   */
   updateProgress(downloadId, progress, receivedBytes, totalBytes) {
     const download = this.activeDownloads.get(downloadId);
     if (!download) {
@@ -312,11 +299,10 @@ class DownloadManager {
     const elapsedSeconds = (now - download.lastSpeedSampleTime) / 1000;
     const receivedDelta = receivedBytes - download.lastSpeedSampleBytes;
 
-    if (
-      download.status === 'downloading' &&
-      elapsedSeconds > 0 &&
-      receivedDelta >= 0
-    ) {
+    if (receivedDelta < 0) {
+      download.lastSpeedSampleBytes = receivedBytes;
+      download.lastSpeedSampleTime = now;
+    } else if (download.status === 'downloading' && elapsedSeconds >= 1) {
       const currentSpeed = receivedDelta / elapsedSeconds;
       download.speedBytesPerSecond = download.speedBytesPerSecond
         ? download.speedBytesPerSecond * 0.7 + currentSpeed * 0.3
@@ -328,18 +314,7 @@ class DownloadManager {
     download.progress = progress;
     download.receivedBytes = receivedBytes;
     download.totalBytes = totalBytes;
-    const isExtractProgress = download.statusText
-      ?.toLowerCase()
-      .includes('extract');
-    if (isExtractProgress) {
-      console.log('[extract-progress][download-manager] updateProgress', {
-        downloadId,
-        progress,
-        receivedBytes,
-        totalBytes,
-        statusText: download.statusText,
-      });
-    }
+    this.syncTaskbarProgress();
 
     const element = document.querySelector<HTMLElement>(
       `[data-download-id="${downloadId}"]`,
@@ -370,21 +345,9 @@ class DownloadManager {
         if (isExtracting && progress <= 0) {
           progressBar.classList.add('download-progress-indeterminate');
           progressBar.style.width = '';
-          console.log(
-            '[extract-progress][download-manager] using indeterminate bar',
-            {
-              downloadId,
-            },
-          );
         } else {
           progressBar.classList.remove('download-progress-indeterminate');
           progressBar.style.width = `${progress}%`;
-          if (isExtractProgress) {
-            console.log('[extract-progress][download-manager] set bar width', {
-              downloadId,
-              width: `${progress}%`,
-            });
-          }
         }
       }
 
@@ -407,9 +370,6 @@ class DownloadManager {
     }
   }
 
-  /**
-   * Update download status and subitems
-   */
   updateStatus(downloadId: string, statusText?: string, subItems?: string[]) {
     const download = this.activeDownloads.get(downloadId);
     if (!download) return;
@@ -426,7 +386,6 @@ class DownloadManager {
     );
 
     if (element) {
-      // Update status text
       const statusTextEl = element.querySelector<HTMLElement>(
         '.download-status-text',
       );
@@ -434,7 +393,6 @@ class DownloadManager {
         statusTextEl.textContent = download.statusText;
       }
 
-      // Update subitems
       const infoContainer =
         element.querySelector<HTMLElement>('.download-info');
       let subItemsContainer =
@@ -451,7 +409,6 @@ class DownloadManager {
         if (subItemsContainer) {
           subItemsContainer.innerHTML = subItemsHtml;
         } else if (infoContainer) {
-          // Find the URL element to insert after
           const urlEl = infoContainer.querySelector('.download-url');
           if (urlEl) {
             urlEl.insertAdjacentHTML(
@@ -465,15 +422,11 @@ class DownloadManager {
           }
         }
       } else if (subItemsContainer) {
-        // Remove container if no subitems left
         subItemsContainer.remove();
       }
     }
   }
 
-  /**
-   * Mark extracting phase
-   */
   markExtracting(downloadId) {
     const download = this.activeDownloads.get(downloadId);
     if (!download) return;
@@ -484,9 +437,7 @@ class DownloadManager {
     download.receivedBytes = 0;
     download.totalBytes = 0;
     download.speedBytesPerSecond = 0;
-    console.log('[extract-progress][download-manager] markExtracting', {
-      downloadId,
-    });
+    this.syncTaskbarProgress();
 
     const element = document.querySelector<HTMLElement>(
       `[data-download-id="${downloadId}"]`,
@@ -523,9 +474,6 @@ class DownloadManager {
     }
   }
 
-  /**
-   * Complete a download
-   */
   completeDownload(
     downloadId: string,
     resultingMods: {
@@ -580,15 +528,13 @@ class DownloadManager {
     this.updateBadge();
     window.appSoundManager?.stop('downloading');
     window.appSoundManager?.play('complete');
+    this.notifyInstalled(resultingMods.map((mod) => mod.modName));
 
     if (window.statusBarManager) {
       window.statusBarManager.checkAndUpdateForDownloads();
     }
   }
 
-  /**
-   * Fail a download
-   */
   failDownload(downloadId, error) {
     const download = this.activeDownloads.get(downloadId);
     if (!download) {
@@ -602,6 +548,7 @@ class DownloadManager {
 
     download.status = 'failed';
     download.error = error;
+    this.syncTaskbarProgress();
     window.appSoundManager?.stop('downloading');
     window.appSoundManager?.play('error');
 
@@ -689,6 +636,7 @@ class DownloadManager {
     download.lastSpeedSampleBytes = download.receivedBytes;
     download.lastSpeedSampleTime = Date.now();
     window.appSoundManager?.play('downloading');
+    this.syncTaskbarProgress();
 
     const element = document.querySelector<HTMLElement>(
       `[data-download-id="${downloadId}"]`,
@@ -699,7 +647,7 @@ class DownloadManager {
         '.download-status-text',
       );
       if (statusText) {
-        statusText.innerHTML = 'Downloading...';
+        statusText.textContent = 'Downloading...';
         statusText.style.color = '';
       }
       this.updateActiveDownloadActions(element, download);
@@ -712,9 +660,7 @@ class DownloadManager {
 
     const result = await window.electronAPI?.pauseDownload?.(downloadId);
     if (!result?.success) {
-      window.toastManager?.error(
-        result?.error || 'Unable to pause download',
-      );
+      window.toastManager?.error(result?.error || 'Unable to pause download');
     }
   }
 
@@ -752,17 +698,12 @@ class DownloadManager {
     `;
     actions
       .querySelector<HTMLElement>('[data-action="pause"]')
-      ?.addEventListener('click', () =>
-        this.requestPauseDownload(download.id),
-      );
+      ?.addEventListener('click', () => this.requestPauseDownload(download.id));
     actions
       .querySelector<HTMLElement>('[data-action="cancel"]')
       ?.addEventListener('click', () => this.cancelDownload(download.id));
   }
 
-  /**
-   * Render active download
-   */
   renderActiveDownload(download) {
     if (!this.activeDownloadsList) return;
 
@@ -814,9 +755,6 @@ ${subItemsHtml}
     this.activeDownloadsList.appendChild(element);
   }
 
-  /**
-   * Render completed download
-   */
   renderCompletedDownload(download) {
     if (!this.completedDownloadsList) return;
 
@@ -824,7 +762,6 @@ ${subItemsHtml}
     element.className = 'download-item download-completed';
     element.setAttribute('data-download-id', download.id);
 
-    // Safely format duration
     let duration = 'N/A';
     if (download.endTime && download.startTime) {
       try {
@@ -834,7 +771,6 @@ ${subItemsHtml}
       }
     }
 
-    // Safely format file size
     let fileSize = 'Unknown';
     if (download.totalBytes) {
       try {
@@ -886,7 +822,6 @@ ${subItemsHtml}
     });
 
     if (!mod) {
-      console.log('[navigateToMod] Mod not found:', modName);
       if (window.toastManager) {
         window.toastManager.warning('Mod not found in your library');
       }
@@ -948,9 +883,6 @@ ${subItemsHtml}
     }, 300);
   }
 
-  /**
-   * Update UI visibility
-   */
   updateUI() {
     const hasActiveDownloads = this.activeDownloads.size > 0;
     const hasCompletedDownloads = this.completedDownloads.length > 0;
@@ -991,10 +923,9 @@ ${subItemsHtml}
     }
   }
 
-  /**
-   * Update notification badge
-   */
   updateBadge() {
+    this.syncTaskbarProgress();
+
     const downloadsBtn = document.querySelector<HTMLElement>(
       '[data-tab="downloads"]',
     );
@@ -1019,9 +950,50 @@ ${subItemsHtml}
     }
   }
 
-  /**
-   * Switch to downloads tab
-   */
+  syncTaskbarProgress() {
+    const downloads = Array.from(this.activeDownloads.values()).filter(
+      (download) => download.status !== 'failed',
+    );
+
+    if (downloads.length === 0) {
+      void window.electronAPI?.setTaskbarProgress?.(-1, 'none');
+      return;
+    }
+
+    const ratio =
+      downloads.reduce((sum, download) => sum + download.progress, 0) /
+      (downloads.length * 100);
+
+    let mode: 'normal' | 'indeterminate' | 'paused' = 'normal';
+    if (downloads.every((download) => download.status === 'paused')) {
+      mode = 'paused';
+    } else if (ratio <= 0) {
+      mode = 'indeterminate';
+    }
+
+    void window.electronAPI?.setTaskbarProgress?.(
+      Math.min(Math.max(ratio, 0), 1),
+      mode,
+    );
+  }
+
+  notifyInstalled(modNames: string[]) {
+    if (modNames.length === 0) return;
+
+    const t = (key: string, fallback: string, params = {}) => {
+      const translated = window.i18n?.t?.(key, params);
+      return translated && translated !== key ? translated : fallback;
+    };
+
+    const names = modNames.join(', ');
+    void window.electronAPI?.notifyWhenUnfocused?.(
+      t('downloads.notificationTitle', 'Mod installed'),
+      t('downloads.notificationBody', `${names} is ready to use`, {
+        name: names,
+      }),
+    );
+  }
+
   switchToDownloadsTab() {
     const downloadsBtn = document.querySelector<HTMLElement>(
       '[data-tab="downloads"]',
@@ -1032,13 +1004,10 @@ ${subItemsHtml}
     }
   }
 
-  /**
-   * Clear completed downloads
-   */
   clearCompleted() {
     this.completedDownloads = [];
     if (this.completedDownloadsList) {
-      this.completedDownloadsList.innerHTML = '';
+      this.completedDownloadsList.replaceChildren();
     }
     this.updateUI();
   }
@@ -1068,9 +1037,6 @@ ${subItemsHtml}
     }
   }
 
-  /**
-   * Extract filename from URL
-   */
   extractFileName(url) {
     if (!/^https?:/i.test(url)) {
       return url.split(/[\\/]/).pop() || 'mod.zip';
@@ -1086,9 +1052,6 @@ ${subItemsHtml}
     }
   }
 
-  /**
-   * Shorten URL for display
-   */
   shortenUrl(url) {
     if (url.length > 60) {
       return url.substring(0, 57) + '...';
@@ -1096,9 +1059,6 @@ ${subItemsHtml}
     return url;
   }
 
-  /**
-   * Format bytes
-   */
   formatBytes(bytes) {
     if (bytes === 0) return '0 B';
     const k = 1024;
@@ -1107,9 +1067,6 @@ ${subItemsHtml}
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   }
 
-  /**
-   * Format duration
-   */
   formatDuration(ms) {
     const seconds = Math.floor(ms / 1000);
     if (seconds < 60) {
@@ -1120,9 +1077,6 @@ ${subItemsHtml}
     return `${minutes}m ${remainingSeconds}s`;
   }
 
-  /**
-   * Send installed mods using the configured Switch transfer method.
-   */
   async sendToSwitch() {
     if (!window.settingsManager || !window.settingsManager.hasSwitchConfig()) {
       if (window.toastManager) {
@@ -1226,7 +1180,6 @@ ${subItemsHtml}
       return;
     }
 
-    // Call the Electron API to send mods to Switch
     if (!window.electronAPI || !window.electronAPI.sendModsToSwitch) {
       if (window.toastManager) {
         window.toastManager.error('toasts.ftpNotAvailable');
@@ -1248,7 +1201,6 @@ ${subItemsHtml}
       }
       window.appSoundManager?.play('loading', { volume: 0.55 });
 
-      // Update Switch transfer status
       this.switchTransfer = {
         id: Date.now().toString(),
         status: 'uploading',
@@ -1297,14 +1249,13 @@ ${subItemsHtml}
         )}`;
       }
 
-      // Clear Switch transfer status
       this.switchTransfer = null;
 
       if (result.success) {
         await this.completePendingSwitchSync(syncMode, recentDownloads);
         window.appSoundManager?.stop('loading');
         window.appSoundManager?.play('complete');
-        window.statusBarManager?.completeSwitchTransfer?.(
+        window.statusBarManager?.downloads.completeSwitchTransfer?.(
           result.transferredCount || 0,
           transferMethod,
         );
@@ -1322,7 +1273,9 @@ ${subItemsHtml}
       } else {
         window.appSoundManager?.stop('loading');
         window.appSoundManager?.play('error');
-        window.statusBarManager?.updateExtendedBar?.({ type: 'none' });
+        window.statusBarManager?.downloads.updateExtendedBar?.({
+          type: 'none',
+        });
         window.statusBarManager?.refreshStandardStatus?.();
         if (window.toastManager) {
           window.toastManager.error('toasts.failedToSendMods', 3000, {
@@ -1344,7 +1297,7 @@ ${subItemsHtml}
       }
       this.switchTransfer = null;
       window.appSoundManager?.stop('loading');
-      window.statusBarManager?.updateExtendedBar?.({ type: 'none' });
+      window.statusBarManager?.downloads.updateExtendedBar?.({ type: 'none' });
       window.statusBarManager?.refreshStandardStatus?.();
       if (window.toastManager) {
         window.toastManager.error('toasts.failedToSendMods', 3000, {
@@ -1497,7 +1450,7 @@ ${subItemsHtml}
       this.switchTransfer = null;
       window.appSoundManager?.stop('loading');
       window.appSoundManager?.play('complete');
-      window.statusBarManager?.completeSwitchTransfer?.(
+      window.statusBarManager?.downloads.completeSwitchTransfer?.(
         transferredCount,
         'mtp',
       );
@@ -1509,7 +1462,7 @@ ${subItemsHtml}
       this.switchTransfer = null;
       window.appSoundManager?.stop('loading');
       window.appSoundManager?.play('error');
-      window.statusBarManager?.updateExtendedBar?.({ type: 'none' });
+      window.statusBarManager?.downloads.updateExtendedBar?.({ type: 'none' });
       window.statusBarManager?.refreshStandardStatus?.();
       window.toastManager?.error('toasts.failedToSendMods', 3000, {
         error: error instanceof Error ? error.message : String(error),
@@ -1541,9 +1494,6 @@ ${subItemsHtml}
     }
   }
 
-  /**
-   * Cancel a download
-   */
   async cancelDownload(downloadId) {
     const download = this.activeDownloads.get(downloadId);
     if (!download) return;
@@ -1561,9 +1511,7 @@ ${subItemsHtml}
     const result = await window.electronAPI?.cancelDownload?.(downloadId);
     if (!result?.success) {
       if (actions) this.updateActiveDownloadActions(element!, download);
-      window.toastManager?.error(
-        result?.error || 'Unable to cancel download',
-      );
+      window.toastManager?.error(result?.error || 'Unable to cancel download');
     }
   }
 
@@ -1587,7 +1535,6 @@ ${subItemsHtml}
 
 if (typeof window !== 'undefined') {
   window.downloadManager = new DownloadManager();
-  console.log('Download Manager created');
 }
 
 export { type DownloadManager };

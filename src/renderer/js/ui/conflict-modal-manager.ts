@@ -213,12 +213,9 @@ export class ConflictModalManager {
 
       const warning = document.createElement('p');
       warning.className = 'modal-warning';
-      warning.textContent = this.t(
-        'modals.conflict.deleteSelectedWarning',
-        {
-          count: items.length,
-        },
-      );
+      warning.textContent = this.t('modals.conflict.deleteSelectedWarning', {
+        count: items.length,
+      });
 
       const fileList = document.createElement('div');
       fileList.className = 'conflict-delete-confirm-file';
@@ -277,6 +274,29 @@ export class ConflictModalManager {
     });
   }
 
+  async trashConflictFile(
+    modPath: string,
+    filePath: string,
+    state: { permanent?: boolean },
+  ) {
+    let result = await window.electronAPI.deleteConflictFile(modPath, filePath);
+    if (!result.success && result.code === 'TRASH_UNAVAILABLE') {
+      state.permanent ??=
+        (await window.modalManager?.confirmModWarning(
+          'permanentDeleteFile',
+          filePath,
+        )) ?? false;
+      if (state.permanent) {
+        result = await window.electronAPI.deleteConflictFile(
+          modPath,
+          filePath,
+          { permanent: true },
+        );
+      }
+    }
+    return result;
+  }
+
   async deleteConflictFile(
     mod: { name: string; path: string },
     filePath: string,
@@ -291,11 +311,9 @@ export class ConflictModalManager {
     const confirmed = await this.confirmConflictFileDeletion(mod, filePath);
 
     if (!confirmed) return;
+    const trashState: { permanent?: boolean } = {};
 
-    const result = await window.electronAPI.deleteConflictFile(
-      mod.path,
-      filePath,
-    );
+    const result = await this.trashConflictFile(mod.path, filePath, trashState);
 
     if (!result.success) {
       window.toastManager?.error('toasts.failedToDeleteConflictFile', 5000, {
@@ -335,11 +353,13 @@ export class ConflictModalManager {
     );
 
     if (!confirmed) return;
+    const trashState: { permanent?: boolean } = {};
 
     for (const mod of uniqueMods) {
-      const result = await window.electronAPI.deleteConflictFile(
+      const result = await this.trashConflictFile(
         mod.path,
         filePath,
+        trashState,
       );
 
       if (!result.success) {
@@ -413,11 +433,13 @@ export class ConflictModalManager {
       await this.confirmSelectedConflictFilesDeletion(selectedItems);
 
     if (!confirmed) return;
+    const trashState: { permanent?: boolean } = {};
 
     for (const item of selectedItems) {
-      const result = await window.electronAPI.deleteConflictFile(
+      const result = await this.trashConflictFile(
         item.mod.path,
         item.filePath,
+        trashState,
       );
 
       if (!result.success) {
@@ -447,9 +469,8 @@ export class ConflictModalManager {
 
     const whitelistPatterns =
       window.settingsManager?.settings.conflictWhitelistPatterns || [];
-    const conflictResult = await window.modManager.checkConflicts(
-      whitelistPatterns,
-    );
+    const conflictResult =
+      await window.modManager.checkConflicts(whitelistPatterns);
 
     if (conflictResult.success && window.modManager.conflictGroups.length > 0) {
       await this.showConflictModal();
@@ -465,9 +486,13 @@ export class ConflictModalManager {
       return;
     }
 
-    const added = await window.settingsManager.addIgnoredConflictPath(filePath, {
-      refreshConflicts: false,
-    });
+    const added =
+      await window.settingsManager.ignoredConflicts.addIgnoredConflictPath(
+        filePath,
+        {
+          refreshConflicts: false,
+        },
+      );
 
     if (!added) {
       return;
@@ -475,9 +500,8 @@ export class ConflictModalManager {
 
     const whitelistPatterns =
       window.settingsManager.settings.conflictWhitelistPatterns || [];
-    const conflictResult = await window.modManager.checkConflicts(
-      whitelistPatterns,
-    );
+    const conflictResult =
+      await window.modManager.checkConflicts(whitelistPatterns);
 
     if (conflictResult.success && window.modManager.conflictGroups.length > 0) {
       await this.showConflictModal();
@@ -520,7 +544,6 @@ export class ConflictModalManager {
       return window.i18n && window.i18n.t ? window.i18n.t(key, params) : key;
     };
 
-    // Calculate total conflicts
     const totalConflicts = conflictGroups.reduce(
       (sum, group) => sum + group.conflicts.length,
       0,
@@ -534,13 +557,11 @@ export class ConflictModalManager {
 
     summaryEl.textContent = t('modals.conflict.summary');
 
-    container.innerHTML = '';
+    container.replaceChildren();
     this.selectedConflictFiles.clear();
     this.updateSelectedConflictFilesFooter();
 
-    // Create grouped display
     conflictGroups.forEach((group) => {
-      // Create group header
       const groupHeader = document.createElement('div');
       groupHeader.className = 'conflict-group-header';
 
@@ -575,7 +596,6 @@ export class ConflictModalManager {
       groupHeader.appendChild(groupBadge);
       container.appendChild(groupHeader);
 
-      // Create table for this group
       const table = document.createElement('table');
       table.className = 'conflict-table';
 
@@ -940,9 +960,8 @@ export class ConflictModalManager {
 
     const whitelistPatterns =
       window.settingsManager?.settings.conflictWhitelistPatterns || [];
-    const conflictResult = await window.modManager.checkConflicts(
-      whitelistPatterns,
-    );
+    const conflictResult =
+      await window.modManager.checkConflicts(whitelistPatterns);
 
     if (conflictResult.success && window.modManager.conflictGroups.length > 0) {
       await this.showConflictModal();
@@ -981,7 +1000,7 @@ export class ConflictModalManager {
       return;
     }
 
-    container.innerHTML = '';
+    container.replaceChildren();
 
     uniqueMods.forEach((mod) => {
       const selectItem = document.createElement('div');
@@ -1048,7 +1067,7 @@ export class ConflictModalManager {
       return;
     }
 
-    container.innerHTML = '';
+    container.replaceChildren();
 
     uniqueMods.forEach((mod) => {
       const selectItem = document.createElement('div');
@@ -1108,7 +1127,6 @@ export class ConflictModalManager {
     }, 100);
   }
 
-
   openAutoSlotChangeModal() {
     if (
       !window.modManager ||
@@ -1149,7 +1167,7 @@ export class ConflictModalManager {
       return;
     }
 
-    container.innerHTML = '';
+    container.replaceChildren();
 
     const t = (key, params = {}) => {
       return window.i18n && window.i18n.t ? window.i18n.t(key, params) : key;

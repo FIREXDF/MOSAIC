@@ -5,6 +5,9 @@ export interface Plugin {
   status: 'active' | 'disabled';
   filePath: string;
   enabled?: boolean;
+  version?: string | null;
+  backupVersion?: string | null;
+  hasBackup?: boolean;
 }
 
 type RecordedVersionMismatch = {
@@ -54,7 +57,6 @@ class PluginManager {
       return;
     }
 
-    console.log('Plugin Manager initialized');
     this.setupEventListeners();
   }
 
@@ -119,7 +121,6 @@ class PluginManager {
   }
 
   reinitialize() {
-    console.log('Reinitializing Plugin Manager...');
     this.initContainer();
 
     if (this.plugins.length > 0) {
@@ -145,42 +146,28 @@ class PluginManager {
 
     const pluginItems =
       this.pluginListContainer.querySelectorAll<HTMLElement>('.plugin-item');
-    let visibleCount = 0;
 
     pluginItems.forEach((item) => {
       const pluginName =
         item
           .querySelector<HTMLElement>('.plugin-name')
           ?.textContent.toLowerCase() || '';
-      const matches = pluginName.includes(this.searchQuery);
-
-      if (matches) {
-        item.style.display = '';
-        visibleCount++;
-      } else {
-        item.style.display = 'none';
-      }
+      item.style.display = pluginName.includes(this.searchQuery) ? '' : 'none';
     });
-
-    this.updatePluginCount(visibleCount);
   }
 
   async loadPlugins(pluginsData) {
-    console.log('Loading plugins:', pluginsData);
     this.plugins = pluginsData;
     this.renderPluginList();
   }
 
   isBatchTestingLocked() {
-    const batchManager = (window as any).batchTestingManager;
+    const batchManager = window.batchTestingManager;
     const isModalOpen = !!(
       batchManager?.modal && document.body.contains(batchManager.modal)
     );
 
-    return !!(
-      isModalOpen ||
-      batchManager?.isRestoring
-    );
+    return !!(isModalOpen || batchManager?.isRestoring);
   }
 
   applyBatchTestingState(pluginsData, pluginsPath: string | null) {
@@ -204,9 +191,6 @@ class PluginManager {
       return;
     }
 
-    console.log('Rendering plugins, count:', this.plugins.length);
-
-    // Check if plugins path is configured
     if (!this.pluginsPath) {
       const t = (key: string) => {
         return window.i18n && window.i18n.t ? window.i18n.t(key) : key;
@@ -256,7 +240,6 @@ class PluginManager {
         </div>
       `;
 
-      // Add event listener to the button
       const goToSettingsBtn = document.querySelector<HTMLElement>(
         '#go-to-plugins-settings-btn',
       );
@@ -266,34 +249,24 @@ class PluginManager {
         });
       }
 
-      this.updatePluginCount(0);
       return;
     }
 
     if (this.plugins.length === 0) {
       this.pluginListContainer.innerHTML =
         '<p style="color: #666; text-align: center; padding: 20px;">No plugins available</p>';
-      this.updatePluginCount(0);
       return;
     }
 
-    this.pluginListContainer.innerHTML = '';
+    this.pluginListContainer.replaceChildren();
 
     this.plugins.forEach((plugin, index) => {
-      console.log(`Creating element for plugin ${index}:`, plugin);
       const pluginElement = this.createPluginElement(plugin);
       this.pluginListContainer!.appendChild(pluginElement);
     });
-
-    console.log(
-      'Plugin list rendered, total items:',
-      this.pluginListContainer.children.length,
-    );
-    this.updatePluginCount(this.plugins.length);
   }
 
   async navigateToPluginsSettings() {
-    // Navigate to settings tab
     const settingsBtn = document.querySelector<HTMLElement>(
       '[data-tab="settings"]',
     );
@@ -305,47 +278,54 @@ class PluginManager {
       await window.tabLoader.loadTabContent('settings');
     }
 
-    // Wait for settings to finish initializing, then switch to Library and highlight plugins path.
     setTimeout(() => {
       if (window.settingsManager) {
         window.settingsManager.setupEventListeners();
         window.settingsManager.switchSettingsTab('library');
 
-        // Wait for the tab to show and highlight the plugins path field
         setTimeout(() => {
           const pluginsPathContainer = document.querySelector<HTMLElement>(
             '#browse-plugins-folder',
           );
           if (pluginsPathContainer) {
-            // Find the parent settings-section
-            const settingsSection = pluginsPathContainer.closest('.settings-section') as HTMLElement;
+            const settingsSection = pluginsPathContainer.closest(
+              '.settings-section',
+            ) as HTMLElement;
             if (settingsSection) {
               settingsSection.classList.add('highlight-setting');
-              settingsSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              settingsSection.scrollIntoView({
+                behavior: 'smooth',
+                block: 'nearest',
+              });
 
-              // Function to fade out the highlight smoothly
               const fadeOutHighlight = () => {
                 settingsSection.classList.remove('highlight-setting');
                 settingsSection.classList.add('highlight-fade-out');
 
-                // Remove fade-out class after animation completes
                 setTimeout(() => {
                   settingsSection.classList.remove('highlight-fade-out');
                 }, 500);
               };
 
-              // Add click listener to browse button to fade out on click
               const browseClickHandler = () => {
                 fadeOutHighlight();
-                pluginsPathContainer.removeEventListener('click', browseClickHandler);
+                pluginsPathContainer.removeEventListener(
+                  'click',
+                  browseClickHandler,
+                );
               };
-              pluginsPathContainer.addEventListener('click', browseClickHandler);
+              pluginsPathContainer.addEventListener(
+                'click',
+                browseClickHandler,
+              );
 
-              // Also fade out automatically after 3 seconds if not clicked
               setTimeout(() => {
                 if (settingsSection.classList.contains('highlight-setting')) {
                   fadeOutHighlight();
-                  pluginsPathContainer.removeEventListener('click', browseClickHandler);
+                  pluginsPathContainer.removeEventListener(
+                    'click',
+                    browseClickHandler,
+                  );
                 }
               }, 3000);
             }
@@ -366,20 +346,32 @@ class PluginManager {
     div.innerHTML = `
 <div class="plugin-status ${statusClass}"></div>
 <div class="plugin-item-content">
-<span class="plugin-name">${this.escapeHtml(plugin.name)}</span>
-<span class="plugin-size">${plugin.size}</span>
+<span class="plugin-name">${escapeHtml(plugin.name)}</span>
+<span class="plugin-size">${plugin.version ? `v${escapeHtml(plugin.version.replace(/^v/i, ''))} · ` : ''}${plugin.size}</span>
 </div>
 <div class="plugin-actions">
-${plugin.status === 'active'
-        ? `<button class="action-btn-small toggle-plugin-btn" data-plugin-id="${plugin.id}" title="Disable">
+${
+  plugin.status === 'active'
+    ? `<button class="action-btn-small toggle-plugin-btn" data-plugin-id="${plugin.id}" title="Disable">
 <i class="bi bi-toggle-on"></i>
 </button>`
-        : `<button class="action-btn-small toggle-plugin-btn" data-plugin-id="${plugin.id}" title="Enable">
+    : `<button class="action-btn-small toggle-plugin-btn" data-plugin-id="${plugin.id}" title="Enable">
 <i class="bi bi-toggle-off"></i>
 </button>`
-      }
-<button class="action-btn-small delete-plugin-btn" data-plugin-id="${plugin.id
-      }" title="Delete">
+}
+${
+  plugin.hasBackup
+    ? `<button class="action-btn-small restore-plugin-btn" data-plugin-id="${plugin.id}" title="${escapeHtml(
+        window.i18n?.t?.('plugins.restorePreviousVersion') ||
+          'Restore previous version',
+      )}">
+<i class="bi bi-arrow-counterclockwise"></i>
+</button>`
+    : ''
+}
+<button class="action-btn-small delete-plugin-btn" data-plugin-id="${
+      plugin.id
+    }" title="Delete">
 <i class="bi bi-trash"></i>
 </button>
 </div>
@@ -393,6 +385,13 @@ ${plugin.status === 'active'
       });
     }
 
+    div
+      .querySelector<HTMLElement>('.restore-plugin-btn')
+      ?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.restorePlugin(plugin.id);
+      });
+
     const deleteBtn = div.querySelector<HTMLElement>('.delete-plugin-btn');
     if (deleteBtn) {
       deleteBtn.addEventListener('click', (e) => {
@@ -403,14 +402,6 @@ ${plugin.status === 'active'
 
     return div;
   }
-
-  escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-  }
-
-  updatePluginCount(count) { }
 
   async addPlugin() {
     if (!this.pluginsPath) {
@@ -434,7 +425,6 @@ ${plugin.status === 'active'
       );
 
       if (result.success) {
-        console.log('Plugin added successfully');
         if (window.toastManager) {
           window.toastManager.success('toasts.pluginAddedSuccessfully');
         }
@@ -475,8 +465,6 @@ ${plugin.status === 'active'
       );
 
       if (result.success) {
-        console.log('Plugin toggled successfully');
-
         const wasActive = plugin.status === 'active';
         if (window.toastManager) {
           window.toastManager.success(
@@ -522,6 +510,33 @@ ${plugin.status === 'active'
     }
   }
 
+  async restorePlugin(pluginId: string) {
+    const plugin = this.plugins.find((p) => p.id === pluginId);
+    if (!plugin) return;
+
+    const confirmed = await window.modalManager?.confirmModWarning(
+      'restorePlugin',
+      plugin.backupVersion
+        ? `${plugin.name} (v${plugin.backupVersion.replace(/^v/i, '')})`
+        : plugin.name,
+    );
+    if (!confirmed) return;
+
+    const result = await window.electronAPI.restorePluginBackup(
+      plugin.filePath,
+    );
+    if (result.success) {
+      window.toastManager?.success('toasts.pluginRestored', 3000, {
+        name: plugin.name,
+      });
+    } else {
+      window.toastManager?.error('toasts.failedToRestorePlugin', 5000, {
+        error: result.error,
+      });
+    }
+    this.refreshPlugins();
+  }
+
   async executeDeletePlugin(plugin) {
     if (!window.electronAPI || !window.electronAPI.deletePlugin) {
       console.error('Electron API not available');
@@ -536,11 +551,22 @@ ${plugin.status === 'active'
     }
 
     try {
-      const result = await window.electronAPI.deletePlugin(plugin.filePath);
+      let result = await window.electronAPI.deletePlugin(plugin.filePath);
+
+      if (
+        !result.success &&
+        result.code === 'TRASH_UNAVAILABLE' &&
+        (await window.modalManager?.confirmModWarning(
+          'permanentDeleteFile',
+          plugin.name,
+        ))
+      ) {
+        result = await window.electronAPI.deletePlugin(plugin.filePath, {
+          permanent: true,
+        });
+      }
 
       if (result.success) {
-        console.log('Plugin deleted successfully');
-
         setTimeout(() => {
           if (window.toastManager) {
             window.toastManager.success(
@@ -583,7 +609,6 @@ ${plugin.status === 'active'
 
   async loadPluginsFromFolder(pluginsPath: string) {
     if (this.isBatchTestingLocked()) {
-      console.log('[PluginManager] Skipping folder refresh while batch testing is active');
       return;
     }
 
@@ -603,6 +628,24 @@ ${plugin.status === 'active'
         return;
       }
 
+      const versions = ((await window.electronAPI.store
+        .get('pluginVersions')
+        .catch(() => null)) || {}) as Record<string, string>;
+      const versionOf = (name: string) =>
+        versions[name.replace(/\.nro$/i, '')] || null;
+      const backupsResult = await window.electronAPI
+        .listPluginBackups()
+        .catch(() => null);
+      const backups = new Map(
+        (backupsResult?.success ? backupsResult.backups : []).map((backup) => [
+          backup.installedFileName.toLowerCase(),
+          backup,
+        ]),
+      );
+      const backupFields = (name: string) => {
+        const backup = backups.get(name.toLowerCase());
+        return { hasBackup: !!backup, backupVersion: backup?.version ?? null };
+      };
       const allPlugins: Plugin[] = [];
       let idCounter = 1;
 
@@ -613,6 +656,8 @@ ${plugin.status === 'active'
           size: plugin.size,
           status: 'active',
           filePath: plugin.path,
+          version: versionOf(plugin.name),
+          ...backupFields(plugin.name),
         });
       }
 
@@ -623,6 +668,8 @@ ${plugin.status === 'active'
           size: plugin.size,
           status: 'disabled',
           filePath: plugin.path,
+          version: versionOf(plugin.name),
+          ...backupFields(plugin.name),
         });
       }
 
@@ -637,7 +684,6 @@ ${plugin.status === 'active'
 
   async refreshPlugins() {
     if (this.isBatchTestingLocked()) {
-      console.log('[PluginManager] Ignoring refresh request during batch testing');
       return;
     }
 
@@ -648,18 +694,14 @@ ${plugin.status === 'active'
       const pluginsPath = window.settingsManager.getPluginsPath();
 
       if (pluginsPath) {
-        console.log('Refreshing plugins from saved path:', pluginsPath);
         await this.loadPluginsFromFolder(pluginsPath);
         return;
       }
     }
-
-    console.log('No plugins path set');
   }
 
   async fetchPlugins() {
     if (this.isBatchTestingLocked()) {
-      console.log('[PluginManager] Ignoring fetch request during batch testing');
       return;
     }
 
@@ -670,7 +712,6 @@ ${plugin.status === 'active'
       const pluginsPath = window.settingsManager.getPluginsPath();
       this.pluginsPath = pluginsPath;
       if (pluginsPath) {
-        console.log('Loading plugins from saved path:', pluginsPath);
         await this.loadPluginsFromFolder(pluginsPath);
         void this.checkRecordedVersions();
         return;
@@ -679,15 +720,18 @@ ${plugin.status === 'active'
       this.pluginsPath = null;
     }
 
-    console.log('No plugins path configured');
-    // Render the plugin list to show the "path not configured" message
     this.plugins = [];
     this.renderPluginList();
   }
 
   async checkRecordedVersions(manual = false) {
-    if (this.versionAuditInProgress || this.isBatchTestingLocked() ||
-        !this.pluginsPath || !this.plugins.length) return;
+    if (
+      this.versionAuditInProgress ||
+      this.isBatchTestingLocked() ||
+      !this.pluginsPath ||
+      !this.plugins.length
+    )
+      return;
 
     const auditPath = this.pluginsPath;
     const auditKey = 'pluginRecordedVersionAudit';
@@ -701,14 +745,23 @@ ${plugin.status === 'active'
     if (manual) window.toastManager?.info(t('versionAuditChecking'));
     try {
       if (!manual) {
-        const last = (await window.electronAPI.store.get(auditKey)) as
-          | { path?: string; checkedAt?: number; complete?: boolean; hasMismatches?: boolean }
-          | null;
+        const last = (await window.electronAPI.store.get(auditKey)) as {
+          path?: string;
+          checkedAt?: number;
+          complete?: boolean;
+          hasMismatches?: boolean;
+        } | null;
         const interval = last?.complete ? 24 * 60 * 60 * 1000 : 60 * 60 * 1000;
-        if (last?.path === auditPath && typeof last.checkedAt === 'number' &&
-            Date.now() - last.checkedAt < interval &&
-            !(last.hasMismatches && this.versionAuditPath !== auditPath)) {
-          if (this.versionAuditPath === auditPath && !this.versionAuditDismissed) {
+        if (
+          last?.path === auditPath &&
+          typeof last.checkedAt === 'number' &&
+          Date.now() - last.checkedAt < interval &&
+          !(last.hasMismatches && this.versionAuditPath !== auditPath)
+        ) {
+          if (
+            this.versionAuditPath === auditPath &&
+            !this.versionAuditDismissed
+          ) {
             await new Promise<void>((resolve) => setTimeout(resolve, 0));
             if (this.pluginsPath === auditPath) {
               this.showRecordedVersionAudit(this.versionAuditMismatches);
@@ -738,15 +791,17 @@ ${plugin.status === 'active'
       if (this.pluginsPath !== auditPath) return;
       this.showRecordedVersionAudit(result.mismatches);
       if (manual && result.mismatches.length === 0) {
-        const fullyRecognized = result.complete &&
-          result.recognizedCount === result.scannedCount;
+        const fullyRecognized =
+          result.complete && result.recognizedCount === result.scannedCount;
         const lookupFailed = !result.complete && result.recognizedCount === 0;
         this.showRecordedVersionCheckResult(
-          t(lookupFailed
-            ? 'versionAuditFailed'
-            : fullyRecognized
-              ? 'versionAuditCurrent'
-              : 'versionAuditPartial'),
+          t(
+            lookupFailed
+              ? 'versionAuditFailed'
+              : fullyRecognized
+                ? 'versionAuditCurrent'
+                : 'versionAuditPartial',
+          ),
           fullyRecognized,
           lookupFailed,
         );
@@ -793,10 +848,12 @@ ${plugin.status === 'active'
       id: 'plugin-recorded-version-check-result-modal',
       title: window.i18n?.t?.('plugins.verifyVersions') || 'Verify Versions',
       body,
-      buttons: [{
-        text: window.i18n?.t?.('common.close') || 'Close',
-        type: 'primary',
-      }],
+      buttons: [
+        {
+          text: window.i18n?.t?.('common.close') || 'Close',
+          type: 'primary',
+        },
+      ],
     });
   }
 
@@ -822,8 +879,11 @@ ${plugin.status === 'active'
   }
 
   showRecordedVersionAuditModal(mismatches: RecordedVersionMismatch[]) {
-    if (!window.modalManager?.showCustomModal ||
-        document.querySelector('#plugin-recorded-version-audit-modal')) return;
+    if (
+      !window.modalManager?.showCustomModal ||
+      document.querySelector('#plugin-recorded-version-audit-modal')
+    )
+      return;
 
     const t = (key: string) => window.i18n?.t?.(`plugins.${key}`) || key;
     let correctionRequested = false;
@@ -892,8 +952,12 @@ ${plugin.status === 'active'
           hasMismatches: false,
         });
       }
-      if (result.updated.length) window.toastManager?.success(t('versionAuditSaved'));
-      if (result.skipped.length) window.toastManager?.error(t('versionAuditStale'));
+      if (result.updated.length) {
+        window.toastManager?.success(t('versionAuditSaved'));
+        void this.refreshPlugins();
+      }
+      if (result.skipped.length)
+        window.toastManager?.error(t('versionAuditStale'));
     } catch (error) {
       console.error('[PluginManager] Could not save UMC versions:', error);
       window.toastManager?.error(t('versionAuditFailed'));
@@ -1036,7 +1100,13 @@ ${plugin.status === 'active'
     }
   }
 
-  async updatePlugin(pluginName, downloadUrl, pluginPath, targetVersion) {
+  async updatePlugin(
+    pluginName,
+    downloadUrl,
+    pluginPath,
+    targetVersion,
+    reinstallAll = false,
+  ) {
     if (!window.electronAPI || !window.electronAPI.updatePlugin) {
       console.error('Electron API not available');
       return false;
@@ -1052,11 +1122,12 @@ ${plugin.status === 'active'
         downloadUrl,
         pluginPath,
         targetVersion,
+        reinstallAll,
       );
 
       if (result.success) {
         if (window.toastManager) {
-          window.toastManager.success(`${pluginName} updated successfully`);
+          window.toastManager.success(`${pluginName} updated`);
         }
         setTimeout(() => {
           this.refreshPlugins();
@@ -1081,7 +1152,6 @@ ${plugin.status === 'active'
 
   async checkForUpdatesOnStartup() {
     if (!window.settingsManager) {
-      console.log('Settings manager not available for auto-check');
       return;
     }
 
@@ -1092,23 +1162,14 @@ ${plugin.status === 'active'
     const pluginsPath = settings.pluginsPath;
 
     if (!autoCheck) {
-      console.log(
-        'Auto-check plugin updates is disabled. Checking update prompt conditions...',
-      );
-      console.log(`introShown: ${introShown}, pluginsPath: ${pluginsPath}`);
-
-      // Check if we should propose to enable it
       if (!introShown && pluginsPath) {
         try {
-          // We removed the check for !hasVersions to allow users with existing plugins to see the intro
-          console.log('Triggering Plugin Update Intro Modal');
           if (
             window.modalManager &&
             window.modalManager.openPluginUpdateIntroModal
           ) {
             window.modalManager.openPluginUpdateIntroModal(
               async () => {
-                // On Enable
                 await window.settingsManager.setSetting(
                   'autoCheckPluginUpdates',
                   true,
@@ -1118,11 +1179,8 @@ ${plugin.status === 'active'
                   true,
                 );
 
-                // Open Marketplace so user can reinstall plugins
-                console.log('Opening marketplace from intro...');
                 this.openMarketplace();
 
-                // Force overlay to stay visible
                 setTimeout(() => {
                   if (window.modalManager) {
                     window.modalManager.showOverlay();
@@ -1135,7 +1193,6 @@ ${plugin.status === 'active'
                 return true; // Keep overlay open for marketplace
               },
               async () => {
-                // On Disable
                 await window.settingsManager.setSetting(
                   'pluginUpdateIntroShown',
                   true,
@@ -1150,17 +1207,84 @@ ${plugin.status === 'active'
       return;
     }
 
-    console.log('Auto-checking plugin updates on startup...');
     setTimeout(() => {
       this.checkForUpdates(false);
     }, 5000); // Increased delay to ensure everything is loaded
   }
 
-  openMarketplace() {
-    console.log(
-      'openMarketplace called',
-      window.modalManager ? 'ModalManager OK' : 'ModalManager MISSING',
+  async getLoader(): Promise<'ozone' | 'skyline'> {
+    const loader = await window.electronAPI.store
+      .get('pluginLoader')
+      .catch(() => null);
+    return loader === 'ozone' ? 'ozone' : 'skyline';
+  }
+
+  async switchLoader(
+    target: 'ozone' | 'skyline',
+    selected?: { downloadUrl: string; version: string },
+  ): Promise<boolean> {
+    const targetName = target === 'ozone' ? 'Ozone' : 'Skyline';
+    const pluginsPath =
+      window.settingsManager?.getPluginsPath() || this.pluginsPath;
+    const contentsDir = pluginsPath?.replace(
+      /[\\/]romfs[\\/]skyline[\\/]plugins[\\/]?$/i,
+      '',
     );
+    if (
+      !contentsDir ||
+      contentsDir === pluginsPath ||
+      !/01006a800016e000$/i.test(contentsDir)
+    ) {
+      window.toastManager?.error(
+        'Plugins folder must be atmosphere/contents/01006A800016E000/romfs/skyline/plugins to switch the loader',
+      );
+      return false;
+    }
+
+    try {
+      window.toastManager?.info(`Installing ${targetName}...`);
+      const api = window.electronAPI;
+      let release = selected;
+      if (!release) {
+        const latest = await api.getGithubRelease(
+          target === 'ozone' ? 'WuBoytH/ozone' : 'skyline-dev/skyline',
+        );
+        if (!latest.success)
+          throw new Error(latest.error || 'Release not found');
+        release = { downloadUrl: latest.downloadUrl, version: latest.version };
+      }
+      const temp = await api.getTempDir();
+      if (!temp.success) throw new Error('Temp directory unavailable');
+      const zipPath = await api.joinPath(
+        temp.path,
+        `${target}-${Date.now()}.zip`,
+      );
+      if (!zipPath.success) throw new Error('Failed to build download path');
+      const download = await api.downloadArcropolis(
+        release.downloadUrl,
+        zipPath.path,
+      );
+      if (!download.success)
+        throw new Error(download.error || 'Download failed');
+      const extract = await api.extractSkyline(download.path, contentsDir);
+      if (!extract.success)
+        throw new Error('error' in extract ? extract.error : 'Install failed');
+      await api.store.set('pluginLoader', target);
+      await api.store.set('pluginLoaderVersion', release.version);
+      window.toastManager?.success(
+        `${targetName} ${release.version} installed`,
+      );
+      return true;
+    } catch (error) {
+      console.error('[PluginManager] Loader switch failed:', error);
+      window.toastManager?.error(
+        `Failed to install ${targetName}: ${error.message}`,
+      );
+      return false;
+    }
+  }
+
+  openMarketplace() {
     if (window.modalManager) {
       window.modalManager.openPluginMarketplaceModal();
     }
@@ -1169,7 +1293,6 @@ ${plugin.status === 'active'
 
 if (typeof window !== 'undefined') {
   window.pluginManager = new PluginManager();
-  console.log('Plugin Manager initialized');
 }
 
 export { type PluginManager };

@@ -47,12 +47,25 @@
     <!-- Custom Title Bar -->
     <div class="titlebar">
       <div class="titlebar-left">
-        <img
-          src="../images/pride-logo/pride.png"
-          alt="MOSAIC"
-          class="logo"
-        />
+        <img src="../images/pride-logo/pride.png" alt="MOSAIC" class="logo" />
         <span class="title" data-i18n="app.title">MOSAIC</span>
+        <span
+          id="titlebar-beta-badge"
+          class="beta-badge"
+          data-i18n="app.beta"
+          hidden
+          >Beta</span
+        >
+        <span
+          id="titlebar-alpha-badge"
+          class="beta-badge alpha-badge"
+          data-i18n="app.alpha"
+          hidden
+          >Alpha</span
+        >
+        <span id="titlebar-dev-badge" class="beta-badge dev-badge" hidden
+          >DEV</span
+        >
       </div>
       <div class="titlebar-buttons">
         <button
@@ -117,7 +130,11 @@
           data-i18n="sidebar.plugins"
           data-i18n-title
         >
-          <img src="../images/icons/plugins.svg" alt="Plugins" draggable="false" />
+          <img
+            src="../images/icons/plugins.svg"
+            alt="Plugins"
+            draggable="false"
+          />
         </button>
         <button
           class="sidebar-btn"
@@ -125,7 +142,11 @@
           data-i18n="sidebar.characters"
           data-i18n-title
         >
-          <img src="../images/icons/char.svg" alt="Characters" draggable="false" />
+          <img
+            src="../images/icons/char.svg"
+            alt="Characters"
+            draggable="false"
+          />
         </button>
         <button
           class="sidebar-btn"
@@ -133,7 +154,11 @@
           data-i18n="sidebar.downloads"
           data-i18n-title
         >
-          <img src="../images/icons/downloads.svg" alt="Downloads" draggable="false" />
+          <img
+            src="../images/icons/downloads.svg"
+            alt="Downloads"
+            draggable="false"
+          />
         </button>
         <button
           class="sidebar-btn"
@@ -141,7 +166,11 @@
           data-i18n="sidebar.gamebanana"
           data-i18n-title
         >
-          <img src="../images/icons/social.svg" alt="GameBanana" draggable="false" />
+          <img
+            src="../images/icons/social.svg"
+            alt="GameBanana"
+            draggable="false"
+          />
         </button>
         <button
           class="sidebar-btn"
@@ -149,7 +178,11 @@
           data-i18n="sidebar.settings"
           data-i18n-title
         >
-          <img src="../images/icons/settings.svg" alt="Settings" draggable="false" />
+          <img
+            src="../images/icons/settings.svg"
+            alt="Settings"
+            draggable="false"
+          />
         </button>
         <button
           class="sidebar-btn"
@@ -236,8 +269,8 @@
           En attente de rebranchement
         </h2>
         <p data-i18n="hardwareConnection.waitingMessage">
-          MOSAIC est en mode Real Hardware. Rebranche ta Switch ou remonte
-          la carte SD pour continuer.
+          MOSAIC est en mode Real Hardware. Rebranche ta Switch ou remonte la
+          carte SD pour continuer.
         </p>
         <div class="hardware-connection-path">
           <span data-i18n="hardwareConnection.watchedPath"
@@ -269,6 +302,10 @@
         <i class="bi bi-grid-3x3-gap"></i>
         <span data-i18n="contextMenu.changeSlot">Change Slot</span>
       </div>
+      <div class="context-menu-item" data-action="edit-slot-counts">
+        <i class="bi bi-123"></i>
+        <span data-i18n="contextMenu.editSlotCounts">Slot count (PRCXML)</span>
+      </div>
       <div
         class="context-menu-item"
         data-action="restore-slot-backup"
@@ -278,6 +315,14 @@
         <span data-i18n="contextMenu.restoreSlotBackup"
           >Restore backup from before the slot change</span
         >
+      </div>
+      <div
+        class="context-menu-item"
+        data-action="assign-sound"
+        style="display: none"
+      >
+        <i class="bi bi-music-note-beamed"></i>
+        <span data-i18n="contextMenu.assignSound">Assign to a model</span>
       </div>
       <div class="context-menu-separator"></div>
       <div class="context-menu-item" data-action="toggle">
@@ -390,7 +435,7 @@
           id="uninstall-modal-hint"
           data-i18n="modals.uninstall.hint"
         >
-          This will permanently delete the mod folder and cannot be undone.
+          The mod folder will be moved to the Recycle Bin.
         </p>
       </div>
       <div class="modal-footer">
@@ -438,8 +483,7 @@
           <strong id="delete-plugin-name"></strong>?
         </p>
         <p class="modal-hint" data-i18n="modals.deletePlugin.hint">
-          This action cannot be undone. The plugin file will be permanently
-          removed.
+          The plugin file will be moved to the Recycle Bin.
         </p>
       </div>
       <div class="modal-footer">
@@ -531,6 +575,15 @@
           data-i18n="common.cancel"
         >
           Cancel
+        </button>
+        <button
+          id="view-slot-config"
+          class="modal-btn modal-btn-cancel"
+          onclick="window.modalManager.showCurrentSlotConfig()"
+          data-i18n="modals.changeSlot.viewCurrentConfig"
+          hidden
+        >
+          View config.json
         </button>
         <button
           id="confirm-change-slots"
@@ -858,17 +911,28 @@
             <div class="custom-select" id="edit-info-category-select">
               <input type="hidden" name="category" id="edit-info-category" />
               <div class="custom-select-trigger">
-                <span class="selected-value" data-i18n="modals.editInfo.selectCategory">Select category</span>
+                <span
+                  class="selected-value"
+                  data-i18n="modals.editInfo.selectCategory"
+                  >Select category</span
+                >
                 <i class="bi bi-chevron-down"></i>
               </div>
-              <div class="custom-select-dropdown" id="edit-info-category-dropdown">
+              <div
+                class="custom-select-dropdown"
+                id="edit-info-category-dropdown"
+              >
                 <div class="custom-select-option" data-value="">
                   <i class="bi bi-grid-3x3-gap"></i>
-                  <span data-i18n="modals.editInfo.selectCategory">Select category</span>
+                  <span data-i18n="modals.editInfo.selectCategory"
+                    >Select category</span
+                  >
                 </div>
                 <div class="custom-select-option" data-value="Fighter">
                   <i class="bi bi-person-fill"></i>
-                  <span data-i18n="tools.categories.fighter">Fighter &amp; Skins</span>
+                  <span data-i18n="tools.categories.fighter"
+                    >Fighter &amp; Skins</span
+                  >
                 </div>
                 <div class="custom-select-option" data-value="Movesets">
                   <i class="bi bi-lightning-fill"></i>
@@ -884,7 +948,9 @@
                 </div>
                 <div class="custom-select-option" data-value="Final Smash">
                   <i class="bi bi-star-fill"></i>
-                  <span data-i18n="tools.categories.finalSmash">Final Smash</span>
+                  <span data-i18n="tools.categories.finalSmash"
+                    >Final Smash</span
+                  >
                 </div>
                 <div class="custom-select-option" data-value="UI">
                   <i class="bi bi-window"></i>
@@ -904,7 +970,9 @@
                 </div>
                 <div class="custom-select-option" data-value="__custom__">
                   <i class="bi bi-plus-lg"></i>
-                  <span data-i18n="modals.editInfo.customCategory">Custom...</span>
+                  <span data-i18n="modals.editInfo.customCategory"
+                    >Custom...</span
+                  >
                 </div>
               </div>
             </div>
@@ -1238,6 +1306,7 @@
           class="update-content"
           style="display: none"
         >
+          <img id="update-banner" class="update-banner" alt="" hidden />
           <div class="update-info">
             <p class="update-version">
               <span data-i18n="modals.update.newVersion"
@@ -1752,6 +1821,7 @@
 
     <script src="../../node_modules/gsap/dist/gsap.min.js"></script>
     <script src="../../node_modules/gsap/dist/Flip.min.js"></script>
+    <script src="../../out/renderer/js/core/escape-html.js"></script>
     <script src="../../out/renderer/js/ui/loading-video.js"></script>
     <script src="../../out/renderer/js/i18n/i18n-client.js"></script>
     <script src="../../out/renderer/js/i18n/language-selector.js"></script>
@@ -1759,6 +1829,7 @@
     <script src="../../out/renderer/js/ui/app-sound-manager.js"></script>
     <script src="../../out/renderer/js/ui/toast-manager.js"></script>
     <script src="../../out/renderer/js/ui/modal-manager.js"></script>
+    <script src="../../out/renderer/js/ui/auto-height.js"></script>
     <script src="../../out/renderer/js/ui/modals/alert-modal.js"></script>
     <script src="../../out/renderer/js/ui/modals/uninstall-modal.js"></script>
     <script src="../../out/renderer/js/ui/modals/rename-modal.js"></script>
@@ -1773,6 +1844,12 @@
     <script src="../../out/renderer/js/fightplanner/fightplanner-manager.js"></script>
     <!-- Characters Manager -->
     <script src="../../out/renderer/js/characters/characters-data.js"></script>
+    <script src="../../out/renderer/js/characters/characters-movesets.js"></script>
+    <script src="../../out/renderer/js/characters/characters-umc.js"></script>
+    <script src="../../out/renderer/js/characters/characters-css-editor.js"></script>
+    <script src="../../out/renderer/js/characters/characters-css-images.js"></script>
+    <script src="../../out/renderer/js/characters/characters-css-inspector.js"></script>
+    <script src="../../out/renderer/js/characters/characters-css-slots.js"></script>
     <script src="../../out/renderer/js/characters/characters-manager.js"></script>
 
     <!-- Downloads Manager -->
@@ -1783,9 +1860,19 @@
     <script src="../../out/renderer/js/protocol/protocol-listener.js"></script>
     <!-- End Characters Manager -->
     <script src="../../out/renderer/js/marketplace/social-manager-base.js"></script>
+    <script src="../../out/renderer/js/marketplace/gamebanana-filters.js"></script>
+    <script src="../../out/renderer/js/marketplace/gamebanana-requirements.js"></script>
+    <script src="../../out/renderer/js/marketplace/gamebanana-transitions.js"></script>
+    <script src="../../out/renderer/js/marketplace/gamebanana-detail.js"></script>
+    <script src="../../out/renderer/js/marketplace/gamebanana-featured.js"></script>
     <script src="../../out/renderer/js/marketplace/social-gamebanana-manager.js"></script>
     <script src="../../out/renderer/js/marketplace/marketplace-discover.js"></script>
     <script src="../../out/renderer/js/tabs/tabs-loader.js"></script>
+    <script src="../../out/renderer/js/settings/sections/settings-switch-section.js"></script>
+    <script src="../../out/renderer/js/settings/sections/settings-library-section.js"></script>
+    <script src="../../out/renderer/js/settings/sections/settings-ignored-conflicts-section.js"></script>
+    <script src="../../out/renderer/js/settings/sections/settings-maintenance-section.js"></script>
+    <script src="../../out/renderer/js/settings/sections/settings-developer-section.js"></script>
     <script src="../../out/renderer/js/settings/settings-manager.js"></script>
     <script src="../../out/renderer/js/mods/mod-info.js"></script>
     <script src="../../out/renderer/js/mods/mod-info-editor.js"></script>
@@ -1809,6 +1896,9 @@
     <script src="../../out/renderer/js/settings/batch-testing/batch-testing-ui-helpers.js"></script>
     <script src="../../out/renderer/js/settings/batch-testing-manager.js"></script>
     <script src="../../out/renderer/js/ui/resize-handler.js"></script>
+    <script src="../../out/renderer/js/ui/status-bar-animations.js"></script>
+    <script src="../../out/renderer/js/ui/status-bar-tab-status.js"></script>
+    <script src="../../out/renderer/js/ui/status-bar-downloads.js"></script>
     <script src="../../out/renderer/js/ui/status-bar-manager.js"></script>
     <script src="../../out/renderer/js/ui/animation-manager.js"></script>
     <script src="../../out/renderer/js/core/startup-splash-manager.js"></script>

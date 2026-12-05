@@ -17,14 +17,40 @@
   height: 60vh;
 }
 
-#change-slot-summary-modal {
+#change-slot-summary-modal,
+#change-slot-preview-modal {
   width: min(640px, 90vw);
   display: flex !important;
 }
 
-#change-slot-summary-modal .modal-body {
+#change-slot-summary-modal .modal-body,
+#change-slot-preview-modal .modal-body {
   min-height: 0;
   overflow-y: auto;
+}
+
+.slot-config-preview {
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.slot-config-generate-group .modal-btn {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.slot-config-generate-group .modal-btn:hover {
+  transform: none;
+}
+
+.slot-config-generate-group .marketplace-version-menu-item {
+  white-space: nowrap;
 }
 
 .slot-change-summary {
@@ -291,6 +317,12 @@
   flex-wrap: wrap;
   padding-top: 12px;
   border-top: 1px solid var(--border-hover);
+}
+
+.slot-usage-extend-btn {
+  margin-left: auto;
+  padding: 4px 12px;
+  font-size: 12px;
 }
 
 .slot-usage-legend-item {

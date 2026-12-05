@@ -117,78 +117,31 @@
   overflow: hidden;
 }
 
-.download-item::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 4px;
-  height: 100%;
-  background: transparent;
-  transition: all 0.3s ease;
-}
-
 .download-item:hover {
   background: var(--bg-item-hover-alt);
   border-color: rgba(var(--accent-rgb), 0.3);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
-  transform: translateY(-2px);
 }
 
-.download-item.download-active::before {
-  background: linear-gradient(
-    180deg,
-    var(--accent-color) 0%,
-    var(--accent-hover) 100%
-  );
+.download-item.download-active {
+  border-color: var(--accent-color);
 }
 
-.download-item.download-completed::before {
-  background: linear-gradient(
-    180deg,
-    var(--success-color) 0%,
-    var(--success-color) 100%
-  );
+.download-item.download-completed {
+  border-color: var(--success-color);
 }
 
-.download-item.download-failed::before {
-  background: linear-gradient(
-    180deg,
-    var(--danger-color) 0%,
-    var(--danger-hover) 100%
-  );
+.download-item.download-failed {
+  border-color: var(--danger-color);
 }
 
 .download-icon {
-  width: 52px;
-  height: 52px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(
-    135deg,
-    rgba(var(--accent-rgb), 0.15) 0%,
-    rgba(var(--accent-rgb), 0.05) 100%
-  );
-  border-radius: 14px;
   flex-shrink: 0;
-  border: 1px solid rgba(var(--accent-rgb), 0.2);
-  box-shadow: 0 2px 8px var(--bg-accent-subtle);
 }
 
 .download-icon i {
   font-size: 26px;
   color: var(--accent-color);
-}
-
-.download-icon.download-icon-success {
-  background: linear-gradient(
-    135deg,
-    rgba(74, 222, 128, 0.15) 0%,
-    rgba(74, 222, 128, 0.05) 100%
-  );
-  border-color: rgba(74, 222, 128, 0.2);
-  box-shadow: 0 2px 8px rgba(74, 222, 128, 0.1);
 }
 
 .download-icon.download-icon-success i {

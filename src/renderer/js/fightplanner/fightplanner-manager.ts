@@ -87,7 +87,6 @@ class FightPlannerManager {
       },
     ];
     this.applySidebarPrideTabsEnabled(this.areSidebarPrideTabsEnabled());
-    console.log('MOSAIC Manager created');
   }
 
   async initialize() {
@@ -96,7 +95,6 @@ class FightPlannerManager {
       return;
     }
 
-    console.log('Initializing MOSAIC tab...');
     this.applySavedLogoVariant();
     await this.loadVersionInfo();
     this.setupOldTestersToggle();
@@ -186,9 +184,13 @@ class FightPlannerManager {
             img.src = avatarSrc;
             img.alt = person.name;
             img.className = 'credits-person-avatar';
-            img.addEventListener('error', () => img.replaceWith(fallbackIcon()), {
-              once: true,
-            });
+            img.addEventListener(
+              'error',
+              () => img.replaceWith(fallbackIcon()),
+              {
+                once: true,
+              },
+            );
             card.append(img);
           } else {
             card.append(fallbackIcon());
@@ -203,8 +205,7 @@ class FightPlannerManager {
 
           const role = document.createElement('span');
           role.className = 'credits-person-role';
-          const translated =
-            person.roleKey && window.i18n?.t(person.roleKey);
+          const translated = person.roleKey && window.i18n?.t(person.roleKey);
           if (person.roleKey && translated && translated !== person.roleKey) {
             role.dataset.i18n = person.roleKey;
             role.textContent = translated;
@@ -221,22 +222,19 @@ class FightPlannerManager {
 
   async loadVersionInfo() {
     try {
-      console.log('Loading version info...');
-
       if (!window.electronAPI || !window.electronAPI.getAppVersion) {
         console.error('Electron API not available');
         return;
       }
 
       const versionInfo = await window.electronAPI.getAppVersion();
-      console.log('Version info received:', versionInfo);
 
       const headerVersion = document.querySelector<HTMLElement>(
         '#app-version-display',
       );
       if (headerVersion && versionInfo.version) {
+        headerVersion.removeAttribute('data-i18n');
         headerVersion.textContent = versionInfo.version;
-        console.log('Header version updated:', versionInfo.version);
       } else {
         console.warn('Header version element not found or no version');
       }
@@ -263,10 +261,12 @@ class FightPlannerManager {
   }
 
   setupOldTestersToggle() {
-    const existingToggleButton =
-      document.querySelector<HTMLButtonElement>('#toggle-old-testers');
-    const oldTestersSection =
-      document.querySelector<HTMLElement>('#old-testers-section');
+    const existingToggleButton = document.querySelector<HTMLButtonElement>(
+      '#toggle-old-testers',
+    );
+    const oldTestersSection = document.querySelector<HTMLElement>(
+      '#old-testers-section',
+    );
 
     if (!existingToggleButton || !oldTestersSection) {
       return;
@@ -277,7 +277,9 @@ class FightPlannerManager {
       this.localeChangedHandler = null;
     }
 
-    const toggleButton = existingToggleButton.cloneNode(true) as HTMLButtonElement;
+    const toggleButton = existingToggleButton.cloneNode(
+      true,
+    ) as HTMLButtonElement;
     existingToggleButton.replaceWith(toggleButton);
 
     toggleButton.addEventListener('click', () => {
@@ -352,7 +354,8 @@ class FightPlannerManager {
   }
 
   setupLogoVariantPicker() {
-    const existingLogo = document.querySelector<HTMLImageElement>('.credits-logo');
+    const existingLogo =
+      document.querySelector<HTMLImageElement>('.credits-logo');
     if (!existingLogo) return;
 
     const logo = existingLogo.cloneNode(true) as HTMLImageElement;
@@ -403,11 +406,9 @@ class FightPlannerManager {
     });
 
     setTimeout(() => {
-      document.addEventListener(
-        'click',
-        () => this.closeLogoVariantMenu(),
-        { once: true },
-      );
+      document.addEventListener('click', () => this.closeLogoVariantMenu(), {
+        once: true,
+      });
     }, 0);
 
     const menuRect = menu.getBoundingClientRect();
@@ -438,39 +439,127 @@ class FightPlannerManager {
     menu.classList.remove('is-open');
     menu.classList.add('is-closing');
 
-    window.setTimeout(() => {
-      menu.remove();
-    }, document.body.classList.contains('no-animations') ? 0 : 140);
+    window.setTimeout(
+      () => {
+        menu.remove();
+      },
+      document.body.classList.contains('no-animations') ? 0 : 140,
+    );
   }
 
   refreshOldTestersToggleState() {
-    const toggleButton =
-      document.querySelector<HTMLButtonElement>('#toggle-old-testers');
-    const oldTestersSection =
-      document.querySelector<HTMLElement>('#old-testers-section');
+    const toggleButton = document.querySelector<HTMLButtonElement>(
+      '#toggle-old-testers',
+    );
+    const oldTestersSection = document.querySelector<HTMLElement>(
+      '#old-testers-section',
+    );
 
     if (!toggleButton || !oldTestersSection) {
       return;
     }
 
-    const showLabel = window.i18n?.t(
-      'fightplanner.showOldTesters',
-    ) || 'See old testers';
-    const hideLabel = window.i18n?.t(
-      'fightplanner.hideOldTesters',
-    ) || 'Hide old testers';
+    const showLabel =
+      window.i18n?.t('fightplanner.showOldTesters') || 'See old testers';
+    const hideLabel =
+      window.i18n?.t('fightplanner.hideOldTesters') || 'Hide old testers';
 
     toggleButton.textContent = this.oldTestersExpanded ? hideLabel : showLabel;
     toggleButton.setAttribute('aria-expanded', String(this.oldTestersExpanded));
-    oldTestersSection.classList.toggle('is-collapsed', !this.oldTestersExpanded);
+    oldTestersSection.classList.toggle(
+      'is-collapsed',
+      !this.oldTestersExpanded,
+    );
     oldTestersSection.setAttribute(
       'aria-hidden',
       String(!this.oldTestersExpanded),
     );
   }
 
+  showAiDisclosure() {
+    const t = (key: string, fallback: string) =>
+      window.i18n?.t?.(`fightplanner.aiDisclosure.${key}`) || fallback;
+
+    const body = document.createElement('div');
+    body.className = 'ai-disclosure-body';
+
+    const addText = (tag: string, key: string, fallback: string) => {
+      const el = document.createElement(tag);
+      el.textContent = t(key, fallback);
+      body.appendChild(el);
+    };
+
+    addText('p', 'lastUpdated', 'Last updated: October 29, 2026');
+    addText(
+      'p',
+      'intro',
+      'The Lead Developer uses AI tools for part of the development work. Contributors may use them too (see below).',
+    );
+
+    addText('h4', 'whereTitle', 'Where the Lead Developer uses AI');
+    addText(
+      'p',
+      'tools',
+      'The tools used are Claude Opus 5.5 and Claude Sonnet 5.5. Contributors may use other tools.',
+    );
+    const uses = document.createElement('ul');
+    [
+      'Finding, investigating and fixing bugs',
+      'Researching ways to implement specific features',
+      'Writing, debugging and improving code for some features',
+      'Exploring solutions to technical problems',
+      'Translating and localizing the application',
+      'Writing and refining some of the text shown in the app',
+    ].forEach((fallback, index) => {
+      const item = document.createElement('li');
+      item.textContent = t(`use${index + 1}`, fallback);
+      uses.appendChild(item);
+    });
+    body.appendChild(uses);
+
+    addText('h4', 'leadTitle', 'What the Lead Developer does');
+    addText(
+      'p',
+      'leadWork',
+      'The Lead Developer writes the application’s code. That includes designing and building new features, and developing and maintaining the core systems and architecture. They also diagnose and fix bugs, design the UI, and work on usability and accessibility. They test features and check for regressions, prepare and publish releases, and maintain and review the codebase.',
+    );
+    addText(
+      'p',
+      'leadResponsibility',
+      'AI tools assist this work but do not replace it. The Lead Developer makes the final decisions and is responsible for integrating, testing and releasing all code.',
+    );
+
+    addText('h4', 'contributorsTitle', 'Contributors');
+    addText(
+      'p',
+      'contributorsUse',
+      'Contributors may use AI tools, including tools other than the ones listed above, and they may use them for more than the tasks in that list. Every contribution is reviewed, whether or not AI was involved, and that includes the Lead Developer’s own AI-assisted changes.',
+    );
+    addText(
+      'p',
+      'contributorsPr',
+      'When opening a pull request, contributors must state whether they used AI and how.',
+    );
+
+    const modal = window.modalManager.showCustomModal({
+      id: 'ai-disclosure',
+      title: t('title', 'AI Usage Disclosure'),
+      body,
+      size: 'large',
+      buttons: [
+        {
+          text: window.i18n?.t?.('common.close') || 'Close',
+          type: 'primary',
+        },
+      ],
+    });
+
+    const icon = document.createElement('i');
+    icon.className = 'bi bi-robot';
+    modal.querySelector<HTMLElement>('.modal-header h3')?.prepend(icon);
+  }
+
   async reinitialize() {
-    console.log('Reinitializing MOSAIC tab...');
     this.applySavedLogoVariant();
     await this.loadVersionInfo();
     this.setupOldTestersToggle();
@@ -482,7 +571,6 @@ class FightPlannerManager {
 if (typeof window !== 'undefined') {
   window.fightPlannerManager = new FightPlannerManager();
   window.fightPlannerManager.applySavedLogoVariant();
-  console.log('MOSAIC Manager initialized globally');
 }
 
 export { type FightPlannerManager };

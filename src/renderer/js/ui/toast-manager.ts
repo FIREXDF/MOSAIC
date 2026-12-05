@@ -63,6 +63,11 @@ class ToastManager {
       (t) => t.parentElement && !t.classList.contains('toast-hide'),
     );
 
+    this.container?.style.setProperty(
+      '--toast-count',
+      String(visibleToasts.length),
+    );
+
     for (let i = 0; i < visibleToasts.length; i++) {
       const toast = visibleToasts[i];
       const index = Math.min(i, 4);
@@ -104,12 +109,6 @@ class ToastManager {
       const timeSince = now - lastShown!;
 
       if (timeSince < this.toastCooldown) {
-        console.log(
-          '[ToastManager] Skipping duplicate toast (shown',
-          timeSince,
-          'ms ago):',
-          message,
-        );
         return;
       }
     }
@@ -150,12 +149,12 @@ class ToastManager {
     let actionButtonHtml = '';
     if (options.actionButton) {
       const actionText = options.actionButton.text || 'Action';
-      actionButtonHtml = `<button class="toast-action-btn">${this.escapeHtml(actionText)}</button>`;
+      actionButtonHtml = `<button class="toast-action-btn">${escapeHtml(actionText)}</button>`;
     }
 
     toast.innerHTML = `
 ${icon}
-<span class="toast-message">${this.escapeHtml(translatedMessage)}</span>
+<span class="toast-message">${escapeHtml(translatedMessage)}</span>
 ${actionButtonHtml}
 <button class="toast-close">
 <i class="bi bi-x"></i>
@@ -207,7 +206,10 @@ ${actionButtonHtml}
     toast.addEventListener('mouseleave', () => {
       toast.classList.remove('toast-paused');
       if (pauseStart > 0) {
-        remainingTime = Math.max(remainingTime - (Date.now() - pauseStart), 500);
+        remainingTime = Math.max(
+          remainingTime - (Date.now() - pauseStart),
+          500,
+        );
         pauseStart = 0;
       }
       startAutoHide();
@@ -291,18 +293,12 @@ ${actionButtonHtml}
       }
     });
     this.toasts = [];
-  }
-
-  escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    this.updateStackState();
   }
 }
 
 if (typeof window !== 'undefined') {
   window.toastManager = new ToastManager();
-  console.log('[ToastManager] initialized');
 }
 
 export { type ToastManager };

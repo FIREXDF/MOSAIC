@@ -154,8 +154,8 @@
           </div>
         </div>
         <p class="settings-hint" data-i18n="settings.appRunModeHint">
-          Choose whether MOSAIC should monitor a real Switch connection or
-          run in emulator mode.
+          Choose whether MOSAIC should monitor a real Switch connection or run
+          in emulator mode.
         </p>
       </div>
 
@@ -190,8 +190,8 @@
           id="hardware-library-mode-hint"
           data-i18n="settings.hardwareLibraryModeHint"
         >
-          Sync mode keeps your MOSAIC library on this PC. Direct mode uses
-          the mounted Switch SD card as the library.
+          Sync mode keeps your MOSAIC library on this PC. Direct mode uses the
+          mounted Switch SD card as the library.
         </p>
       </div>
 
@@ -810,9 +810,7 @@
           >
           <div class="custom-select" id="update-channel-select" style="flex: 1">
             <div class="custom-select-trigger">
-              <span
-                class="selected-value"
-                data-i18n="settings.channelBeta"
+              <span class="selected-value" data-i18n="settings.channelBeta"
                 >Beta</span
               >
               <i class="bi bi-chevron-down"></i>
@@ -957,15 +955,29 @@
         </div>
         <div class="settings-input-group">
           <label class="settings-switch">
-            <input type="checkbox" id="css-umc-images-enabled" aria-describedby="css-umc-images-hint" checked />
+            <input
+              type="checkbox"
+              id="css-umc-images-enabled"
+              aria-describedby="css-umc-images-hint"
+              checked
+            />
             <span class="settings-switch-slider"></span>
           </label>
-          <label for="css-umc-images-enabled" style="margin-left: 12px; color: var(--text-secondary)" data-i18n="settings.enableCssUmcImages">
+          <label
+            for="css-umc-images-enabled"
+            style="margin-left: 12px; color: var(--text-secondary)"
+            data-i18n="settings.enableCssUmcImages"
+          >
             Enable automatic UMC images
           </label>
         </div>
-        <p class="settings-hint" id="css-umc-images-hint" data-i18n="settings.cssUmcImagesHint">
-          Automatically use UMC images for characters without a local image. Applies immediately.
+        <p
+          class="settings-hint"
+          id="css-umc-images-hint"
+          data-i18n="settings.cssUmcImagesHint"
+        >
+          Automatically use UMC images for characters without a local image.
+          Applies immediately.
         </p>
       </div>
 
@@ -1091,8 +1103,8 @@
           >
         </div>
         <p class="settings-hint" data-i18n="settings.libraryPathValidationHint">
-          When enabled, MOSAIC asks you to fix broken library paths after
-          moving between systems.
+          When enabled, MOSAIC asks you to fix broken library paths after moving
+          between systems.
         </p>
       </div>
 
@@ -1456,6 +1468,33 @@
 
       <div class="settings-section">
         <form id="feedback-form" class="feedback-form">
+          <div class="feedback-scope-notice">
+            <p class="feedback-scope-title" data-i18n="settings.feedbackScopeTitle">
+              Only report problems with MOSAIC itself.
+            </p>
+            <ul class="feedback-scope-list">
+              <li data-i18n="settings.feedbackScopeEmulator">
+                If the emulator or the game crashes, sending feedback here won't help. Join the Compages Works Discord to get help with that.
+              </li>
+              <li data-i18n="settings.feedbackScopeUpdates">
+                Don't ask for more betas, updates, or alpha access here.
+              </li>
+              <li data-i18n="settings.feedbackScopeDetails">
+                Just writing "I need help" won't solve anything. Describe what you did, what happened, and what you expected.
+              </li>
+              <li data-i18n="settings.feedbackScopeReply">
+                You won't get a reply unless you add a contact below.
+              </li>
+            </ul>
+            <button
+              type="button"
+              class="settings-btn feedback-scope-discord"
+              onclick="window.electronAPI.openUrl('https://discord.gg/KVjvEeAeXz')"
+            >
+              <i class="bi bi-discord" aria-hidden="true"></i>
+              <span data-i18n="fightplanner.joinDiscord">Join the Compages Works Discord</span>
+            </button>
+          </div>
           <label
             class="settings-label"
             for="feedback-type"
@@ -1483,6 +1522,9 @@
             data-i18n="settings.feedbackMessage"
             >Message</label
           >
+          <p class="feedback-english-notice" data-i18n="settings.feedbackEnglishNotice">
+            Please write in English if you can.
+          </p>
           <textarea
             id="feedback-message"
             class="settings-input feedback-textarea"
@@ -1507,6 +1549,59 @@
             data-i18n-placeholder="settings.feedbackContactPlaceholder"
             placeholder="Discord, email, or GitHub username"
           />
+
+          <span class="settings-label" data-i18n="settings.feedbackLogs"
+            >Logs (optional)</span
+          >
+          <div class="feedback-logs">
+            <div class="feedback-logs-buttons">
+              <button
+                class="settings-btn"
+                id="feedback-current-logs-btn"
+                type="button"
+              >
+                <i class="bi bi-journal-text"></i>
+                <span data-i18n="settings.feedbackUseCurrentLogs"
+                  >Use current logs</span
+                >
+              </button>
+              <button
+                class="settings-btn"
+                id="feedback-choose-logs-btn"
+                type="button"
+              >
+                <i class="bi bi-paperclip"></i>
+                <span data-i18n="settings.feedbackChooseLogs"
+                  >Choose log file</span
+                >
+              </button>
+            </div>
+            <div
+              class="feedback-logs-selected"
+              id="feedback-logs-selected"
+              hidden
+            >
+              <i class="bi bi-file-earmark-text"></i>
+              <div class="feedback-logs-selected-text">
+                <strong id="feedback-logs-summary"></strong>
+                <span id="feedback-logs-names"></span>
+              </div>
+              <button
+                class="feedback-logs-clear"
+                id="feedback-logs-clear-btn"
+                type="button"
+                data-i18n="common.remove"
+                data-i18n-aria-label
+                aria-label="Remove"
+              >
+                <i class="bi bi-x-lg"></i>
+              </button>
+            </div>
+            <p class="settings-hint" data-i18n="settings.feedbackLogsHint">
+              Recommended for bug reports: logs help fix bugs much faster. You
+              can attach up to 5 .log, .txt, or .json files, 2 MB each.
+            </p>
+          </div>
 
           <div class="feedback-actions">
             <p class="settings-hint" data-i18n="settings.feedbackHint">
@@ -1800,7 +1895,7 @@
           Automatically check for file conflicts between mods
         </p>
 
-        <div class="settings-input-group">
+        <div class="settings-input-group" style="margin-top: 12px">
           <label class="settings-switch">
             <input type="checkbox" id="nro-limit-check-enabled" checked />
             <span class="settings-switch-slider"></span>
@@ -1814,6 +1909,27 @@
         <p class="settings-hint" data-i18n="settings.nroLimitCheckHint">
           Checks active mods for the 64 .nro file limit in emulator and real
           hardware modes.
+        </p>
+
+        <div class="settings-input-group" style="margin-top: 12px">
+          <label class="settings-switch">
+            <input type="checkbox" id="slot-count-check-enabled" />
+            <span class="settings-switch-slider"></span>
+          </label>
+          <span
+            style="margin-left: 12px; color: var(--text-secondary)"
+            data-i18n="settings.enableSlotCountCheck"
+            >Warn when active mods have hidden skin slots</span
+          >
+          <span
+            class="beta-badge experimental-badge"
+            data-i18n="common.experimental"
+            >Experimental</span
+          >
+        </div>
+        <p class="settings-hint" data-i18n="settings.slotCountCheckHint">
+          Checks whether active mods declare fewer slots than the ones
+          installed, which hides those skins in game.
         </p>
 
         <div class="ignored-conflicts">
@@ -1908,6 +2024,50 @@
       </div>
 
       <div class="settings-section">
+        <label class="settings-label" data-i18n="settings.slotBackups"
+          >Slot Change Backups</label
+        >
+        <button class="settings-btn-action" id="delete-slot-backups-btn">
+          <i class="bi bi-trash3"></i>
+          <div class="settings-btn-action-content">
+            <span
+              class="settings-btn-action-title"
+              data-i18n="settings.deleteSlotBackups"
+              >Delete Slot Change Backups</span
+            >
+            <span
+              class="settings-btn-action-desc"
+              data-i18n="settings.deleteSlotBackupsDesc"
+              >Remove the copies saved before each slot change</span
+            >
+          </div>
+          <i class="bi bi-arrow-right"></i>
+        </button>
+      </div>
+
+      <div class="settings-section">
+        <label class="settings-label" data-i18n="settings.pluginBackups"
+          >Plugin Backups</label
+        >
+        <button class="settings-btn-action" id="delete-plugin-backups-btn">
+          <i class="bi bi-trash3"></i>
+          <div class="settings-btn-action-content">
+            <span
+              class="settings-btn-action-title"
+              data-i18n="settings.deletePluginBackups"
+              >Delete Plugin Backups</span
+            >
+            <span
+              class="settings-btn-action-desc"
+              data-i18n="settings.deletePluginBackupsDesc"
+              >Remove the previous plugin versions kept after each update</span
+            >
+          </div>
+          <i class="bi bi-arrow-right"></i>
+        </button>
+      </div>
+
+      <div class="settings-section">
         <label class="settings-label" data-i18n="settings.configBackup"
           >Configuration Backup</label
         >
@@ -1922,8 +2082,8 @@
             <span
               class="settings-btn-action-desc"
               data-i18n="settings.exportConfigBackupDesc"
-              >Save settings, Character CSS layout, presets, and
-              custom CSS/JS files</span
+              >Save settings, Character CSS layout, presets, and custom CSS/JS
+              files</span
             >
           </div>
           <i class="bi bi-arrow-right"></i>
@@ -1942,15 +2102,14 @@
             <span
               class="settings-btn-action-desc"
               data-i18n="settings.restoreConfigBackupDesc"
-              >Replace the current configuration from a MOSAIC backup
-              file</span
+              >Replace the current configuration from a MOSAIC backup file</span
             >
           </div>
           <i class="bi bi-arrow-right"></i>
         </button>
         <p class="settings-hint" data-i18n="settings.configBackupHint">
-          Restoring a backup locks the app until MOSAIC is restarted so
-          every setting is loaded cleanly.
+          Restoring a backup locks the app until MOSAIC is restarted so every
+          setting is loaded cleanly.
         </p>
       </div>
 
@@ -1966,130 +2125,44 @@
           Disable mods/plugins in groups to isolate what's causing an issue.
         </p>
 
-        <div
-          id="batch-testing-session-card"
-          style="
-            margin-bottom: 12px;
-            padding: 16px 18px;
-            border-radius: 14px;
-            background: linear-gradient(
-              135deg,
-              rgba(255, 255, 255, 0.05) 0%,
-              rgba(255, 255, 255, 0.03) 100%
-            );
-            border: 1px solid var(--border-color);
-          "
-        >
-          <div
-            style="
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              gap: 12px;
-              flex-wrap: wrap;
-            "
-          >
-            <div
-              style="
-                font-size: 12px;
-                letter-spacing: 0.08em;
-                color: var(--text-muted);
-              "
-              data-i18n="settings.batchTestingSessionLabel"
-            >
-              Current Session
-            </div>
-            <div
-              id="batch-testing-session-badge"
-              style="
-                padding: 6px 10px;
-                border-radius: 999px;
-                border: 1px solid rgba(255, 255, 255, 0.12);
-                background: rgba(255, 255, 255, 0.06);
-                color: var(--text-secondary);
-                font-size: 12px;
-                font-weight: 600;
-              "
-            >
-              Ready
-            </div>
-          </div>
-          <div
+        <div id="batch-testing-session-card" class="batch-session" hidden>
+          <span
             id="batch-testing-session-title"
-            style="
-              margin-top: 10px;
-              font-size: 18px;
-              font-weight: 700;
-              color: var(--text-primary);
-            "
-            data-i18n="settings.batchTestingReadyTitle"
-          >
-            Ready to start a diagnostic
-          </div>
+            class="batch-session-title"
+          ></span>
+          <span
+            id="batch-testing-session-badge"
+            class="batch-session-status"
+          ></span>
         </div>
 
-        <div
-          class="settings-input-group"
-          style="margin-bottom: 12px; gap: 12px; flex-wrap: wrap"
-        >
-          <label
+        <div class="batch-start-order">
+          <span
             class="settings-label"
-            style="margin-right: 12px; min-width: 150px"
             data-i18n="settings.batchTestingStartOrder"
+            >Start With:</span
           >
-            Start With:
-          </label>
-          <label
-            style="
-              display: inline-flex;
-              align-items: flex-start;
-              gap: 10px;
-              padding: 12px 14px;
-              border-radius: 12px;
-              border: 1px solid var(--border-color);
-              background: var(--bg-tertiary);
-              cursor: pointer;
-              flex: 1;
-              min-width: 220px;
-            "
-          >
-            <input
-              type="radio"
-              name="batch-testing-start-order"
-              id="batch-testing-start-mods"
-              value="mods"
-              checked
-              style="margin-top: 4px"
-            />
-            <span style="display: flex; flex-direction: column; gap: 4px">
+          <div class="batch-segmented" role="radiogroup">
+            <label class="batch-start-option">
+              <input
+                type="radio"
+                name="batch-testing-start-order"
+                id="batch-testing-start-mods"
+                value="mods"
+                checked
+              />
               <span data-i18n="settings.batchTestingStartMods">Mods</span>
-            </span>
-          </label>
-          <label
-            style="
-              display: inline-flex;
-              align-items: flex-start;
-              gap: 10px;
-              padding: 12px 14px;
-              border-radius: 12px;
-              border: 1px solid var(--border-color);
-              background: var(--bg-tertiary);
-              cursor: pointer;
-              flex: 1;
-              min-width: 220px;
-            "
-          >
-            <input
-              type="radio"
-              name="batch-testing-start-order"
-              id="batch-testing-start-plugins"
-              value="plugins"
-              style="margin-top: 4px"
-            />
-            <span style="display: flex; flex-direction: column; gap: 4px">
+            </label>
+            <label class="batch-start-option">
+              <input
+                type="radio"
+                name="batch-testing-start-order"
+                id="batch-testing-start-plugins"
+                value="plugins"
+              />
               <span data-i18n="settings.batchTestingStartPlugins">Plugins</span>
-            </span>
-          </label>
+            </label>
+          </div>
         </div>
 
         <button class="settings-btn-action" id="batch-testing-btn">
@@ -2104,14 +2177,11 @@
           <i class="bi bi-arrow-right"></i>
         </button>
 
-        <div
-          class="settings-input-group"
-          style="margin-top: 12px; gap: 12px; flex-wrap: wrap"
-        >
+        <div class="batch-session-actions">
           <button
             class="settings-btn-action"
             id="batch-testing-resume-btn"
-            style="display: none; flex: 1; min-width: 260px"
+            style="display: none"
           >
             <i class="bi bi-play-circle"></i>
             <div class="settings-btn-action-content">
@@ -2125,17 +2195,11 @@
           </button>
 
           <button
-            class="settings-btn-action"
+            class="settings-btn-action batch-cancel-btn"
             id="batch-testing-cancel-btn"
-            style="
-              display: none;
-              flex: 1;
-              min-width: 260px;
-              background: rgba(239, 68, 68, 0.12);
-              border-color: rgba(239, 68, 68, 0.3);
-            "
+            style="display: none"
           >
-            <i class="bi bi-x-circle" style="color: var(--danger-color)"></i>
+            <i class="bi bi-x-circle"></i>
             <div class="settings-btn-action-content">
               <span
                 class="settings-btn-action-title"
@@ -2148,26 +2212,9 @@
                 >Cancel the current session and restore the original state</span
               >
             </div>
-            <i class="bi bi-arrow-right" style="color: var(--danger-color)"></i>
+            <i class="bi bi-arrow-right"></i>
           </button>
         </div>
-
-        <p class="settings-hint" data-i18n="settings.batchTestingLaunchGame">
-          Launch the game and confirm if it works
-        </p>
-        <p class="settings-hint" data-i18n="settings.batchTestingQuestion">
-          Does it work?
-        </p>
-
-        <p class="settings-hint" data-i18n="settings.batchTestingPrimaryCause">
-          The current priority is shown as the principal cause while testing.
-        </p>
-        <p
-          class="settings-hint"
-          data-i18n="settings.batchTestingDeleteOrDisable"
-        >
-          Do you want to delete it or just disable it?
-        </p>
       </div>
     </div>
 
@@ -2603,6 +2650,23 @@
       </div>
 
       <div class="settings-section">
+        <label class="settings-label" data-i18n="settings.simulateUpdateVersion"
+          >Simulated Update Version</label
+        >
+        <div class="settings-input-group">
+          <input
+            type="text"
+            id="simulate-update-version"
+            class="settings-input"
+            placeholder="4.2.0"
+          />
+        </div>
+        <p class="settings-hint" data-i18n="settings.simulateUpdateVersionHint">
+          Version shown by Simulate Update. The update window loads its banner from the Compages Works changelog.
+        </p>
+      </div>
+
+      <div class="settings-section">
         <label class="settings-label" data-i18n="settings.showModHashs"
           >Show Mod Hashs</label
         >
@@ -2665,6 +2729,16 @@
             <i class="bi bi-exclamation-triangle"></i>
             <span data-i18n="settings.testNroLimitModal"
               >Test NRO Limit Modal</span
+            >
+          </button>
+          <button
+            class="settings-btn"
+            id="test-slot-count-modal-btn"
+            style="margin-left: 10px"
+          >
+            <i class="bi bi-eye-slash"></i>
+            <span data-i18n="settings.testSlotCountModal"
+              >Test Hidden Slots Modal</span
             >
           </button>
         </div>
@@ -3226,20 +3300,20 @@
                   p += 5;
                   if (p > 100) {
                     clearInterval(iv);
-                    window.statusBarManager.updateExtendedBar({
+                    window.statusBarManager.downloads.updateExtendedBar({
                       type: 'success',
                       fileName: 'test_mod.zip',
                     });
                     setTimeout(
                       () =>
-                        window.statusBarManager.updateExtendedBar({
+                        window.statusBarManager.downloads.updateExtendedBar({
                           type: 'none',
                         }),
                       3000,
                     );
                     return;
                   }
-                  window.statusBarManager.updateExtendedBar({
+                  window.statusBarManager.downloads.updateExtendedBar({
                     type: 'download',
                     fileName: 'test_mod.zip',
                     progress: p,
@@ -3265,7 +3339,7 @@
             onclick="
               if (window.statusBarManager) {
                 window.statusBarManager.userDismissedExtendedBar = false;
-                window.statusBarManager.updateExtendedBar({
+                window.statusBarManager.downloads.updateExtendedBar({
                   type: 'conflict',
                   conflictCount: 7,
                   modsWithConflictsCount: 3,
@@ -3369,7 +3443,7 @@
           id="reset-electron-store-btn"
           onclick="
             if (window.settingsManager)
-              window.settingsManager.showResetStoreConfirmModal();
+              window.settingsManager.maintenance.showResetStoreConfirmModal();
           "
           style="background: rgba(239, 68, 68, 0.15); border-color: #ef4444"
         >

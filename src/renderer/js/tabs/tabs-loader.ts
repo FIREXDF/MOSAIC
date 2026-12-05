@@ -8,9 +8,69 @@ const tabConfigs = {
   fightplanner: 'tabs/fightplanner.html',
 };
 
-// Track document click listeners to prevent duplicates
-let categoryFilterDocumentListener: ((e: Event) => void) | null = null;
+const filterDocumentListeners = new Map<string, (e: Event) => void>();
 let modSortOrderDocumentListener: ((e: Event) => void) | null = null;
+
+function setupModFilterSelect(
+  selector: string,
+  onSelect: (value: string) => void,
+  onOpen?: () => void,
+) {
+  const original = document.querySelector<HTMLElement>(selector);
+  if (!original) return;
+
+  const filter = original.cloneNode(true) as HTMLElement;
+  original.parentNode!.replaceChild(filter, original);
+
+  const selectedValue = filter.querySelector<HTMLElement>('.selected-value');
+
+  filter
+    .querySelector<HTMLElement>('.custom-select-trigger')
+    ?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      filter.classList.toggle('open');
+      if (filter.classList.contains('open')) onOpen?.();
+    });
+
+  const previousListener = filterDocumentListeners.get(selector);
+  if (previousListener) {
+    document.removeEventListener('click', previousListener);
+  }
+  const documentListener = (e: Event) => {
+    if (!filter.contains(e.target as HTMLElement)) {
+      filter.classList.remove('open');
+    }
+  };
+  filterDocumentListeners.set(selector, documentListener);
+  document.addEventListener('click', documentListener);
+
+  filter
+    .querySelector<HTMLElement>('.custom-select-dropdown')
+    ?.addEventListener('click', (e) => {
+      const option = (e.target as HTMLElement).closest<HTMLElement>(
+        '.custom-select-option',
+      );
+      if (!option || option.dataset.loading !== undefined) return;
+
+      if (selectedValue) {
+        selectedValue.textContent =
+          option.querySelector<HTMLElement>('span')!.textContent;
+      }
+      const icon = option
+        .querySelector('i, img')!
+        .cloneNode(true) as HTMLElement;
+      icon.classList.add('selected-icon');
+      filter.querySelector('.selected-icon')!.replaceWith(icon);
+
+      filter
+        .querySelectorAll('.custom-select-option')
+        .forEach((opt) => opt.classList.remove('active'));
+      option.classList.add('active');
+
+      filter.classList.remove('open');
+      onSelect(option.dataset.value || '');
+    });
+}
 
 function getToastSettingsLabel() {
   return window.i18n?.t?.('toasts.settings') || 'Settings';
@@ -65,8 +125,6 @@ function updatePlayActionButtonForMode(btn: HTMLButtonElement) {
 }
 
 function initializeTabFeatures(tabName) {
-  console.log(`Initializing features for tab: ${tabName}`);
-
   if (tabName === 'tools') {
     const searchInput =
       document.querySelector<HTMLInputElement>('#search-mods-input');
@@ -110,7 +168,7 @@ function initializeTabFeatures(tabName) {
       });
     }
 
-    window.settingsManager?.initializeModsLibrarySwitcher?.();
+    window.settingsManager?.librarySettings.initializeModsLibrarySwitcher();
 
     const smartRenameBtn =
       document.querySelector<HTMLElement>('#smart-rename-btn');
@@ -134,8 +192,8 @@ function initializeTabFeatures(tabName) {
       createFppBtn.parentNode!.replaceChild(newCreateFppBtn, createFppBtn);
 
       newCreateFppBtn.addEventListener('click', () => {
-        if ((window as any).fppManager) {
-          (window as any).fppManager.openCreateModal();
+        if (window.fppManager) {
+          window.fppManager.openCreateModal();
         }
       });
     }
@@ -381,74 +439,16 @@ function initializeTabFeatures(tabName) {
       }
     });
 
-    const categoryFilter =
-      document.querySelector<HTMLElement>('#category-filter');
-    if (categoryFilter) {
-      const newCategoryFilter = categoryFilter.cloneNode(true);
-      categoryFilter.parentNode!.replaceChild(
-        newCategoryFilter,
-        categoryFilter,
-      );
+    setupModFilterSelect('#category-filter', (value) =>
+      window.modManager?.filterByCategory(value),
+    );
+    window.modManager?.syncCategoryFilterOptions();
 
-      const finalCategoryFilter =
-        document.querySelector<HTMLElement>('#category-filter');
-      if (finalCategoryFilter) {
-        const trigger = finalCategoryFilter.querySelector<HTMLElement>(
-          '.custom-select-trigger',
-        );
-        const selectedValue =
-          finalCategoryFilter.querySelector<HTMLElement>('.selected-value');
-
-        if (trigger) {
-          trigger.addEventListener('click', (e) => {
-            e.stopPropagation();
-            finalCategoryFilter.classList.toggle('open');
-          });
-        }
-
-        // Remove any existing document click listener before adding a new one
-        if (categoryFilterDocumentListener) {
-          document.removeEventListener('click', categoryFilterDocumentListener);
-        }
-
-        // Create and add new document click listener
-        categoryFilterDocumentListener = (e) => {
-          const target = e.target as HTMLElement;
-
-          if (!finalCategoryFilter.contains(target)) {
-            finalCategoryFilter.classList.remove('open');
-          }
-        };
-        document.addEventListener('click', categoryFilterDocumentListener);
-
-        finalCategoryFilter
-          .querySelector<HTMLElement>('.custom-select-dropdown')
-          ?.addEventListener('click', (e) => {
-            const option = (e.target as HTMLElement).closest<HTMLElement>(
-              '.custom-select-option',
-            );
-            if (!option) return;
-
-            if (selectedValue) {
-              selectedValue.textContent =
-                option.querySelector<HTMLElement>('span')!.textContent;
-            }
-
-            finalCategoryFilter
-              .querySelectorAll('.custom-select-option')
-              .forEach((opt) => opt.classList.remove('active'));
-            option.classList.add('active');
-
-            finalCategoryFilter.classList.remove('open');
-
-            if (window.modManager) {
-              window.modManager.filterByCategory(option.dataset.value);
-            }
-          });
-
-        window.modManager?.syncCategoryFilterOptions();
-      }
-    }
+    setupModFilterSelect(
+      '#character-filter',
+      (value) => window.modManager?.filterByCharacter(value),
+      () => void window.modManager?.syncCharacterFilterOptions(),
+    );
 
     const modSortOrder = document.querySelector<HTMLElement>('#mod-sort-order');
     if (modSortOrder) {
@@ -481,6 +481,8 @@ function initializeTabFeatures(tabName) {
           if (selectedValue && currentText) {
             selectedValue.textContent = currentText;
           }
+          finalModSortOrder.querySelector('.selected-icon')!.className =
+            `${currentOption.querySelector('i')!.className} selected-icon`;
         }
 
         if (trigger) {
@@ -511,6 +513,8 @@ function initializeTabFeatures(tabName) {
             if (selectedValue) {
               selectedValue.textContent = text;
             }
+            finalModSortOrder.querySelector('.selected-icon')!.className =
+              `${option.querySelector('i')!.className} selected-icon`;
 
             options.forEach((opt) => opt.classList.remove('active'));
             option.classList.add('active');
@@ -565,7 +569,6 @@ function initializeTabFeatures(tabName) {
     }
 
     if (window.pluginManager) {
-      console.log('Fetching plugins...');
       window.pluginManager.fetchPlugins();
     }
 
@@ -591,7 +594,6 @@ function initializeTabFeatures(tabName) {
 
   if (tabName === 'fightplanner') {
     if (window.fightPlannerManager) {
-      console.log('Initializing MOSAIC tab...');
       window.fightPlannerManager.initialize();
     }
 
@@ -602,7 +604,6 @@ function initializeTabFeatures(tabName) {
 
   if (tabName === 'characters') {
     if (window.charactersManager) {
-      console.log('Initializing Characters tab...');
       window.charactersManager.initialize();
     }
 
@@ -628,7 +629,6 @@ function initializeTabFeatures(tabName) {
 
   if (tabName === 'downloads') {
     if (window.downloadManager) {
-      console.log('Initializing Downloads tab...');
       window.downloadManager.initialize();
     }
 
@@ -646,8 +646,6 @@ async function loadTabContent(tabName) {
   }
 
   if (tabElement.dataset.loaded === 'true') {
-    console.log(`Tab already loaded: ${tabName} - reinitializing features`);
-    // Reapply theme when reinitializing tab
     if (window.settingsManager) {
       const currentTheme = window.settingsManager.settings.theme || 'dark';
       window.settingsManager.applyTheme(currentTheme);
@@ -666,16 +664,13 @@ async function loadTabContent(tabName) {
   }
 
   try {
-    console.log(`Loading tab content for: ${tabName} from ${htmlFile}`);
     const response = await fetch(htmlFile);
     const html = await response.text();
     tabElement.innerHTML = html;
     tabElement.dataset.loaded = 'true';
-    console.log(`✓ Successfully loaded content for tab: ${tabName}`);
 
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    // Reapply theme after loading tab content
     if (window.settingsManager) {
       const currentTheme = window.settingsManager.settings.theme || 'dark';
       window.settingsManager.applyTheme(currentTheme);

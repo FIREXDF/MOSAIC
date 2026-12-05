@@ -2,11 +2,12 @@ import * as https from 'https';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { FileExtractor } from './utils/file-extractor';
+import { FileExtractor } from '../utils/file-extractor';
 import {
   findBundledArcropolisDirectory,
   getArcropolisDirectoryForLibrary,
-} from './utils/arcropolis-installer';
+} from '../utils/arcropolis-installer';
+import { isNroFile, savePluginBackup } from './plugin-backups';
 
 export type PluginInstallResult =
   | {
@@ -112,6 +113,7 @@ export default class PluginUpdateInstaller {
     downloadUrl: string,
     pluginPath: string,
     modsPath?: string | null,
+    options: { reinstallAll?: boolean; previousVersion?: string | null } = {},
   ): Promise<PluginInstallResult> {
     let tempRoot: string | null = null;
     try {
@@ -158,7 +160,6 @@ export default class PluginUpdateInstaller {
         }
         actualFileName = path.basename(nroFilePath);
       } else {
-        // Try to determine filename from URL
         try {
           const urlUrl = new URL(downloadUrl);
           const urlFilename = path.basename(urlUrl.pathname);
@@ -169,7 +170,6 @@ export default class PluginUpdateInstaller {
           console.error('Error parsing filename from URL:', e);
         }
 
-        // Fallback to pluginPath basename if URL parsing failed
         if (!actualFileName) {
           actualFileName = path.basename(pluginPath);
         }
@@ -177,6 +177,20 @@ export default class PluginUpdateInstaller {
         downloadedFilePath = path.join(tempRoot, 'plugin.nro');
         await this.downloadFile(downloadUrl, downloadedFilePath);
         nroFilePath = downloadedFilePath;
+
+        if (fs.existsSync(downloadedFilePath) && !isNroFile(downloadedFilePath)) {
+          extractDir = path.join(tempRoot, 'extracted');
+          await FileExtractor.extractArchive(downloadedFilePath, extractDir);
+          nroFilePath = this.findNroFile(extractDir);
+
+          if (!nroFilePath) {
+            return {
+              success: false,
+              error: 'No .nro file found in the downloaded archive',
+            };
+          }
+          actualFileName = path.basename(nroFilePath);
+        }
       }
 
       if (!fs.existsSync(nroFilePath)) {
@@ -186,13 +200,22 @@ export default class PluginUpdateInstaller {
         };
       }
 
-      // actualFileName is already set correctly above
+      if (!isNroFile(nroFilePath)) {
+        return {
+          success: false,
+          error: 'The downloaded file is not a valid .nro plugin',
+        };
+      }
+
       const pluginDir = path.dirname(pluginPath);
       const finalPluginPath = path.join(pluginDir, actualFileName);
 
       if (!fs.existsSync(pluginDir)) {
         fs.mkdirSync(pluginDir, { recursive: true });
       }
+
+      const isFirstInstall =
+        !fs.existsSync(pluginPath) && !fs.existsSync(finalPluginPath);
 
       if (extractDir && actualFileName.toLowerCase() === 'libarcropolis.nro') {
         const arcropolisSource = findBundledArcropolisDirectory(
@@ -204,11 +227,30 @@ export default class PluginUpdateInstaller {
             pluginDir,
             modsPath,
           );
-          fs.cpSync(arcropolisSource, arcropolisTarget, { recursive: true });
+          fs.cpSync(arcropolisSource, arcropolisTarget, {
+            recursive: true,
+            force: options.reinstallAll || isFirstInstall,
+          });
         }
       }
 
+      if (fs.existsSync(pluginPath)) {
+        savePluginBackup(
+          pluginPath,
+          actualFileName,
+          options.previousVersion ?? null,
+        );
+      }
+
       fs.copyFileSync(nroFilePath, finalPluginPath);
+
+      if (
+        fs.existsSync(pluginPath) &&
+        path.resolve(pluginPath).toLowerCase() !==
+          path.resolve(finalPluginPath).toLowerCase()
+      ) {
+        fs.rmSync(pluginPath, { force: true });
+      }
 
       return {
         success: true,

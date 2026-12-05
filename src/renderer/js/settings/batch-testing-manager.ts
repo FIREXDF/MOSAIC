@@ -43,7 +43,7 @@ type DiagnosisProgress = {
   suspects: string[];
   granularity: number;
   foundPassingChunk: boolean;
-  step: number;
+  baselineChecked?: boolean;
   currentChunkIndex: number;
   status: 'pending' | 'single' | 'group' | 'inconclusive';
 };
@@ -52,7 +52,16 @@ type PendingPrompt = {
   category: BatchCategory;
   chunk: string[];
   suspectCount: number;
-  step: number;
+  testNumber: number;
+  estimatedTotal: number;
+  isBaseline?: boolean;
+};
+
+type SessionHistoryEntry = {
+  currentCategoryIndex: number;
+  diagnosis: Partial<Record<BatchCategory, DiagnosisProgress>>;
+  pendingPrompt: PendingPrompt;
+  testCount: number;
 };
 
 type BatchTestingSession = {
@@ -64,6 +73,8 @@ type BatchTestingSession = {
   pendingPrompt: PendingPrompt | null;
   result: DiagnosisResult | null;
   noCauseFound: boolean;
+  testCount?: number;
+  history?: SessionHistoryEntry[];
 };
 
 type SessionUiSummary = {
@@ -93,7 +104,6 @@ type BatchTestingUiHelpersLike = {
     tone: SessionUiSummary['tone'],
   ) => void;
   renderInfoCard: (title: string, value: string) => string;
-  renderStepCard: (index: string, title: string, description: string) => string;
   renderItemTrigger: (
     category: BatchCategory,
     name: string,
@@ -122,7 +132,6 @@ type BatchTestingUiHelpersLike = {
 
 type BatchTestingUiHelpersCtor = new (deps: {
   t: (key: string, fallback: string, params?: Record<string, any>) => string;
-  escapeHtml: (value: string) => string;
   getCategoryLabel: (category: BatchCategory) => string;
   getStatusLabel: (status: 'active' | 'disabled') => string;
 }) => BatchTestingUiHelpersLike;
@@ -198,7 +207,7 @@ class BatchTestingManager {
   }
 
   createSessionStore(): BatchTestingSessionStoreLike {
-    const SessionStoreCtor = (window as any).BatchTestingSessionStore as
+    const SessionStoreCtor = window.BatchTestingSessionStore as
       | BatchTestingSessionStoreCtor
       | undefined;
 
@@ -213,7 +222,7 @@ class BatchTestingManager {
   }
 
   createUiHelpers(): BatchTestingUiHelpersLike {
-    const UiHelpersCtor = (window as any).BatchTestingUiHelpers as
+    const UiHelpersCtor = window.BatchTestingUiHelpers as
       | BatchTestingUiHelpersCtor
       | undefined;
 
@@ -221,7 +230,6 @@ class BatchTestingManager {
       return new UiHelpersCtor({
         t: (key: string, fallback: string, params: Record<string, any> = {}) =>
           this.t(key, fallback, params),
-        escapeHtml: (value: string) => this.escapeHtml(value),
         getCategoryLabel: (category: BatchCategory) =>
           this.getCategoryLabel(category),
         getStatusLabel: (status: 'active' | 'disabled') =>
@@ -233,7 +241,7 @@ class BatchTestingManager {
   }
 
   createStateHelpers(): BatchTestingStateHelpersLike {
-    const StateHelpersCtor = (window as any).BatchTestingStateHelpers as
+    const StateHelpersCtor = window.BatchTestingStateHelpers as
       | BatchTestingStateHelpersCtor
       | undefined;
 
@@ -318,6 +326,13 @@ class BatchTestingManager {
     const sessionDesc = document.querySelector<HTMLElement>(
       '#batch-testing-session-desc',
     );
+    const sessionCard = document.querySelector<HTMLElement>(
+      '#batch-testing-session-card',
+    );
+
+    if (sessionCard) {
+      sessionCard.hidden = !hasRunningSession;
+    }
 
     if (startButton) {
       startButton.disabled = hasRunningSession;
@@ -434,18 +449,18 @@ class BatchTestingManager {
     const duplicateList = duplicates
       .map(
         (plugin) => `
-          <div style="padding: 12px 14px; border: 1px solid var(--border-color); border-radius: 10px; background: rgba(255,255,255,0.04);">
-            <strong style="display: block; margin-bottom: 8px; color: var(--text-primary);">${this.escapeHtml(plugin.name)}</strong>
+          <div class="batch-card">
+            <strong class="batch-duplicate-name">${escapeHtml(plugin.name)}</strong>
             ${plugin.activePaths
               .map(
                 (pluginPath) =>
-                  `<div style="margin-top: 4px; color: var(--text-secondary); overflow-wrap: anywhere;"><span>${this.escapeHtml(this.t('settings.batchTestingDuplicateActiveLabel', 'Active'))}:</span> <code>${this.escapeHtml(pluginPath)}</code></div>`,
+                  `<div class="batch-duplicate-path"><span>${escapeHtml(this.t('settings.batchTestingDuplicateActiveLabel', 'Active'))}:</span> <code>${escapeHtml(pluginPath)}</code></div>`,
               )
               .join('')}
             ${plugin.disabledPaths
               .map(
                 (pluginPath) =>
-                  `<div style="margin-top: 4px; color: var(--text-secondary); overflow-wrap: anywhere;"><span>${this.escapeHtml(this.t('settings.batchTestingDuplicateDisabledLabel', 'Disabled'))}:</span> <code>${this.escapeHtml(pluginPath)}</code></div>`,
+                  `<div class="batch-duplicate-path"><span>${escapeHtml(this.t('settings.batchTestingDuplicateDisabledLabel', 'Disabled'))}:</span> <code>${escapeHtml(pluginPath)}</code></div>`,
               )
               .join('')}
           </div>
@@ -459,16 +474,16 @@ class BatchTestingManager {
         'Duplicate plugins detected',
       ),
       `
-        <div style="display: flex; flex-direction: column; gap: 14px;">
-          <p style="margin: 0; color: var(--text-secondary); line-height: 1.6;">
-            ${this.escapeHtml(
+        <div class="batch-stack-sm">
+          <p class="batch-text">
+            ${escapeHtml(
               this.t(
                 'settings.batchTestingDuplicateMessage',
                 'Batch Testing cannot safely distinguish plugins with the same filename. Keep only one copy of each .nro name across the active and disabled_plugins folders. Move extra copies to a backup folder outside both locations, or remove them only after making a backup, then recheck.',
               ),
             )}
           </p>
-          <div style="display: flex; flex-direction: column; gap: 8px; max-height: 36vh; overflow: auto;">
+          <div class="batch-duplicate-list">
             ${duplicateList}
           </div>
         </div>
@@ -508,9 +523,10 @@ class BatchTestingManager {
                       ),
                       type: 'secondary' as const,
                       onClick: async () => {
-                        const result = await window.electronAPI.openFolder(
-                          disabledPluginsPath,
-                        );
+                        const result =
+                          await window.electronAPI.openFolder(
+                            disabledPluginsPath,
+                          );
                         if (!result.success) {
                           this.showToast(
                             result.error ||
@@ -597,21 +613,21 @@ class BatchTestingManager {
     this.renderModal(
       this.t('settings.batchTestingTitle', 'Batch Testing'),
       `
-        <div style="display: flex; flex-direction: column; gap: 16px;">
-          <div style="padding: 16px 18px; border-radius: 14px; background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.14) 0%, rgba(var(--primary-rgb), 0.08) 100%); border: 1px solid rgba(var(--primary-rgb), 0.2);">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
-              <div style="font-size: 12px; color: var(--text-muted);">
-                ${this.escapeHtml(
+        <div class="batch-stack">
+          <div class="batch-hero">
+            <div class="batch-header-row">
+              <div class="batch-meta">
+                ${escapeHtml(
                   this.t('settings.batchTestingStartOrder', 'Start With'),
                 )}
               </div>
-              <div style="padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: var(--text-primary); font-size: 12px; font-weight: 600;">
-                ${this.escapeHtml(startLabel)}
+              <div class="batch-pill">
+                ${escapeHtml(startLabel)}
               </div>
             </div>
 
           </div>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px;">
+          <div class="batch-grid">
             ${this.ui.renderInfoCard(
               this.t('settings.batchTestingStartMods', 'Mods'),
               `${activeMods}`,
@@ -621,8 +637,8 @@ class BatchTestingManager {
               `${activePlugins}`,
             )}
           </div>
-          <div style="padding: 14px 16px; border-radius: 12px; background: rgba(var(--primary-rgb), 0.08); border: 1px solid rgba(var(--primary-rgb), 0.18); color: var(--text-secondary); line-height: 1.6;">
-            ${this.escapeHtml(
+          <div class="batch-note">
+            ${escapeHtml(
               this.hasConfiguredEmulator()
                 ? this.t(
                     'settings.batchTestingEmulatorReady',
@@ -724,12 +740,157 @@ class BatchTestingManager {
       return;
     }
 
+    if (await this.stopIfFoldersChanged()) {
+      return;
+    }
+
     if (this.session.pendingPrompt) {
       this.renderPrompt(this.session.pendingPrompt);
       return;
     }
 
     await this.continueSession();
+  }
+
+  async stopIfFoldersChanged() {
+    const changedLabels: string[] = [];
+
+    try {
+      for (const category of ['mods', 'plugins'] as BatchCategory[]) {
+        const snapshot = this.session?.snapshots[category];
+        if (!snapshot?.basePath) {
+          continue;
+        }
+
+        const state = await this.state.readCategoryState(
+          category,
+          snapshot.basePath,
+        );
+        const currentNames = [...state.active, ...state.disabled]
+          .map((entry) => entry.name)
+          .sort();
+        const originalNames = [
+          ...snapshot.originalActiveNames,
+          ...snapshot.originalDisabledNames,
+        ].sort();
+
+        if (currentNames.join('\n') !== originalNames.join('\n')) {
+          changedLabels.push(snapshot.label);
+        }
+      }
+    } catch (error) {
+      this.showToast(
+        error instanceof Error
+          ? error.message
+          : String(error || 'Unknown error'),
+        'warning',
+      );
+      return true;
+    }
+
+    if (changedLabels.length === 0) {
+      return false;
+    }
+
+    this.renderModal(
+      this.t(
+        'settings.batchTestingFolderChangedTitle',
+        'Mods or plugins changed',
+      ),
+      `
+        <div class="batch-stack">
+          <p class="batch-text">
+            ${escapeHtml(
+              this.t(
+                'settings.batchTestingFolderChangedDesc',
+                'Items were added or removed in {{categories}} since this diagnostic started, so its results would be wrong. Put the folder back as it was to continue, or restore the original state and start a new diagnostic.',
+                { categories: changedLabels.join(', ') },
+              ),
+            )}
+          </p>
+        </div>
+      `,
+      [
+        {
+          label: this.t('common.close', 'Close'),
+          type: 'secondary',
+          onClick: () => this.hideModal(),
+        },
+        {
+          label: this.t(
+            'settings.batchTestingRestoreAll',
+            'Restore Original State',
+          ),
+          type: 'primary',
+          onClick: async () => {
+            await this.cancelSession();
+          },
+        },
+      ],
+    );
+    return true;
+  }
+
+  async undoLastAnswer() {
+    const history = this.session?.history ?? [];
+    const previous = history[history.length - 1];
+    if (!this.session || !previous) {
+      return;
+    }
+
+    const prompt = previous.pendingPrompt;
+
+    try {
+      for (const category of ['mods', 'plugins'] as BatchCategory[]) {
+        const snapshot = this.session.snapshots[category];
+        if (!snapshot.basePath) {
+          continue;
+        }
+
+        await this.state.applyState(
+          snapshot,
+          category === prompt.category
+            ? snapshot.originalActiveNames.filter(
+                (name) => !prompt.chunk.includes(name),
+              )
+            : snapshot.originalActiveNames,
+        );
+      }
+    } catch (error) {
+      this.showToast(
+        error instanceof Error
+          ? error.message
+          : String(error || 'Unknown error'),
+        'warning',
+      );
+      return;
+    }
+
+    this.session.history!.pop();
+    this.session.currentCategoryIndex = previous.currentCategoryIndex;
+    this.session.diagnosis = previous.diagnosis;
+    this.session.pendingPrompt = prompt;
+    this.session.testCount = previous.testCount;
+    this.session.result = null;
+    this.session.noCauseFound = false;
+    await this.persistSession();
+    this.renderPrompt(prompt);
+  }
+
+  getUndoActions(): ModalAction[] {
+    if (!this.session?.history?.length) {
+      return [];
+    }
+
+    return [
+      {
+        label: this.t('settings.batchTestingUndoButton', 'Undo last answer'),
+        type: 'secondary',
+        onClick: async () => {
+          await this.undoLastAnswer();
+        },
+      },
+    ];
   }
 
   async cancelSession() {
@@ -777,7 +938,7 @@ class BatchTestingManager {
             suspects: [...snapshot.originalActiveNames],
             granularity: 2,
             foundPassingChunk: false,
-            step: 1,
+            baselineChecked: false,
             currentChunkIndex: 0,
             status: 'pending',
           };
@@ -829,6 +990,10 @@ class BatchTestingManager {
     snapshot: CategorySnapshot,
     progress: DiagnosisProgress,
   ) {
+    if (!progress.baselineChecked) {
+      return this.askAboutChunk(snapshot, progress, progress.suspects, true);
+    }
+
     while (progress.suspects.length > 1) {
       const chunks = this.splitIntoChunks(
         progress.suspects,
@@ -845,35 +1010,54 @@ class BatchTestingManager {
           progress.granularity * 2,
         );
         progress.currentChunkIndex = 0;
-        progress.step += 1;
         await this.persistSession();
         continue;
       }
 
-      const chunk = chunks[progress.currentChunkIndex];
-      const enabledNames = snapshot.originalActiveNames.filter(
-        (name) => !chunk.includes(name),
+      return this.askAboutChunk(
+        snapshot,
+        progress,
+        chunks[progress.currentChunkIndex],
+        false,
       );
-
-      await this.state.applyState(snapshot, enabledNames);
-
-      if (!this.session) {
-        return true;
-      }
-
-      this.session.pendingPrompt = {
-        category: snapshot.category,
-        chunk: [...chunk],
-        suspectCount: progress.suspects.length,
-        step: progress.step,
-      };
-      await this.persistSession();
-      this.renderPrompt(this.session.pendingPrompt);
-      return true;
     }
 
     await this.finalizeCurrentCategory(snapshot, progress);
     return !!this.session?.result;
+  }
+
+  async askAboutChunk(
+    snapshot: CategorySnapshot,
+    progress: DiagnosisProgress,
+    chunk: string[],
+    isBaseline: boolean,
+  ) {
+    const enabledNames = snapshot.originalActiveNames.filter(
+      (name) => !chunk.includes(name),
+    );
+
+    await this.state.applyState(snapshot, enabledNames);
+
+    if (!this.session) {
+      return true;
+    }
+
+    const testNumber = (this.session.testCount ?? 0) + 1;
+    const remainingTests =
+      (isBaseline ? 1 : 0) +
+      Math.ceil(Math.log2(Math.max(progress.suspects.length, 1)));
+
+    this.session.pendingPrompt = {
+      category: snapshot.category,
+      chunk: [...chunk],
+      suspectCount: progress.suspects.length,
+      testNumber,
+      estimatedTotal: Math.max(testNumber, testNumber - 1 + remainingTests),
+      isBaseline,
+    };
+    await this.persistSession();
+    this.renderPrompt(this.session.pendingPrompt);
+    return true;
   }
 
   async finalizeCurrentCategory(
@@ -936,31 +1120,34 @@ class BatchTestingManager {
       return;
     }
 
-    if (snapshot?.basePath) {
-      try {
-        await this.state.ensureCategoryAvailable(
-          prompt.category,
-          snapshot.basePath,
-        );
-      } catch (error) {
-        this.showToast(
-          error instanceof Error
-            ? error.message
-            : String(error || 'Unknown error'),
-          'warning',
-        );
-        return;
-      }
+    if (!snapshot?.basePath || (await this.stopIfFoldersChanged())) {
+      return;
     }
 
+    this.session.history = [
+      ...(this.session.history ?? []),
+      structuredClone({
+        currentCategoryIndex: this.session.currentCategoryIndex,
+        diagnosis: this.session.diagnosis,
+        pendingPrompt: prompt,
+        testCount: this.session.testCount ?? 0,
+      }),
+    ];
+    this.session.testCount = (this.session.testCount ?? 0) + 1;
     this.session.pendingPrompt = null;
 
-    if (answer === 'pass') {
+    if (prompt.isBaseline) {
+      progress.baselineChecked = true;
+      if (answer === 'pass') {
+        progress.foundPassingChunk = true;
+      } else {
+        progress.suspects = [];
+      }
+    } else if (answer === 'pass') {
       progress.suspects = [...prompt.chunk];
       progress.granularity = 2;
       progress.foundPassingChunk = true;
       progress.currentChunkIndex = 0;
-      progress.step += 1;
     } else {
       progress.currentChunkIndex += 1;
     }
@@ -979,9 +1166,11 @@ class BatchTestingManager {
     const chips = prompt.chunk
       .map((name) => this.ui.renderItemTrigger(prompt.category, name, 'chip'))
       .join('');
-    const stepLabel = this.t('settings.batchTestingStep', 'Step {{step}}', {
-      step: prompt.step,
-    });
+    const stepLabel = this.t(
+      'settings.batchTestingTestProgress',
+      'Test {{current}} / ~{{total}}',
+      { current: prompt.testNumber, total: prompt.estimatedTotal },
+    );
 
     const actions: ModalAction[] = [
       {
@@ -994,17 +1183,8 @@ class BatchTestingManager {
           await this.respondToPrompt('cancel');
         },
       },
+      ...this.getUndoActions(),
     ];
-
-    if (this.hasConfiguredEmulator()) {
-      actions.push({
-        label: this.t('settings.batchTestingLaunchGame', 'Launch the game'),
-        type: 'secondary',
-        onClick: async () => {
-          await this.launchConfiguredGame();
-        },
-      });
-    }
 
     actions.push(
       {
@@ -1034,30 +1214,40 @@ class BatchTestingManager {
         snapshot.label
       }`,
       `
-        <div style="display: flex; flex-direction: column; gap: 16px;">
-          <div style="padding: 16px 18px; border-radius: 14px; background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.14) 0%, rgba(var(--primary-rgb), 0.08) 100%); border: 1px solid rgba(var(--primary-rgb), 0.2);">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
-              <div style="padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: var(--text-primary); font-size: 12px; font-weight: 600;">
-                ${this.escapeHtml(snapshot.label)}
+        <div class="batch-stack">
+          <div class="batch-hero">
+            <div class="batch-header-row">
+              <div class="batch-pill">
+                ${escapeHtml(snapshot.label)}
               </div>
-              <div style="font-size: 12px; color: var(--text-muted);">
-                ${this.escapeHtml(stepLabel)}
+              <div class="batch-meta">
+                ${escapeHtml(stepLabel)}
               </div>
             </div>
-            <div style="margin-top: 10px; color: var(--text-secondary); line-height: 1.6;">
-              ${this.escapeHtml(
-                this.t(
-                  'settings.batchTestingPrompt',
-                  'These items are currently disabled. Launch the game, test the issue, then tell MOSAIC whether it works now.',
-                ),
+            <div class="batch-text">
+              ${escapeHtml(
+                prompt.isBaseline
+                  ? this.t(
+                      'settings.batchTestingBaselinePrompt',
+                      'All active {{category}} are disabled. Launch the game: if the issue is gone, the cause is one of them. If not, MOSAIC moves on.',
+                      { category: snapshot.label.toLowerCase() },
+                    )
+                  : this.t(
+                      'settings.batchTestingPrompt',
+                      'These items are currently disabled. Launch the game, test the issue, then tell MOSAIC whether it works now.',
+                    ),
               )}
             </div>
+            ${
+              this.hasConfiguredEmulator()
+                ? `<button type="button" class="modal-btn modal-btn-secondary batch-launch-btn" id="batch-testing-launch-btn">
+                <i class="bi bi-play-fill"></i>
+                <span>${escapeHtml(this.t('settings.batchTestingLaunchGame', 'Launch the game'))}</span>
+              </button>`
+                : ''
+            }
           </div>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
-            ${this.ui.renderInfoCard(
-              this.t('settings.batchTestingQuestion', 'Does it work?'),
-              stepLabel,
-            )}
+          <div class="batch-grid">
             ${this.ui.renderInfoCard(
               this.t(
                 'settings.batchTestingCurrentPool',
@@ -1073,44 +1263,9 @@ class BatchTestingManager {
               `${prompt.chunk.length}`,
             )}
           </div>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px;">
-            ${this.ui.renderStepCard(
-              '1',
-              this.t(
-                'settings.batchTestingChecklistLaunchTitle',
-                'Launch the game',
-              ),
-              this.t(
-                'settings.batchTestingChecklistLaunchDesc',
-                'Open the game with this temporary setup.',
-              ),
-            )}
-            ${this.ui.renderStepCard(
-              '2',
-              this.t(
-                'settings.batchTestingChecklistCheckTitle',
-                'Check the issue',
-              ),
-              this.t(
-                'settings.batchTestingChecklistCheckDesc',
-                'See if the bug, crash, or problem still happens.',
-              ),
-            )}
-            ${this.ui.renderStepCard(
-              '3',
-              this.t(
-                'settings.batchTestingChecklistAnswerTitle',
-                'Choose the result',
-              ),
-              this.t(
-                'settings.batchTestingChecklistAnswerDesc',
-                'Use the buttons below to say if the game works now or not.',
-              ),
-            )}
-          </div>
-          <div style="padding: 14px 16px; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-color); min-height: 0;">
-            <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
-              ${this.escapeHtml(
+          <div class="batch-card">
+            <div class="batch-label">
+              ${escapeHtml(
                 this.t(
                   'settings.batchTestingDisabledNowTitle',
                   'Temporarily disabled for this test',
@@ -1127,21 +1282,25 @@ class BatchTestingManager {
       `,
       actions,
     );
+
+    this.modal
+      ?.querySelector('#batch-testing-launch-btn')
+      ?.addEventListener('click', () => this.launchConfiguredGame());
   }
 
   renderNoCauseResult() {
     this.renderModal(
       this.t('settings.batchTestingNoCauseTitle', 'No Primary Cause Found'),
       `
-        <div style="display: flex; flex-direction: column; gap: 16px;">
-          <div style="padding: 16px 18px; border-radius: 14px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-color);">
-            <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">
-              ${this.escapeHtml(
+        <div class="batch-stack">
+          <div class="batch-panel">
+            <div class="batch-label">
+              ${escapeHtml(
                 this.t('settings.batchTestingStateDone', 'Finished'),
               )}
             </div>
-            <div style="color: var(--text-secondary); line-height: 1.6;">
-              ${this.escapeHtml(
+            <div class="batch-text">
+              ${escapeHtml(
                 this.t(
                   'settings.batchTestingNoCauseDesc',
                   'No clear primary cause was isolated in the active mods or plugins. The original state has been restored.',
@@ -1149,33 +1308,20 @@ class BatchTestingManager {
               )}
             </div>
           </div>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px;">
-            ${this.ui.renderStepCard(
-              '1',
-              this.t(
-                'settings.batchTestingNoCauseTipOneTitle',
-                'Try the other category first',
-              ),
-              this.t(
-                'settings.batchTestingNoCauseTipOneDesc',
-                'If you started with mods, try plugins first next time, or the opposite.',
-              ),
-            )}
-            ${this.ui.renderStepCard(
-              '2',
-              this.t(
-                'settings.batchTestingNoCauseTipTwoTitle',
-                'Retest after new changes',
-              ),
-              this.t(
-                'settings.batchTestingNoCauseTipTwoDesc',
-                'If you install or remove items later, you can run the diagnostic again.',
-              ),
-            )}
-          </div>
+          <ul class="batch-bullets">
+            <li>
+              <strong>${escapeHtml(this.t('settings.batchTestingNoCauseTipOneTitle', 'Try the other category first'))}</strong>
+              ${escapeHtml(this.t('settings.batchTestingNoCauseTipOneDesc', 'If you started with mods, try plugins first next time, or the opposite.'))}
+            </li>
+            <li>
+              <strong>${escapeHtml(this.t('settings.batchTestingNoCauseTipTwoTitle', 'Retest after new changes'))}</strong>
+              ${escapeHtml(this.t('settings.batchTestingNoCauseTipTwoDesc', 'If you install or remove items later, you can run the diagnostic again.'))}
+            </li>
+          </ul>
         </div>
       `,
       [
+        ...this.getUndoActions(),
         {
           label: this.t('common.close', 'Close'),
           type: 'primary',
@@ -1185,100 +1331,12 @@ class BatchTestingManager {
     );
   }
 
-  async askIfItWorks(
-    snapshot: CategorySnapshot,
-    chunk: string[],
-    suspectCount: number,
-    step: number,
-  ): Promise<BatchPromptResult> {
-    const chips = chunk
-      .map((name) => this.ui.renderItemTrigger(snapshot.category, name, 'chip'))
-      .join('');
-
-    return new Promise((resolve) => {
-      const actions: ModalAction[] = [
-        {
-          label: this.t('common.cancel', 'Cancel'),
-          type: 'secondary',
-          onClick: () => resolve('cancel'),
-        },
-      ];
-
-      if (this.hasConfiguredEmulator()) {
-        actions.push({
-          label: this.t('settings.batchTestingLaunchGame', 'Launch the game'),
-          type: 'secondary',
-          onClick: async () => {
-            await this.launchConfiguredGame();
-          },
-        });
-      }
-
-      actions.push(
-        {
-          label: this.t('common.yes', 'Yes'),
-          type: 'primary',
-          onClick: () => resolve('pass'),
-        },
-        {
-          label: this.t('common.no', 'No'),
-          type: 'danger',
-          onClick: () => resolve('fail'),
-        },
-      );
-
-      this.renderModal(
-        `${this.t('settings.batchTestingTitle', 'Batch Testing')} • ${
-          snapshot.label
-        }`,
-        `
-          <div style="display: flex; flex-direction: column; gap: 16px;">
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
-              ${this.ui.renderInfoCard(
-                this.t('settings.batchTestingQuestion', 'Does it work?'),
-                this.t('settings.batchTestingStep', 'Step {{step}}', { step }),
-              )}
-              ${this.ui.renderInfoCard(
-                this.t(
-                  'settings.batchTestingCurrentPool',
-                  'Current suspect pool',
-                ),
-                `${suspectCount}`,
-              )}
-              ${this.ui.renderInfoCard(
-                this.t(
-                  'settings.batchTestingDisabledChunk',
-                  'Disabled for this test',
-                ),
-                `${chunk.length}`,
-              )}
-            </div>
-            <p style="margin: 0; color: var(--text-secondary); line-height: 1.6;">
-              ${this.escapeHtml(
-                this.t(
-                  'settings.batchTestingPrompt',
-                  'These items are currently disabled. Launch the game, test the issue, then tell MOSAIC whether it works now.',
-                ),
-              )}
-            </p>
-            <div class="batch-testing-scroll-panel">
-              <div class="batch-testing-chip-list">
-                ${chips}
-              </div>
-            </div>
-          </div>
-        `,
-        actions,
-      );
-    });
-  }
-
   async showSuspectResult(snapshot: CategorySnapshot, result: DiagnosisResult) {
     const culpritNames = result.culpritNames || [];
     const list = culpritNames
       .map(
         (name) =>
-          `<li style="margin-bottom: 6px;">${this.ui.renderItemTrigger(
+          `<li>${this.ui.renderItemTrigger(
             snapshot.category,
             name,
             'list',
@@ -1300,6 +1358,7 @@ class BatchTestingManager {
           this.closeModal();
         },
       },
+      ...this.getUndoActions(),
     ];
 
     if (isSingle) {
@@ -1332,18 +1391,18 @@ class BatchTestingManager {
     this.renderModal(
       this.t('settings.batchTestingResultTitle', 'Primary Cause'),
       `
-        <div style="display: flex; flex-direction: column; gap: 16px;">
-          <div style="padding: 16px 18px; border-radius: 14px; background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.14) 0%, rgba(var(--primary-rgb), 0.08) 100%); border: 1px solid rgba(var(--primary-rgb), 0.2);">
-            <div style="display: inline-flex; padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: var(--text-primary); font-size: 12px; font-weight: 600; margin-bottom: 10px;">
-              ${this.escapeHtml(
+        <div class="batch-stack">
+          <div class="batch-hero">
+            <div class="batch-pill batch-hero-pill">
+              ${escapeHtml(
                 this.t(
                   'settings.batchTestingPrimaryCauseLabel',
                   'Likely culprit',
                 ),
               )}
             </div>
-            <div style="font-size: 18px; font-weight: 700; color: var(--text-primary);">
-              ${this.escapeHtml(
+            <div class="batch-hero-title">
+              ${escapeHtml(
                 isSingle
                   ? culpritNames[0]
                   : this.t(
@@ -1352,8 +1411,8 @@ class BatchTestingManager {
                     ),
               )}
             </div>
-            <div style="margin-top: 8px; color: var(--text-secondary); line-height: 1.6;">
-              ${this.escapeHtml(
+            <div class="batch-text">
+              ${escapeHtml(
                 isSingle
                   ? this.t(
                       'settings.batchTestingDeleteOrDisable',
@@ -1366,7 +1425,7 @@ class BatchTestingManager {
               )}
             </div>
           </div>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
+          <div class="batch-grid">
             ${this.ui.renderInfoCard(
               this.t(
                 'settings.batchTestingCurrentPool',
@@ -1379,7 +1438,7 @@ class BatchTestingManager {
               snapshot.label,
             )}
           </div>
-          <ul style="margin: 0; padding-left: 18px; color: var(--text-secondary); line-height: 1.6;">
+          <ul class="batch-bullets">
             ${list}
           </ul>
         </div>
@@ -1419,24 +1478,39 @@ class BatchTestingManager {
     }
 
     if (category === 'mods') {
-      const result = await window.electronAPI.deleteMod(suspectPath);
+      let result = await window.electronAPI.deleteMod(suspectPath);
+      if (
+        !result.success &&
+        result.code === 'TRASH_UNAVAILABLE' &&
+        (await window.modalManager?.confirmModWarning('permanentDelete'))
+      ) {
+        result = await window.electronAPI.deleteMod(suspectPath, {
+          permanent: true,
+        });
+      }
       if (!result.success) {
         throw new Error(result.error || 'Failed to delete mod');
       }
       this.showToast(
-        this.t('toasts.modUninstalled', 'Mod uninstalled successfully'),
+        this.t('toasts.modUninstalled', 'Mod uninstalled'),
         'success',
       );
     } else {
-      const result = await window.electronAPI.deletePlugin(suspectPath);
+      let result = await window.electronAPI.deletePlugin(suspectPath);
+      if (
+        !result.success &&
+        result.code === 'TRASH_UNAVAILABLE' &&
+        (await window.modalManager?.confirmModWarning('permanentDeleteFile'))
+      ) {
+        result = await window.electronAPI.deletePlugin(suspectPath, {
+          permanent: true,
+        });
+      }
       if (!result.success) {
         throw new Error(result.error || 'Failed to delete plugin');
       }
       this.showToast(
-        this.t(
-          'toasts.batchTestingPluginDeleted',
-          'Plugin deleted successfully',
-        ),
+        this.t('toasts.batchTestingPluginDeleted', 'Plugin deleted'),
         'success',
       );
     }
@@ -1465,7 +1539,22 @@ class BatchTestingManager {
           continue;
         }
 
-        await this.state.applyState(snapshot, snapshot.originalActiveNames);
+        const currentState = await this.state.readCategoryState(
+          category,
+          snapshot.basePath,
+        );
+        const originalNames = new Set([
+          ...snapshot.originalActiveNames,
+          ...snapshot.originalDisabledNames,
+        ]);
+        const addedActiveNames = currentState.active
+          .map((entry) => entry.name)
+          .filter((name) => !originalNames.has(name));
+
+        await this.state.applyState(snapshot, [
+          ...snapshot.originalActiveNames,
+          ...addedActiveNames,
+        ]);
       }
     } finally {
       this.isRestoring = false;
@@ -1499,10 +1588,7 @@ class BatchTestingManager {
 
     if (result.success) {
       this.showToast(
-        this.t(
-          'toasts.emulatorLaunchedSuccessfully',
-          'Emulator launched successfully',
-        ),
+        this.t('toasts.emulatorLaunchedSuccessfully', 'Emulator launched'),
         'success',
       );
       return;
@@ -1614,7 +1700,7 @@ class BatchTestingManager {
     const footerEl = this.modal.querySelector<HTMLElement>('.modal-footer');
 
     if (titleEl) {
-      titleEl.textContent = title.split('â€¢').join('-').split('•').join('-');
+      titleEl.textContent = title;
     }
 
     if (bodyEl) {
@@ -1624,7 +1710,7 @@ class BatchTestingManager {
     }
 
     if (footerEl) {
-      footerEl.innerHTML = '';
+      footerEl.replaceChildren();
 
       actions.forEach((action) => {
         const button = document.createElement('button');
@@ -1691,6 +1777,11 @@ class BatchTestingManager {
       void window.pluginManager.fetchPlugins();
     }
     void this.persistSession();
+    this.hideModal(modal);
+  }
+
+  hideModal(modal = this.modal) {
+    this.modal = null;
 
     if (!modal) {
       return;
@@ -1773,16 +1864,10 @@ class BatchTestingManager {
       normalizedMessage.includes('make sure this folder exists')
     );
   }
-
-  escapeHtml(value: string) {
-    const div = document.createElement('div');
-    div.textContent = value;
-    return div.innerHTML;
-  }
 }
 
 if (typeof window !== 'undefined') {
-  (window as any).batchTestingManager = new BatchTestingManager();
+  window.batchTestingManager = new BatchTestingManager();
 }
 
 export { BatchTestingManager, type BatchCategory };

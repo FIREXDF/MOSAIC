@@ -50,6 +50,7 @@ class ModalManager {
   selectedFighterName: string | null;
   pathData: PathData;
   slotUsageByFighter: SlotUsageByFighter | null;
+  showExtendedSlots = false;
   installQueue: {
     url: string;
     downloadId: string;
@@ -163,12 +164,6 @@ class ModalManager {
     }
   }
 
-  escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-  }
-
   openRenameModal(_mod, _callback) {}
   closeRenameModal() {}
   confirmRename() {}
@@ -269,6 +264,55 @@ class ModalManager {
           type: 'primary',
         },
       ],
+    });
+  }
+
+  confirmModWarning(
+    kind:
+      | 'replace'
+      | 'duplicateDisabled'
+      | 'permanentDelete'
+      | 'permanentDeleteFile'
+      | 'deleteBackups'
+      | 'deletePluginBackups'
+      | 'restorePlugin'
+      | 'reinstallArcropolis',
+    name = '',
+  ): Promise<boolean> {
+    const t = (key: string) => window.i18n?.t?.(key, { name }) || key;
+    const copy = (part: string) => t(`modals.modWarning.${kind}${part}`);
+
+    const body = document.createElement('div');
+    const message = document.createElement('p');
+    message.className = 'modal-warning';
+    message.textContent = copy('Message');
+    const hint = document.createElement('p');
+    hint.className = 'modal-hint';
+    hint.textContent = copy('Hint');
+    body.append(message, hint);
+
+    return new Promise((resolve) => {
+      let accepted = false;
+
+      this.showCustomModal({
+        title: copy('Title'),
+        body,
+        clickOverlayToClose: false,
+        buttons:
+          kind === 'duplicateDisabled'
+            ? [{ text: t('common.ok'), type: 'primary' }]
+            : [
+                { text: t('common.cancel'), type: 'cancel' },
+                {
+                  text: copy('Confirm'),
+                  type: 'danger',
+                  onClick: () => {
+                    accepted = true;
+                  },
+                },
+              ],
+        onClose: () => resolve(accepted),
+      });
     });
   }
 
@@ -459,9 +503,16 @@ class ModalManager {
 }
 
 if (typeof window !== 'undefined') {
-  (window as any).ModalManagerClass = ModalManager;
+  window.ModalManagerClass = ModalManager;
   const modalManager = (window.modalManager = new ModalManager());
-  console.log('[ModalManager] initialized');
+
+  window.electronAPI?.onModWarningRequest?.(async (request) => {
+    const accepted = await modalManager.confirmModWarning(
+      request.kind,
+      request.modName,
+    );
+    window.electronAPI.respondModWarning(request.requestId, accepted);
+  });
 
   document.addEventListener('DOMContentLoaded', () => {
     const overlay = document.querySelector<HTMLElement>('#modal-overlay');

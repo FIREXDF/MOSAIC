@@ -24,26 +24,20 @@ class AnimationManager {
   }
 
   checkReducedMotion() {
-    // Check if user has enabled reduced animations in app settings
     this.isReducedMotion =
       document.body.classList.contains('reduced-animations') ||
       document.body.classList.contains('no-animations');
   }
 
   checkInitialAnimation() {
-    // Check if class was added by inline script (from query param)
     if (document.body.classList.contains('app-entrance-animation')) {
-      console.log('Initial entrance animation detected');
-      // Set cleanup timer
       setTimeout(() => {
         document.body.classList.remove('app-entrance-animation');
-        console.log('Initial entrance animation sequence completed');
       }, 2500); // 2s animation + buffer
     }
   }
 
   setupListeners() {
-    // Listen for intro animation trigger from main process (manual trigger)
     if (window.electronAPI) {
       window.electronAPI.onStartIntroAnimation(() => {
         void this.playIntroAnimation();
@@ -129,13 +123,13 @@ class AnimationManager {
     try {
       introAudio.currentTime = 0;
       introAudio.play().catch((error) => {
-        console.error(
-          '[AnimationManager] Error playing intro audio:',
-          error,
-        );
+        console.error('[AnimationManager] Error playing intro audio:', error);
       });
     } catch (error) {
-      console.error('[AnimationManager] Failed to initialize intro audio:', error);
+      console.error(
+        '[AnimationManager] Failed to initialize intro audio:',
+        error,
+      );
     }
   }
 
@@ -158,7 +152,6 @@ class AnimationManager {
     if (this.isReducedMotion) return Promise.resolve();
 
     void this.preloadAssets();
-    console.log('Playing entrance animation sequence (manual trigger)');
 
     if (playAudio) {
       this.playIntroAudio();
@@ -182,21 +175,18 @@ class AnimationManager {
         setTimeout(() => {
           body.classList.remove('app-entrance-animation');
           body.classList.remove('app-entrance-prepared');
-          console.log('Entrance animation sequence completed');
           resolve();
         }, 2500);
       });
     });
   }
 
-  // Helper for GSAP tab switches to keep renderer.js clean
   animateTabSwitch(currentTab, selectedTab, tabName) {
     if (this.isReducedMotion) {
       this.handleReducedMotionTabSwitch(currentTab, selectedTab);
       return;
     }
 
-    // If entrance animation is playing, don't run tab switch animation yet
     if (document.body.classList.contains('app-entrance-animation')) {
       this.handleReducedMotionTabSwitch(currentTab, selectedTab);
       return;
@@ -206,7 +196,6 @@ class AnimationManager {
   }
 
   handleReducedMotionTabSwitch(currentTab, selectedTab) {
-    // Instant switch logic
     document.querySelectorAll<HTMLElement>('.tab-content').forEach((tab) => {
       tab.classList.remove('active');
       tab.style.cssText = 'display: none;';
@@ -220,7 +209,6 @@ class AnimationManager {
   }
 
   handleFullMotionTabSwitch(currentTab, selectedTab) {
-    // GSAP animation logic
     document.querySelectorAll<HTMLElement>('.tab-content').forEach((tab) => {
       if (tab !== selectedTab && tab !== currentTab) {
         gsap.set(tab, { display: 'none', zIndex: -1 });

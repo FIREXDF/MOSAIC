@@ -1,4 +1,4 @@
-import { BrowserWindow, IpcMain, dialog, ipcMain } from 'electron';
+import { BrowserWindow, IpcMain, dialog } from 'electron';
 import {
   createTutorialWindow,
   closeTutorialWindow,
@@ -17,6 +17,7 @@ import {
   getLatestArcropolisRelease,
   getArcropolisRelease,
   getLatestSkylineRelease,
+  getLatestOzoneRelease,
   downloadArcropolis,
   extractAndInstallArcropolis,
   extractAndInstallSkyline,
@@ -25,6 +26,8 @@ import {
   createDirectory,
 } from '../../utils/arcropolis-installer';
 
+import { buildTutorialDebugReport } from '../../tutorial-debug-report';
+import { anonymizeHomeDirectory } from './app-handlers';
 import { HandlerResponse } from '../../types/common';
 import { BaseHandlerArg, GenericHandler } from '../../types/common';
 
@@ -48,13 +51,11 @@ const TutorialHandlers = {
   },
 
   ['close-tutorial-window']: async (common: BaseHandlerArg) => {
-    console.log('Received close-tutorial-window event');
     closeTutorialWindow();
     return { success: true };
   },
 
   ['skip-tutorial']: async (common: BaseHandlerArg) => {
-    console.log('Received skip-tutorial event');
     completeTutorialWindow();
     return { success: true };
   },
@@ -140,6 +141,8 @@ const TutorialHandlers = {
       let release;
       if (repo === 'skyline-dev/skyline') {
         release = await getLatestSkylineRelease();
+      } else if (repo === 'WuBoytH/ozone') {
+        release = await getLatestOzoneRelease();
       } else if (tag) {
         release = await getArcropolisRelease(tag);
       } else {
@@ -292,11 +295,37 @@ const TutorialHandlers = {
     }
   },
 
+  ['export-tutorial-debug-report']: async (
+    common: BaseHandlerArg,
+    context: unknown,
+  ) => {
+    try {
+      const win = BrowserWindow.fromWebContents(common.event.sender);
+      if (!win) return { success: false, error: 'No tutorial window found' };
+      const date = new Date().toISOString().slice(0, 10);
+      const result = await dialog.showSaveDialog(win, {
+        title: 'Save tutorial debug file',
+        defaultPath: `mosaic-tutorial-debug-${date}.json`,
+        filters: [{ name: 'JSON', extensions: ['json'] }],
+      });
+      if (result.canceled || !result.filePath) {
+        return { success: false, canceled: true };
+      }
+      const report = anonymizeHomeDirectory(
+        await buildTutorialDebugReport(context),
+      );
+      fs.writeFileSync(result.filePath, JSON.stringify(report, null, 2), 'utf8');
+      return { success: true, filePath: result.filePath };
+    } catch (error) {
+      handleError(error, 'export-tutorial-debug-report');
+      return createErrorResponse(ErrorCodes.UNKNOWN_ERROR, error.message);
+    }
+  },
+
   ['select-drive']: async (common: BaseHandlerArg) => {
     try {
       const win = BrowserWindow.fromWebContents(common.event.sender)!;
 
-      // Show custom dialog or use file picker
       const result = await dialog.showOpenDialog(win, {
         title: 'Select SD Card Drive',
         properties: ['openDirectory'],
@@ -322,10 +351,6 @@ const TutorialHandlers = {
   },
 } as const;
 
-/**
- * Register all IPC handlers related to tutorial operations
- * @param {Electron.IpcMain} ipcMain - Electron IPC main instance
- */
 export function registerTutorialHandlers(ipcMain: IpcMain) {
   for (const channel of Object.keys(TutorialHandlers) as Array<
     keyof typeof TutorialHandlers

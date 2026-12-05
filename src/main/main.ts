@@ -1,18 +1,24 @@
 import { app, BrowserWindow, ipcMain, session } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
-import './user-data-migration';
-import store from './store';
-import { initializeProtocol } from './main-protocol-setup';
+import './migration/user-data-migration';
+import store from './store/store';
+import { initializeProtocol } from './protocol/main-protocol-setup';
 import { createTutorialWindow } from './tutorial-window';
-import { migrateFromV3 } from './migration';
+import { migrateFromV3 } from './migration/migration';
 import DiscordRPCManager from './discord-rpc';
 import { registerAllHandlers } from './ipc';
 import { PATHS } from './config';
 import autoUpdater from './auto-updater';
-import { initPosthog, identifyUser, shutdownPosthog, captureError, captureEvent } from './posthog';
+import { setModWarningWindow } from './mod-utils/mod-warnings';
+import {
+  initPosthog,
+  sendHardwareReportOnNewVersion,
+  shutdownPosthog,
+  captureError,
+  captureEvent,
+} from './posthog';
 
-// Global Error Catchers for PostHog
 process.on('uncaughtException', (error) => {
   console.error('[Main] Uncaught Exception:', error);
   captureError(error, { source: 'main_uncaught_exception', fatal: true });
@@ -20,17 +26,27 @@ process.on('uncaughtException', (error) => {
 
 process.on('unhandledRejection', (reason: any) => {
   console.error('[Main] Unhandled Rejection:', reason);
-  captureError(reason instanceof Error ? reason : new Error(String(reason)), { source: 'main_unhandled_rejection', fatal: true });
+  captureError(reason instanceof Error ? reason : new Error(String(reason)), {
+    source: 'main_unhandled_rejection',
+    fatal: true,
+  });
 });
 
 app.on('render-process-gone', (event, webContents, details) => {
   console.error('[Main] Renderer Process Gone:', details);
-  captureEvent('renderer_crash', { reason: details.reason, exitCode: details.exitCode });
+  captureEvent('renderer_crash', {
+    reason: details.reason,
+    exitCode: details.exitCode,
+  });
 });
 
 app.on('child-process-gone', (event, details) => {
   console.error('[Main] Child Process Gone:', details);
-  captureEvent('child_process_crash', { type: details.type, reason: details.reason, name: details.name });
+  captureEvent('child_process_crash', {
+    type: details.type,
+    reason: details.reason,
+    name: details.name,
+  });
 });
 
 const logsDir = PATHS.logsDir();
@@ -169,7 +185,7 @@ function createWindow(options: CreateWindowOptions = {}) {
   mainWindow = new BrowserWindow({
     width: 1300,
     height: 800,
-    icon: path.join(app.getAppPath(), 'assets', 'app-icons', 'icon.png'),
+    icon: PATHS.appIcon(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
@@ -212,14 +228,12 @@ function createWindow(options: CreateWindowOptions = {}) {
           }
         }, 500);
       }
-
     }
   };
 
   const showTimeout = setTimeout(
     () => {
       if (!windowShown && mainWindow && !mainWindow.isDestroyed()) {
-        console.log('[linux] Force showing window after timeout');
         showWindow();
       }
     },
@@ -233,9 +247,6 @@ function createWindow(options: CreateWindowOptions = {}) {
 
   mainWindow.webContents.once('did-finish-load', () => {
     if (!windowShown && process.platform === 'linux') {
-      console.log(
-        '[linux] Window not shown yet, showing after did-finish-load',
-      );
       clearTimeout(showTimeout);
       showWindow();
     }
@@ -290,8 +301,9 @@ function createWindow(options: CreateWindowOptions = {}) {
 
   autoUpdater.setMainWindow(mainWindow);
   autoUpdater.checkForUpdatesOnStartup();
+  setModWarningWindow(mainWindow);
 
-  const fppArg = process.argv.find(arg => arg.endsWith('.fpp'));
+  const fppArg = process.argv.find((arg) => arg.endsWith('.fpp'));
   if (fppArg && fs.existsSync(fppArg)) {
     mainWindow.webContents.once('did-finish-load', () => {
       setTimeout(() => {
@@ -318,7 +330,6 @@ function createStartupWindow() {
     return;
   }
 
-  console.log('Opening unfinished setup tutorial');
   const tutWindow = createTutorialWindow();
   tutWindow.once('closed', () => {
     if (isQuitting) return;
@@ -336,8 +347,13 @@ if (!gotTheLock) {
   app.quit();
 } else {
   app.on('second-instance', (event, commandLine) => {
-    const fppFile = commandLine.find(arg => arg.endsWith('.fpp'));
-    if (fppFile && fs.existsSync(fppFile) && mainWindow && !mainWindow.isDestroyed()) {
+    const fppFile = commandLine.find((arg) => arg.endsWith('.fpp'));
+    if (
+      fppFile &&
+      fs.existsSync(fppFile) &&
+      mainWindow &&
+      !mainWindow.isDestroyed()
+    ) {
       mainWindow.webContents.send('open-fpp-file', { filePath: fppFile });
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
@@ -345,6 +361,11 @@ if (!gotTheLock) {
   });
 
   app.whenReady().then(async () => {
+    app.setAppUserModelId(
+      app.isPackaged
+        ? 'com.shatteredchaos.mosaic'
+        : 'com.shatteredchaos.mosaic.dev',
+    );
     setupWebUsbPermissions();
     registerAllHandlers(ipcMain, () => discordRPC);
 
@@ -369,19 +390,13 @@ if (!gotTheLock) {
       },
     );
 
-    // Initialize PostHog analytics
     initPosthog();
-    identifyUser();
+    void sendHardwareReportOnNewVersion();
 
-    console.log('Checking for FightPlanner 3 settings...');
     const migrationResult = await migrateFromV3();
 
     if (migrationResult.migrated) {
       console.log('Settings migrated from FightPlanner 3');
-      console.log(
-        'Migrated:',
-        Object.keys(migrationResult.settings || {}).join(', '),
-      );
     }
 
     createStartupWindow();

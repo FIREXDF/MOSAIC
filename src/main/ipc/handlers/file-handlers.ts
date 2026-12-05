@@ -15,7 +15,10 @@ export type FileHandlers = typeof FileHandlers;
 const getEmulatorDialogOptions = () => {
   if (process.platform === 'darwin') {
     return {
-      properties: ['openFile', 'openDirectory'] as ('openFile' | 'openDirectory')[],
+      properties: ['openFile', 'openDirectory'] as (
+        | 'openFile'
+        | 'openDirectory'
+      )[],
       filters: [
         { name: 'Applications', extensions: ['app'] },
         { name: 'All Files', extensions: ['*'] },
@@ -25,7 +28,7 @@ const getEmulatorDialogOptions = () => {
 
   if (process.platform === 'linux') {
     return {
-      properties: ['openFile'] as ('openFile')[],
+      properties: ['openFile'] as 'openFile'[],
       filters: [
         { name: 'Linux Executables', extensions: ['AppImage', 'sh'] },
         { name: 'All Files', extensions: ['*'] },
@@ -34,7 +37,7 @@ const getEmulatorDialogOptions = () => {
   }
 
   return {
-    properties: ['openFile'] as ('openFile')[],
+    properties: ['openFile'] as 'openFile'[],
     filters: [
       { name: 'Executable Files', extensions: ['exe'] },
       { name: 'All Files', extensions: ['*'] },
@@ -145,18 +148,10 @@ const FileHandlers = {
     folderPath: string,
   ): HandlerResponse => {
     try {
-      console.log('[FileHandlers] Open folder requested:', folderPath);
       const resolvedFolderPath = resolveVirtualPath(folderPath);
-      if (resolvedFolderPath !== folderPath) {
-        console.log('[FileHandlers] Open folder path resolved:', {
-          requestedPath: folderPath,
-          resolvedPath: resolvedFolderPath,
-        });
-      }
 
       if (fs.existsSync(resolvedFolderPath)) {
         await openPathDetached(resolvedFolderPath);
-        console.log('[FileHandlers] Folder opened:', resolvedFolderPath);
         return { success: true };
       } else {
         console.error('[FileHandlers] Folder does not exist:', {
@@ -179,18 +174,13 @@ const FileHandlers = {
     folderPath: string,
   ): HandlerResponse<{ exists: boolean }> => {
     try {
-      console.log('[FileHandlers] Folder exists check:', folderPath);
-      const resolvedFolderPath = folderPath ? resolveVirtualPath(folderPath) : '';
+      const resolvedFolderPath = folderPath
+        ? resolveVirtualPath(folderPath)
+        : '';
       const exists =
         !!folderPath &&
         fs.existsSync(resolvedFolderPath) &&
         fs.statSync(resolvedFolderPath).isDirectory();
-
-      console.log('[FileHandlers] Folder exists result:', {
-        requestedPath: folderPath,
-        resolvedPath: resolvedFolderPath,
-        exists,
-      });
 
       return { success: true, exists };
     } catch (error) {
@@ -279,10 +269,6 @@ const FileHandlers = {
   },
 } as const;
 
-/**
- * Register all IPC handlers related to file operations
- * @param {Electron.IpcMain} ipcMain - Electron IPC main instance
- */
 export function registerFileHandlers(ipcMain: IpcMain) {
   for (const channel of Object.keys(FileHandlers) as Array<
     keyof typeof FileHandlers

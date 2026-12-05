@@ -31,13 +31,6 @@ class ModInfoManager {
       return;
     }
 
-    const escapeHtml = (text) => {
-      if (!text) return '';
-      const div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML;
-    };
-
     const t = (key) => {
       return window.i18n && window.i18n.t ? window.i18n.t(key) : key;
     };
@@ -172,10 +165,11 @@ ${escapeHtml(modData.url)}
     await window.electronAPI.store.set('modUpdateWatch', watch);
   }
 
-  async getUpdateWatch(): Promise<
-    Record<string, { name: string; version?: string; seen: number }>
-  > {
-    return ((await window.electronAPI.store.get('modUpdateWatch')) as any) || {};
+  async getUpdateWatch() {
+    const watch = (await window.electronAPI.store.get('modUpdateWatch')) as
+      | Record<string, { name: string; version?: string; seen: number }>
+      | undefined;
+    return watch || {};
   }
 
   async checkForUpdates() {
@@ -198,7 +192,10 @@ ${escapeHtml(modData.url)}
     };
     const selectedMods = window.modManager?.getCurrentSelectedMods?.() || [];
     const visibleMods = selectedMods.slice(0, 5);
-    const remainingCount = Math.max(selectedMods.length - visibleMods.length, 0);
+    const remainingCount = Math.max(
+      selectedMods.length - visibleMods.length,
+      0,
+    );
     const effectiveCount = selectedMods.length || count;
 
     container.style.animation = 'none';
@@ -305,16 +302,5 @@ ${escapeHtml(modData.url)}
 }
 
 window.modInfoManager = new ModInfoManager();
-
-/*
-window.modInfoManager.displayModInfo({
-name: "Super Smash Bros Ultimate Mod",
-version: "1.0.0",
-author: "ModAuthor",
-description: "An awesome mod for Smash Ultimate",
-size: "250 MB",
-date: "2024-01-15"
-});
-*/
 
 export { type ModInfoManager };

@@ -1,5 +1,6 @@
 import { IpcMain } from 'electron';
-import store from '../../store';
+import { isDeepStrictEqual } from 'util';
+import store from '../../store/store';
 import {
   createErrorResponse,
   ErrorCodes,
@@ -38,8 +39,12 @@ const StoreHandlers = {
     value: unknown,
   ) => {
     try {
+      const previousValue = store.get(key);
+      if (store.has(key) && isDeepStrictEqual(previousValue, value)) {
+        return { success: true };
+      }
+
       if (LOGGED_SETTING_KEYS.has(key)) {
-        const previousValue = store.get(key);
         console.log('[Store] Setting changed:', {
           key,
           previousValue,
@@ -83,10 +88,6 @@ const StoreHandlers = {
   },
 } as const;
 
-/**
- * Register all IPC handlers related to store operations
- * @param {Electron.IpcMain} ipcMain - Electron IPC main instance
- */
 export function registerStoreHandlers(ipcMain: IpcMain) {
   for (const channel of Object.keys(StoreHandlers) as Array<
     keyof typeof StoreHandlers

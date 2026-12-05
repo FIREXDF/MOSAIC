@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, IpcMain } from 'electron';
 import * as fs from 'fs';
 import * as os from 'os';
-import store from '../../store';
+import store from '../../store/store';
 import { getDebugLibrarySnapshot } from '../../debug-library-snapshot';
 import { getCharacterCssDebugReport } from '../../characters/character-css-service';
 import { BaseHandlerArg, GenericHandler } from '../../types/common';
@@ -75,7 +75,7 @@ const buildDebugReport = async () => {
   };
 };
 
-const anonymizeHomeDirectory = (value: unknown): unknown => {
+export const anonymizeHomeDirectory = (value: unknown): unknown => {
   const homeDirectory = os.homedir();
   if (!homeDirectory) return value;
 
@@ -86,7 +86,8 @@ const anonymizeHomeDirectory = (value: unknown): unknown => {
     `${escapedHomeDirectory}(?=[\\\\/]|$)`,
     process.platform === 'win32' ? 'gi' : 'g',
   );
-  const redactString = (text: string) => text.replace(homeDirectoryPattern, '~');
+  const redactString = (text: string) =>
+    text.replace(homeDirectoryPattern, '~');
 
   const anonymize = (nestedValue: unknown): unknown => {
     if (typeof nestedValue === 'string') return redactString(nestedValue);
@@ -105,6 +106,9 @@ const anonymizeHomeDirectory = (value: unknown): unknown => {
 
   return anonymize(value);
 };
+
+const NSFW_KEYWORDS =
+  /\b(nsfw|nude|nudes|nudity|naked|topless|bottomless|lewd|hentai|porn|ecchi|r-?18|18\+|xxx|uncensored)\b/i;
 
 const exportDebugReport = async (
   common: BaseHandlerArg,
@@ -129,12 +133,13 @@ const exportDebugReport = async (
     const exportReport = anonymizeUserPaths
       ? anonymizeHomeDirectory(report)
       : report;
-    fs.writeFileSync(
-      result.filePath,
-      JSON.stringify(exportReport, null, 2),
-      'utf8',
-    );
-    return { success: true, filePath: result.filePath };
+    const json = JSON.stringify(exportReport, null, 2);
+    fs.writeFileSync(result.filePath, json, 'utf8');
+    return {
+      success: true,
+      filePath: result.filePath,
+      nsfwDetected: NSFW_KEYWORDS.test(json),
+    };
   } catch (error) {
     return { success: false, error: error.message || String(error) };
   }
@@ -146,6 +151,7 @@ const AppHandlers = {
   ['get-app-version']: async (common: BaseHandlerArg) => {
     return {
       version: app.getVersion(),
+      isPackaged: app.isPackaged,
       name: app.getName(),
       electronVersion: process.versions.electron,
       nodeVersion: process.versions.node,
@@ -162,10 +168,6 @@ const AppHandlers = {
   },
 } as const;
 
-/**
- * Register all IPC handlers related to app operations
- * @param {Electron.IpcMain} ipcMain - Electron IPC main instance
- */
 export function registerAppHandlers(ipcMain: IpcMain) {
   for (const channel of Object.keys(AppHandlers) as Array<
     keyof typeof AppHandlers

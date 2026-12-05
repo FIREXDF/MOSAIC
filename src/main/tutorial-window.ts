@@ -1,6 +1,7 @@
 import { app, BrowserWindow } from 'electron';
 import * as path from 'path';
-import store from './store';
+import store from './store/store';
+import { PATHS } from './config';
 
 let tutorialWindow: BrowserWindow | null = null;
 
@@ -37,6 +38,7 @@ export function createTutorialWindow(parentWindow?: BrowserWindow | null) {
     // Once the intro ends it is no longer always-on-top, so hiding it from the
     // taskbar would leave first-time users with no reliable way to restore it.
     skipTaskbar: false,
+    icon: PATHS.appIcon(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
@@ -56,12 +58,7 @@ export function createTutorialWindow(parentWindow?: BrowserWindow | null) {
 
   tutorialWindow.setMenuBarVisibility(false);
 
-  tutorialWindow.webContents.on('did-finish-load', () => {
-    console.log('Tutorial window loaded successfully');
-  });
-
   tutorialWindow.on('closed', () => {
-    console.log('Tutorial window "closed" event triggered');
     tutorialWindow = null;
     if (parentWindow && !parentWindow.isDestroyed()) {
       if (!store.get('tutorial.setupProgress')) {
@@ -75,24 +72,21 @@ export function createTutorialWindow(parentWindow?: BrowserWindow | null) {
 
 export function completeTutorialWindow() {
   store.set('hasLaunchedBefore', true);
-  store.set('tutorial.guideProgress', { stepTitle: "Let's guide you to MOSAIC" });
+  store.set('tutorial.guideProgress', {
+    stepTitle: "Let's guide you to MOSAIC",
+  });
   store.delete('tutorial.setupProgress');
   closeTutorialWindow();
 }
 
 export function closeTutorialWindow() {
-  console.log('closeTutorialWindow called');
   if (tutorialWindow && !tutorialWindow.isDestroyed()) {
-    console.log('Tutorial window exists, destroying...');
     try {
       tutorialWindow.destroy();
-      console.log('Tutorial window destroyed');
     } catch (error) {
       console.error('Error destroying tutorial window:', error);
     }
     tutorialWindow = null;
-  } else {
-    console.log('No tutorial window to close or already destroyed');
   }
 }
 

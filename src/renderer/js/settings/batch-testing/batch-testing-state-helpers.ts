@@ -77,11 +77,12 @@ class BatchTestingStateHelpers {
     basePath: string,
   ) {
     if (category === 'mods') {
-      const result = await window.electronAPI.ensureModsFolderAvailable(basePath);
+      const result =
+        await window.electronAPI.ensureModsFolderAvailable(basePath);
       if (!result.success) {
         throw new Error(
-          result.error
-            || this.t(
+          result.error ||
+            this.t(
               'toasts.batchTestingModsFolderUnavailable',
               'Mods folder is not available. Reconnect your Switch and make sure the folder exists.',
             ),
@@ -91,11 +92,12 @@ class BatchTestingStateHelpers {
       return;
     }
 
-    const result = await window.electronAPI.ensurePluginsFolderAvailable(basePath);
+    const result =
+      await window.electronAPI.ensurePluginsFolderAvailable(basePath);
     if (!result.success) {
       throw new Error(
-        result.error
-          || this.t(
+        result.error ||
+          this.t(
             'toasts.batchTestingPluginsFolderUnavailable',
             'Plugins folder is not available. Reconnect your Switch and make sure the folder exists.',
           ),
@@ -212,11 +214,7 @@ class BatchTestingStateHelpers {
         })),
       ];
 
-      if (typeof (window.modManager as any).applyBatchTestingState === 'function') {
-        (window.modManager as any).applyBatchTestingState(mods, basePath);
-      } else {
-        window.modManager.loadMods(mods);
-      }
+      window.modManager.applyBatchTestingState(mods, basePath);
       return;
     }
 
@@ -240,11 +238,7 @@ class BatchTestingStateHelpers {
         })),
       ];
 
-      if (typeof (window.pluginManager as any).applyBatchTestingState === 'function') {
-        (window.pluginManager as any).applyBatchTestingState(plugins, basePath);
-      } else {
-        window.pluginManager.loadPlugins(plugins);
-      }
+      window.pluginManager.applyBatchTestingState(plugins, basePath);
     }
   }
 
@@ -272,7 +266,9 @@ class BatchTestingStateHelpers {
       };
     }
 
-    const disabledEntry = state.disabled.find((entry) => entry.name === itemName);
+    const disabledEntry = state.disabled.find(
+      (entry) => entry.name === itemName,
+    );
     if (disabledEntry) {
       return {
         entry: disabledEntry,
@@ -285,7 +281,7 @@ class BatchTestingStateHelpers {
 }
 
 if (typeof window !== 'undefined') {
-  (window as any).BatchTestingStateHelpers = BatchTestingStateHelpers;
+  window.BatchTestingStateHelpers = BatchTestingStateHelpers;
 }
 
 export {};

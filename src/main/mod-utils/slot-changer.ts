@@ -1,3 +1,5 @@
+import { promises as fsp } from 'node:fs';
+import os from 'os';
 import path from 'path';
 import * as fse from 'fs-extra';
 import { XMLParser } from 'fast-xml-parser';
@@ -6,6 +8,9 @@ import { PathData, PathDataEntry } from './mod-scanner';
 import { ModFileOperations } from '../mod-file-operations';
 import { ConfigGenerator } from './config-generator';
 import { PATHS } from '../config';
+
+const LEGACY_ID_FILE = '.fp-id';
+const OWNER_FILE = '.fp-owner';
 
 interface CustomData {
   cspName?: string;
@@ -30,7 +35,10 @@ export class SlotChanger {
     return relativePath.replace(/\\/g, '/');
   }
 
-  private static buildFinalPath(normalizedPath: string, newSlot: string): string {
+  private static buildFinalPath(
+    normalizedPath: string,
+    newSlot: string,
+  ): string {
     let newNum = newSlot.replace('c', '');
     if (newNum.length === 1) newNum = '0' + newNum;
 
@@ -44,7 +52,8 @@ export class SlotChanger {
     const tempPathParts = originalPath.split(/[/\\]/);
     const lastPart = tempPathParts[tempPathParts.length - 1];
 
-    tempPathParts[tempPathParts.length - 1] = `.temp_${currentSlot}_${lastPart}`;
+    tempPathParts[tempPathParts.length - 1] =
+      `.temp_${currentSlot}_${lastPart}`;
 
     return tempPathParts.join('/');
   }
@@ -92,7 +101,10 @@ export class SlotChanger {
         continue;
       }
 
-      if (!bestMatch || mapping.originalPath.length > bestMatch.originalPath.length) {
+      if (
+        !bestMatch ||
+        mapping.originalPath.length > bestMatch.originalPath.length
+      ) {
         bestMatch = mapping;
       }
     }
@@ -169,7 +181,9 @@ export class SlotChanger {
         }
       });
 
-      for (const [currentSlot, slotData] of Object.entries(pathData[fighterName])) {
+      for (const [currentSlot, slotData] of Object.entries(
+        pathData[fighterName],
+      )) {
         const newSlot = fighterAssignments.get(currentSlot);
 
         if (!newSlot || !slotData) {
@@ -238,11 +252,6 @@ export class SlotChanger {
           );
         }
       }
-
-      // Step 3: Move all files from temp paths to final paths
-      console.log(
-        '[changeSlots] Moving files from temporary to final paths...',
-      );
 
       for (const mapping of topLevelMappings) {
         try {
@@ -406,12 +415,12 @@ export class SlotChanger {
               SLOT_PATTERN.test(sourceSlot) && SLOT_PATTERN.test(targetSlot),
           )
           .map(([sourceSlot, targetSlot]) => ({
-          sourceSlot,
-          targetSlot,
-          shareSlot: ConfigGenerator.getDefaultShareSlot(
-            fighterName,
             sourceSlot,
-          ),
+            targetSlot,
+            shareSlot: ConfigGenerator.getDefaultShareSlot(
+              fighterName,
+              sourceSlot,
+            ),
           })),
         hasGeneratedConfig || configMode === 'merge',
         Array.from(assignments)
@@ -441,12 +450,12 @@ export class SlotChanger {
     return this.PRCXML_ALIASES[fighterName] || fighterName;
   }
 
-  private static getPrcxmlGroup(fighterName: string): string[] {
+  static getPrcxmlGroup(fighterName: string): string[] {
     const name = this.getPrcxmlName(fighterName);
     return this.PRCXML_GROUPS.find((group) => group.includes(name)) || [name];
   }
 
-  private static async readFighterIndexes(): Promise<Map<string, number>> {
+  static async readFighterIndexes(): Promise<Map<string, number>> {
     const namesData = await ModFileOperations.readModFile(
       path.join(PATHS.dataDir(), 'names.data'),
     );
@@ -525,33 +534,104 @@ export class SlotChanger {
       `${outputDir}/msg_name.xmsbt`,
       xmlContent,
     );
-    console.log('[writeMsgName] Successfully wrote msg_name.xmsbt');
   }
 
   static getBackupPath(modPath: string): string {
     return path.join(PATHS.slotBackupsDir(), path.basename(modPath));
   }
 
-  static async backupMod(modPath: string) {
+  private static readText(filePath: string): string | null {
+    try {
+      return fse.readFileSync(filePath, 'utf8').trim();
+    } catch {
+      return null;
+    }
+  }
+
+  private static readModId(modPath: string): string | null {
+    try {
+      return String(fse.statSync(modPath).birthtimeMs);
+    } catch {
+      return null;
+    }
+  }
+
+  private static async migrateLegacyId(modPath: string, backupPath: string) {
+    const legacyBackupId = this.readText(path.join(backupPath, LEGACY_ID_FILE));
+    const legacyModId = this.readText(path.join(modPath, LEGACY_ID_FILE));
+    const modId = this.readModId(modPath);
+    if (!modId) return;
+    if (legacyBackupId && legacyBackupId === legacyModId) {
+      await fse.writeFile(path.join(backupPath, OWNER_FILE), modId, 'utf8');
+    }
+    if (legacyBackupId) await fse.remove(path.join(backupPath, LEGACY_ID_FILE));
+    await fse.remove(path.join(modPath, LEGACY_ID_FILE));
+  }
+
+  static async backupBelongsTo(
+    modPath: string,
+    modId = this.readModId(modPath),
+  ) {
     const backupPath = this.getBackupPath(modPath);
+    if (!(await fse.pathExists(backupPath))) {
+      await fse.remove(path.join(modPath, LEGACY_ID_FILE));
+      return false;
+    }
+    await this.migrateLegacyId(modPath, backupPath);
+    return (
+      !!modId && this.readText(path.join(backupPath, OWNER_FILE)) === modId
+    );
+  }
+
+  static async backupMod(modPath: string) {
+    if (await this.backupBelongsTo(modPath)) return;
+
+    const backupPath = this.getBackupPath(modPath);
+    const pendingPath = `${backupPath}.fp-pending`;
+    await fse.remove(pendingPath);
+    await fse.copy(modPath, pendingPath);
+    await fse.writeFile(
+      path.join(pendingPath, OWNER_FILE),
+      this.readModId(modPath) ?? '',
+      'utf8',
+    );
     await fse.remove(backupPath);
-    await fse.copy(modPath, backupPath);
+    await fse.move(pendingPath, backupPath);
   }
 
   static async hasBackup(modPath: string): Promise<boolean> {
-    return fse.pathExists(this.getBackupPath(modPath));
+    return this.backupBelongsTo(modPath);
+  }
+
+  static async deleteBackup(modPath: string) {
+    await fse.remove(this.getBackupPath(modPath));
+  }
+
+  static async renameBackup(oldModPath: string, newModPath: string) {
+    const oldBackupPath = this.getBackupPath(oldModPath);
+    if (await fse.pathExists(oldBackupPath)) {
+      await this.migrateLegacyId(newModPath, oldBackupPath);
+    }
+    const modId = this.readModId(newModPath);
+    if (!(await this.backupBelongsTo(oldModPath, modId))) return;
+    if (await fse.pathExists(this.getBackupPath(newModPath))) return;
+    await fse.move(
+      this.getBackupPath(oldModPath),
+      this.getBackupPath(newModPath),
+    );
   }
 
   static async restoreBackup(modPath: string) {
     const backupPath = this.getBackupPath(modPath);
 
-    if (!(await fse.pathExists(backupPath))) {
+    if (!(await this.backupBelongsTo(modPath))) {
       throw new Error('No slot change backup found for this mod');
     }
 
     const restorePath = `${modPath}.fp-restore`;
     await fse.remove(restorePath);
     await fse.copy(backupPath, restorePath);
+    await fse.remove(path.join(restorePath, OWNER_FILE));
     await fse.remove(modPath);
     await fse.move(restorePath, modPath);
     await fse.remove(backupPath);
@@ -582,13 +662,76 @@ export class SlotChanger {
     return deletedPaths;
   }
 
+  static async applySlotChanges(
+    modPath: string,
+    pathData: PathData,
+    slotAssignments: Map<string, Map<string, string>>,
+    deletedSlots: Map<string, Set<string>>,
+    configMode?: ConfigMode,
+  ) {
+    await this.removeSlots(modPath, deletedSlots, pathData);
+
+    for (const [fighterName, slots] of deletedSlots) {
+      for (const slot of slots) {
+        slotAssignments.get(fighterName)?.delete(slot);
+      }
+    }
+
+    await this.changeSlots(
+      modPath,
+      slotAssignments,
+      pathData,
+      {},
+      true,
+      configMode,
+    );
+  }
+
+  static async previewRegeneratedConfig(
+    modPath: string,
+    pathData: PathData,
+    slotAssignments: Map<string, Map<string, string>>,
+    deletedSlots: Map<string, Set<string>>,
+  ): Promise<string> {
+    const previewPath = await fse.mkdtemp(
+      path.join(os.tmpdir(), 'mosaic-config-preview-'),
+    );
+
+    try {
+      const entries = await fsp.readdir(modPath, {
+        recursive: true,
+        withFileTypes: true,
+      });
+      for (const entry of entries) {
+        const target = path.join(
+          previewPath,
+          path.relative(modPath, path.join(entry.parentPath, entry.name)),
+        );
+        if (entry.isDirectory()) await fse.ensureDir(target);
+        else await fse.outputFile(target, '');
+      }
+
+      const configPath = path.join(previewPath, 'config.json');
+      await fse.copy(path.join(modPath, 'config.json'), configPath);
+      await this.applySlotChanges(
+        previewPath,
+        pathData,
+        slotAssignments,
+        deletedSlots,
+        'regenerate',
+      );
+      return await ModFileOperations.readModFile(configPath);
+    } finally {
+      await fse.remove(previewPath);
+    }
+  }
+
   static buildMsgNameEntries(
     fighterName: string,
     slots: string[],
     slotCustomNames: Record<string, CustomData>,
     defaultCustomNames: CustomData,
   ): string[] {
-    // Prepare XML content
     const xmlEntries: string[] = [];
 
     for (const slot of slots) {
@@ -690,7 +833,6 @@ export class SlotChanger {
     });
 
     try {
-      // First, read ui_chara_db.prcxml to get the actual labelIndex for each slot
       const slotToLabelIndex = {};
       const prcxmlPath = `${modPath}/ui/param/database/ui_chara_db.prcxml`;
 
@@ -700,18 +842,14 @@ export class SlotChanger {
         try {
           const prcxmlData = parser.parse(prcxmlContent);
 
-          // Navigate to the struct array (assuming it's under a root element)
-          // Adjust this path based on actual XML structure
           const structs = prcxmlData?.struct || [];
           const structArray = Array.isArray(structs) ? structs : [structs];
 
           for (const slot of slots) {
             const slotNum = parseInt(slot.replace('c', ''));
 
-            // Look for byte elements with hash="nXY_index"
             let nxyIndexValue: number | null = null;
 
-            // Search through structs for the byte element
             for (const struct of structArray) {
               if (!struct || !struct.byte) continue;
 
@@ -719,12 +857,10 @@ export class SlotChanger {
                 ? struct.byte
                 : [struct.byte];
 
-              // Try without leading zeros first
               let nxyByte = bytes.find(
                 (b) => b?.['@_hash'] === `n${slotNum}_index`,
               );
 
-              // If not found, try with leading zeros
               if (!nxyByte) {
                 nxyByte = bytes.find(
                   (b) =>
@@ -742,7 +878,6 @@ export class SlotChanger {
             if (nxyIndexValue !== null) {
               slotToLabelIndex[slot] = nxyIndexValue;
             } else {
-              // Fallback to default calculation
               slotToLabelIndex[slot] = slotNum + 8;
             }
           }
@@ -751,21 +886,18 @@ export class SlotChanger {
             '[readExistingCustomNames] Error parsing prcxml:',
             parseError,
           );
-          // If there's a parser error, use default calculation for all slots
           for (const slot of slots) {
             const slotNum = parseInt(slot.replace('c', ''));
             slotToLabelIndex[slot] = slotNum + 8;
           }
         }
       } else {
-        // If prcxml doesn't exist, use default calculation for all slots
         for (const slot of slots) {
           const slotNum = parseInt(slot.replace('c', ''));
           slotToLabelIndex[slot] = slotNum + 8;
         }
       }
 
-      // Read msg_name.xmsbt if it exists
       const msgNamePath = `${modPath}/ui/message/msg_name.xmsbt`;
 
       if (await ModFileOperations.fileExists(msgNamePath)) {
@@ -774,7 +906,6 @@ export class SlotChanger {
         try {
           const msgData = parser.parse(msgContent);
 
-          // Get the entries array
           const entries = msgData?.xmsbt?.entry || [];
           const entryArray = Array.isArray(entries) ? entries : [entries];
 
@@ -783,7 +914,6 @@ export class SlotChanger {
             const labelIndexPadded = String(labelIndexRaw).padStart(2, '0');
             const labelIndexUnpadded = String(labelIndexRaw);
 
-            // Find entries with specific labels - try both with and without leading zeros
             const cspEntry = entryArray.find(
               (e) =>
                 e?.['@_label'] ===
@@ -808,7 +938,6 @@ export class SlotChanger {
                   `nam_stage_name_${labelIndexUnpadded}_${fighterName}`,
             );
 
-            // Convert actual newlines to \n escape sequences for editing
             const cspText = (cspEntry?.text || '').replace(/\n/g, '\\n');
             const vsText = (vsEntry?.text || '').replace(/\n/g, '\\n');
             const boxingText = (boxingEntry?.text || '').replace(/\n/g, '\\n');
@@ -830,14 +959,12 @@ export class SlotChanger {
         }
       }
 
-      // Read announcer info from ui_chara_db.prcxml
       if (await ModFileOperations.fileExists(prcxmlPath)) {
         const prcxmlContent = await ModFileOperations.readModFile(prcxmlPath);
 
         try {
           const prcxmlData = parser.parse(prcxmlContent);
 
-          // Get the structs and hash40 elements
           const structs = prcxmlData?.struct || [];
           const structArray = Array.isArray(structs) ? structs : [structs];
 
@@ -845,7 +972,6 @@ export class SlotChanger {
             const labelIndex = slotToLabelIndex[slot];
             const labelPadded = String(labelIndex).padStart(2, '0');
 
-            // Search through structs for the hash40 element
             let announcerText = '';
 
             for (const struct of structArray) {
@@ -887,22 +1013,15 @@ export class SlotChanger {
       }
     } catch (error) {
       console.error('[readExistingCustomNames] Error:', error);
-      // Return empty customNames on error
     }
 
     return customNames;
   }
 
-  /**
-   * Gets default custom names from messages.data file
-   * @param {string} fighterNameInternal - Internal fighter name (e.g., 'mario', 'link')
-   * @returns {Object} - Object with cspName, vsName, and boxingRing properties
-   */
   static async getDefaultCustomNames(
     fighterNameInternal: string,
   ): Promise<CustomData> {
     try {
-      // Get the path to messages.data
       const messagesPath = path.join(PATHS.dataDir(), 'messages.data');
 
       if (!(await ModFileOperations.fileExists(messagesPath))) {
@@ -910,7 +1029,6 @@ export class SlotChanger {
         return {};
       }
 
-      // Read and parse the XML file
       const xmlContent = await ModFileOperations.readModFile(messagesPath);
       const parser = new XMLParser({
         ignoreAttributes: false,
@@ -923,16 +1041,13 @@ export class SlotChanger {
       try {
         const xmlData = parser.parse(xmlContent);
 
-        // Build label patterns
         const cspLabel = `nam_chr1_08_${fighterNameInternal}`;
         const vsLabel = `nam_chr2_08_${fighterNameInternal}`;
         const boxingRingLabel = `nam_stage_name_08_${fighterNameInternal}`;
 
-        // Get entries array
         const entries = xmlData?.xmsbt?.entry || [];
         const entryArray = Array.isArray(entries) ? entries : [entries];
 
-        // Find matching entries
         const cspEntry = entryArray.find((e) => e?.['@_label'] === cspLabel);
         const vsEntry = entryArray.find((e) => e?.['@_label'] === vsLabel);
         const boxingRingEntry = entryArray.find(

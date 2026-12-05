@@ -85,7 +85,6 @@ class LogsManager {
       window.electronAPI.onMainLog((logData) => {
         this.addLog(logData.level || 'log', [logData.message], true);
       });
-      console.log('Main process logs listener initialized');
     }
   }
 
@@ -190,7 +189,10 @@ class LogsManager {
     if (!developerLogsBtn) return;
 
     developerLogsBtn.classList.toggle('active', this.showDeveloperLogs);
-    developerLogsBtn.setAttribute('aria-pressed', String(this.showDeveloperLogs));
+    developerLogsBtn.setAttribute(
+      'aria-pressed',
+      String(this.showDeveloperLogs),
+    );
   }
 
   isDeveloperLog(log: Log) {
@@ -311,7 +313,7 @@ class LogsManager {
       return;
     }
 
-    this.logsContainer.innerHTML = '';
+    this.logsContainer.replaceChildren();
     filteredLogs.forEach((log) => this.appendLogEntry(log, false));
 
     this.logsContainer.scrollTop = this.logsContainer.scrollHeight;
@@ -343,7 +345,7 @@ class LogsManager {
       <div class="log-time">${time}</div>
       <div class="log-icon">${icon}</div>
       ${sourceTag}
-      <div class="log-message">${this.escapeHtml(log.message)}</div>
+      <div class="log-message">${escapeHtml(log.message)}</div>
     `;
 
     this.logsContainer.appendChild(logElement);
@@ -369,12 +371,6 @@ class LogsManager {
     return icons[level] || icons.log;
   }
 
-  escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-  }
-
   getFilteredLogs() {
     return this.logs.filter((log) => this.isLogVisible(log));
   }
@@ -382,7 +378,6 @@ class LogsManager {
 
 if (typeof window !== 'undefined') {
   window.logsManager = new LogsManager();
-  console.log('Logs Manager initialized');
 }
 
 export { type LogsManager };

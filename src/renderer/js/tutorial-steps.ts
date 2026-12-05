@@ -1,5 +1,8 @@
+const ARCROPOLIS_CONTENTS_PATH = ['atmosphere', 'contents', '01006A800016E000'];
+
 document.addEventListener('DOMContentLoaded', () => {
   let tutorialDevMode = false;
+  let lastInstallError: string | null = null;
   const devOverrides: Record<string, any> = {};
 
   async function warnIfEmulatorExe(
@@ -12,11 +15,11 @@ document.addEventListener('DOMContentLoaded', () => {
     statusDiv.insertAdjacentHTML(
       'beforeend',
       `
-                    <div style="margin-top: 12px; background: rgba(255, 193, 7, 0.1); border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 12px; padding: 12px 16px; display: flex; gap: 12px; align-items: flex-start;">
-                        <i class="bi bi-exclamation-triangle-fill" style="color: #ffc107; font-size: 18px;"></i>
-                        <span style="color: rgba(255,255,255,0.8); font-size: 13px; text-align: left;">
-                            This folder contains the emulator's <strong style="color: #fff;">.exe</strong>, so it's probably not the right one.
-                            Select the folder that contains <strong style="color: #fff;">${dataFolder}</strong>, usually located in <strong style="color: #fff;">AppData</strong> (e.g. <span style="font-family: monospace;">%APPDATA%</span>).
+                    <div class="tutorial-exe-warning">
+                        <i class="bi bi-exclamation-triangle-fill tutorial-icon-warning"></i>
+                        <span class="tutorial-exe-warning-text">
+                            This folder contains the emulator's <strong class="tutorial-text-white">.exe</strong>, so it's probably not the right one.
+                            Select the folder that contains <strong class="tutorial-text-white">${dataFolder}</strong>, usually located in <strong class="tutorial-text-white">AppData</strong> (e.g. <span class="tutorial-mono">%APPDATA%</span>).
                         </span>
                     </div>
                 `,
@@ -37,23 +40,16 @@ document.addEventListener('DOMContentLoaded', () => {
         return { success: true, drives: [] };
       return window.tutorialAPI.detectSdDrives();
     },
-    async installARCropolis(p: string): Promise<any> {
-      if (tutorialDevMode && devOverrides['dev.installFail'])
-        return { success: false, error: 'DEV: Simulated installation failure' };
-      return (window.tutorialAPI as any).installARCropolis
-        ? (window.tutorialAPI as any).installARCropolis(p)
-        : { success: false };
-    },
-    async getSkylineRelease(): Promise<any> {
+    async getOzoneRelease(): Promise<any> {
       if (tutorialDevMode && devOverrides['dev.installFail']) {
         return {
           success: false,
-          error: 'DEV: Simulated Skyline release fetch failure',
+          error: 'DEV: Simulated Ozone release fetch failure',
           code: 'DEV_INSTALL_FAILURE',
-          details: { stage: 'fetch-skyline-release' },
+          details: { stage: 'fetch-ozone-release' },
         };
       }
-      return window.tutorialAPI.getSkylineRelease();
+      return window.tutorialAPI.getGithubRelease('WuBoytH/ozone');
     },
     async detectYuzuPath(): Promise<any> {
       if (tutorialDevMode && devOverrides['dev.emulatorNotFound'])
@@ -77,63 +73,165 @@ document.addEventListener('DOMContentLoaded', () => {
     );
   };
 
-  const chooseArcropolisRelease = async (container: HTMLElement) => {
-    const savedVersion = await apiWrapper.storeGet('ssbuVersion');
-
-    container.innerHTML = `
-      <fieldset style="border: 0; margin: 0; padding: 0; display: grid; gap: 12px;">
-        <legend style="color: #fff; font-size: 16px; font-weight: 700; margin-bottom: 4px;">Which version of Super Smash Bros. Ultimate do you have?</legend>
-        <label style="display: block; cursor: pointer; padding: 16px; border: 1px solid rgba(76, 175, 80, 0.45); border-radius: 12px; background: rgba(76, 175, 80, 0.1);">
-          <span style="display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 700;">
-            <input type="radio" name="ssbu-version" value="13.0.4" ${savedVersion === '13.0.4' ? 'checked' : ''}>
-            SSBU 13.0.4
-          </span>
-          <span style="display: block; margin: 8px 0 0 24px; color: rgba(255,255,255,0.72); font-size: 13px; line-height: 1.5;">
-            Installs ARCropolis 4.0.8. Marketplace will use SSBU 13.0.4 versions where available.
-          </span>
-        </label>
-        <label style="display: block; cursor: pointer; padding: 16px; border: 1px solid rgba(122, 155, 255, 0.35); border-radius: 12px; background: rgba(122, 155, 255, 0.08);">
-          <span style="display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 700;">
-            <input type="radio" name="ssbu-version" value="13.0.5" ${savedVersion === '13.0.5' ? 'checked' : ''}>
-            SSBU 13.0.5
-          </span>
-          <span style="display: block; margin: 8px 0 0 24px; color: rgba(255,255,255,0.72); font-size: 13px; line-height: 1.5;">
-            Installs ARCropolis 4.1.1. Marketplace will use SSBU 13.0.5 versions where available.
-          </span>
-        </label>
-        <button id="install-selected-arcropolis" type="button" class="tutorial-btn tutorial-btn-primary" style="justify-self: end; margin-top: 4px;" disabled>
-          Continue and install
-        </button>
-      </fieldset>
-    `;
-
-    const installButton = container.querySelector<HTMLButtonElement>('#install-selected-arcropolis')!;
-    installButton.disabled = !container.querySelector('input[name="ssbu-version"]:checked');
-    container.querySelectorAll<HTMLInputElement>('input[name="ssbu-version"]').forEach((radio) => {
-      radio.addEventListener('change', () => { installButton.disabled = false; });
-    });
-
-    return new Promise<any>((resolve, reject) => {
-      installButton.addEventListener('click', async () => {
-        const version = container.querySelector<HTMLInputElement>('input[name="ssbu-version"]:checked')?.value;
-        if (version !== '13.0.4' && version !== '13.0.5') return;
-        installButton.disabled = true;
-        try {
-          const release = await window.tutorialAPI.getGithubRelease(
-            'Raytwo/ARCropolis', version === '13.0.4' ? 'v4.0.8' : 'v4.1.1',
-          );
-          if (!release.success) throw new Error(`Failed to get ARCropolis for SSBU ${version}`);
-          const saved = await window.tutorialAPI.store.set('ssbuVersion', version);
-          if (!saved?.success) throw new Error('Failed to save SSBU version');
-          resolve(release);
-        } catch (error) {
-          reject(error);
-        }
-      });
-    });
+  const joinTutorialPath = async (...parts: string[]) => {
+    const result = await window.tutorialAPI.joinPath(...parts);
+    if (!result.success) throw new Error('Failed to construct path');
+    return result.path;
   };
 
-  // Check for restored dev mode state
+  const renderInstallProgress = (
+    statusDiv: HTMLElement,
+    message: string,
+    percent: number,
+  ) => {
+    statusDiv.innerHTML = `
+                <div class="tutorial-box">
+                    <div class="tutorial-progress-label">${message}</div>
+                    <div class="tutorial-progress-track">
+                        <div class="tutorial-progress-fill" style="width: ${percent}%;"></div>
+                    </div>
+                </div>
+            `;
+  };
+
+  const downloadToTemp = async (url: string, fileName: string) => {
+    const tempDirResult = await window.tutorialAPI.getTempDir();
+    if (!tempDirResult.success) throw new Error('Failed to get temp directory');
+    return window.tutorialAPI.downloadArcropolis(
+      url,
+      await joinTutorialPath(
+        tempDirResult.path,
+        `${fileName}-${Date.now()}.zip`,
+      ),
+    );
+  };
+
+  const installArcropolis = async (
+    statusDiv: HTMLElement,
+    dataRoot: string,
+    extraDirs: string[][],
+  ) => {
+    renderInstallProgress(statusDiv, 'Fetching latest releases...', 10);
+    const ozoneRelease = await apiWrapper.getOzoneRelease();
+    if (!ozoneRelease.success)
+      throw createTutorialIpcError('Failed to get Ozone release', ozoneRelease);
+    const arcropolisRelease =
+      await window.tutorialAPI.getGithubRelease('Raytwo/ARCropolis');
+    if (!arcropolisRelease.success)
+      throw createTutorialIpcError(
+        'Failed to get ARCropolis release',
+        arcropolisRelease,
+      );
+
+    renderInstallProgress(
+      statusDiv,
+      `Downloading Ozone ${ozoneRelease.version} (exefs)...`,
+      20,
+    );
+    const ozone = await downloadToTemp(ozoneRelease.downloadUrl, 'ozone');
+    if (!ozone.success) throw new Error('Ozone download failed');
+
+    renderInstallProgress(
+      statusDiv,
+      `Downloading ARCropolis ${arcropolisRelease.version} (romfs)...`,
+      40,
+    );
+    const arcropolis = await downloadToTemp(
+      arcropolisRelease.downloadUrl,
+      'arcropolis',
+    );
+    if (!arcropolis.success) throw new Error('ARCropolis download failed');
+
+    renderInstallProgress(statusDiv, 'Installing Ozone (exefs)...', 60);
+    const contentsDir = await joinTutorialPath(
+      dataRoot,
+      ...ARCROPOLIS_CONTENTS_PATH,
+    );
+    await window.tutorialAPI.createDirectory(contentsDir);
+    const ozoneExtract = await window.tutorialAPI.extractSkyline(
+      ozone.path,
+      contentsDir,
+    );
+    if (!ozoneExtract.success) throw new Error('Ozone extraction failed');
+    await window.tutorialAPI.store.set('pluginLoader', 'ozone');
+    await window.tutorialAPI.store.set(
+      'pluginLoaderVersion',
+      ozoneRelease.version,
+    );
+
+    renderInstallProgress(statusDiv, 'Installing ARCropolis (romfs)...', 80);
+    const arcropolisExtract = await window.tutorialAPI.extractArcropolis(
+      arcropolis.path,
+      contentsDir,
+    );
+    if (!arcropolisExtract.success)
+      throw new Error('ARCropolis extraction failed');
+    await window.tutorialAPI.store.set(
+      'arcropolisVersion',
+      arcropolisRelease.version,
+    );
+
+    for (const dir of extraDirs) {
+      await window.tutorialAPI.createDirectory(
+        await joinTutorialPath(dataRoot, ...dir),
+      );
+    }
+
+    statusDiv.innerHTML = `
+                <div class="tutorial-box-success">
+                    <div class="tutorial-row">
+                        <i class="bi bi-check-circle-fill tutorial-icon-success"></i>
+                        <div>
+                            <strong class="tutorial-label">Installation complete!</strong>
+                            <span class="tutorial-text-muted-sm">Ozone ${ozoneRelease.version} (exefs) + ARCropolis ${arcropolisRelease.version} (romfs)</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+  };
+
+  const runArcropolisInstallStep = async (options: {
+    statusSelector: string;
+    pathKey: string;
+    missingPathMessage: string;
+    dataFolder: string | null;
+    extraDirs: string[][];
+  }) => {
+    const statusDiv = document.querySelector<HTMLElement>(
+      options.statusSelector,
+    );
+    const nextBtn = document.querySelector<HTMLElement>('#next-btn');
+    if (!statusDiv) return;
+
+    if (nextBtn) {
+      nextBtn.style.opacity = '0.5';
+      nextBtn.style.pointerEvents = 'none';
+    }
+
+    try {
+      const basePath = (await apiWrapper.storeGet(options.pathKey)) as
+        | string
+        | null;
+      if (!basePath) {
+        statusDiv.innerHTML = `<div class="tutorial-text-error">Error: ${options.missingPathMessage}</div>`;
+        return;
+      }
+
+      const dataRoot = options.dataFolder
+        ? await joinTutorialPath(basePath, options.dataFolder)
+        : basePath;
+      await installArcropolis(statusDiv, dataRoot, options.extraDirs);
+
+      if (nextBtn) {
+        nextBtn.style.opacity = '1';
+        nextBtn.style.pointerEvents = 'auto';
+      }
+    } catch (error) {
+      console.error('Installation error:', error);
+      renderTutorialInstallationError(statusDiv, error);
+    }
+  };
+
   try {
     const restoredState = localStorage.getItem('tutorialDevState');
     if (restoredState) {
@@ -146,3045 +244,37 @@ document.addEventListener('DOMContentLoaded', () => {
     console.error('Error restoring dev state:', e);
   }
 
-  let steps = [
-    {
-      icon: 'bi-stars',
-      title: 'Welcome to MOSAIC',
-      description: 'Your all-in-one mod manager for Super Smash Bros Ultimate',
-      content: `
-<div style="text-align: center;">
-    <h3 style="color: #fff; margin-bottom: 12px; font-size: 20px; font-weight: 600;">Let's get you started</h3>
-    <p style="margin-bottom: 20px; color: rgba(255,255,255,0.7); font-size: 15px; line-height: 1.6;">This quick tutorial will help you set up MOSAIC 4 in just a few steps.</p>
-    
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; text-align: left;">
-        <div style="padding: 20px; background: rgba(255, 255, 255, 0.05); border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.05); transition: transform 0.2s ease;">
-            <i class="bi bi-collection-play" style="font-size: 24px; color: #7a9bff; margin-bottom: 12px; display: block;"></i>
-            <strong style="display: block; color: #fff; margin-bottom: 4px;">Manage Mods</strong>
-            <span style="color: rgba(255,255,255,0.5); font-size: 13px;">Organize effortlessly</span>
-        </div>
-        
-        <div style="padding: 20px; background: rgba(255, 255, 255, 0.05); border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.05);">
-            <i class="bi bi-cloud-download" style="font-size: 24px; color: #7a9bff; margin-bottom: 12px; display: block;"></i>
-            <strong style="display: block; color: #fff; margin-bottom: 4px;">1-Click Install</strong>
-            <span style="color: rgba(255,255,255,0.5); font-size: 13px;">From GameBanana</span>
-        </div>
-        
-        <div style="padding: 20px; background: rgba(255, 255, 255, 0.05); border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.05);">
-            <i class="bi bi-people" style="font-size: 24px; color: #7a9bff; margin-bottom: 12px; display: block;"></i>
-            <strong style="display: block; color: #fff; margin-bottom: 4px;">Characters</strong>
-            <span style="color: rgba(255,255,255,0.5); font-size: 13px;">Sorted by fighter</span>
-        </div>
-        
-        <div style="padding: 20px; background: rgba(255, 255, 255, 0.05); border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.05);">
-            <i class="bi bi-plugin" style="font-size: 24px; color: #7a9bff; margin-bottom: 12px; display: block;"></i>
-            <strong style="display: block; color: #fff; margin-bottom: 4px;">Plugins</strong>
-            <span style="color: rgba(255,255,255,0.5); font-size: 13px;">Handle .nro files</span>
-        </div>
-    </div>
-</div>
-`,
+  const stepContext: TutorialStepContext = {
+    apiWrapper,
+    warnIfEmulatorExe,
+    getHardwareLibraryMode,
+    runArcropolisInstallStep,
+    renderProgressDots,
+    setupExternalLinks,
+    setupDiscordLinks,
+    renderStep,
+    get steps() {
+      return steps;
     },
-    // ARCropolis Installation Steps - Inserted after welcome
-    {
-      icon: 'bi-device-hdd',
-      title: 'Hardware Type',
-      description: 'Tell us about your setup',
-      content: `
-<div style="text-align: center;">
-    <div style="width: 80px; height: 80px; background: linear-gradient(135deg, rgba(122, 155, 255, 0.2), rgba(90, 123, 240, 0.2)); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 24px; box-shadow: 0 8px 32px rgba(122, 155, 255, 0.2);">
-        <i class="bi bi-device-hdd" style="font-size: 40px; color: #7a9bff;"></i>
-    </div>
-    
-    <h3 style="color: #fff; margin-bottom: 12px; font-size: 24px; font-weight: 700;">What are you using?</h3>
-    <p style="margin-bottom: 20px; color: rgba(255,255,255,0.6); font-size: 14px;">Are you playing on a real Nintendo Switch or an emulator?</p>
-    
-    <div style="display: flex; gap: 20px; max-width: 600px; margin: 0 auto;">
-        <label class="hardware-option" data-value="hardware" style="flex: 1; position: relative; cursor: pointer;">
-            <input type="radio" name="hardware-type" value="hardware" style="position: absolute; opacity: 0; pointer-events: none;">
-            <div class="option-card" style="background: linear-gradient(135deg, rgba(122, 155, 255, 0.1), rgba(90, 123, 240, 0.05)); border: 2px solid rgba(122, 155, 255, 0.3); border-radius: 16px; padding: 32px 24px; text-align: center; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); position: relative; overflow: hidden;">
-                <div style="position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, #7a9bff, #5a7bf0); opacity: 0; transition: opacity 0.3s;"></div>
-                <div style="width: 64px; height: 64px; background: rgba(122, 155, 255, 0.15); border-radius: 16px; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; transition: all 0.3s;">
-                    <i class="bi bi-nintendo-switch" style="font-size: 36px; color: #7a9bff;"></i>
-                </div>
-                <h4 style="color: #fff; font-size: 18px; font-weight: 700; margin: 0 0 8px 0;">Real Hardware</h4>
-                <p style="color: rgba(255,255,255,0.5); font-size: 13px; margin: 0;">Nintendo Switch</p>
-                <div class="check-icon" style="position: absolute; top: 16px; right: 16px; width: 28px; height: 28px; background: #4caf50; border-radius: 50%; display: none; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(76, 175, 80, 0.4);">
-                    <i class="bi bi-check-lg" style="color: #fff; font-size: 16px;"></i>
-                </div>
-            </div>
-        </label>
-        
-        <label class="hardware-option" data-value="emulator" style="flex: 1; position: relative; cursor: pointer;">
-            <input type="radio" name="hardware-type" value="emulator" style="position: absolute; opacity: 0; pointer-events: none;">
-            <div class="option-card" style="background: linear-gradient(135deg, rgba(122, 155, 255, 0.1), rgba(90, 123, 240, 0.05)); border: 2px solid rgba(122, 155, 255, 0.3); border-radius: 16px; padding: 32px 24px; text-align: center; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); position: relative; overflow: hidden;">
-                <div style="position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, #7a9bff, #5a7bf0); opacity: 0; transition: opacity 0.3s;"></div>
-                <div style="width: 64px; height: 64px; background: rgba(122, 155, 255, 0.15); border-radius: 16px; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; transition: all 0.3s;">
-                    <i class="bi bi-laptop" style="font-size: 36px; color: #7a9bff;"></i>
-                </div>
-                <h4 style="color: #fff; font-size: 18px; font-weight: 700; margin: 0 0 8px 0;">Emulator</h4>
-                <p style="color: rgba(255,255,255,0.5); font-size: 13px; margin: 0;">Yuzu or Ryujinx</p>
-                <div class="check-icon" style="position: absolute; top: 16px; right: 16px; width: 28px; height: 28px; background: #4caf50; border-radius: 50%; display: none; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(76, 175, 80, 0.4);">
-                    <i class="bi bi-check-lg" style="color: #fff; font-size: 16px;"></i>
-                </div>
-            </div>
-        </label>
-    </div>
-</div>
-
-<style>
-.hardware-option input:checked + .option-card {
-    border-color: #7a9bff;
-    background: linear-gradient(135deg, rgba(122, 155, 255, 0.2), rgba(90, 123, 240, 0.1));
-    box-shadow: 0 8px 32px rgba(122, 155, 255, 0.3);
-    transform: translateY(-4px);
-}
-
-.hardware-option input:checked + .option-card > div:first-of-type {
-    opacity: 1;
-}
-
-.hardware-option input:checked + .option-card .check-icon {
-    display: flex;
-}
-
-.hardware-option input:checked + .option-card > div:nth-of-type(2) {
-    background: rgba(122, 155, 255, 0.25);
-    transform: scale(1.1);
-}
-
-.hardware-option:hover .option-card {
-    border-color: rgba(122, 155, 255, 0.5);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 16px rgba(122, 155, 255, 0.2);
-}
-</style>
-`,
-      onRender: async () => {
-        const nextBtn = document.querySelector<HTMLElement>('#next-btn');
-        const hardwareRadios = document.querySelectorAll<HTMLElement>(
-          'input[name="hardware-type"]',
-        );
-
-        // Load saved answer
-        if (window.tutorialAPI) {
-          try {
-            const hardwareType = await apiWrapper.storeGet(
-              'tutorial.hardwareType',
-            );
-            if (hardwareType) {
-              const radio = document.querySelector<HTMLInputElement>(
-                `input[name="hardware-type"][value="${hardwareType}"]`,
-              );
-              if (radio) {
-                radio.checked = true;
-                radio.dispatchEvent(new Event('change'));
-              }
-            }
-          } catch (e) {
-            console.error('Error loading tutorial state:', e);
-          }
-        }
-
-        // Disable Next until selected
-        const disableNext = () => {
-          if (nextBtn) {
-            nextBtn.style.opacity = '0.5';
-            nextBtn.style.pointerEvents = 'none';
-            nextBtn.style.cursor = 'not-allowed';
-          }
-        };
-
-        const enableNext = () => {
-          if (nextBtn) {
-            nextBtn.style.opacity = '1';
-            nextBtn.style.pointerEvents = 'auto';
-            nextBtn.style.cursor = 'pointer';
-          }
-        };
-
-        disableNext();
-
-        const checkAndSave = async () => {
-          const hardwareSelected = document.querySelector<HTMLInputElement>(
-            'input[name="hardware-type"]:checked',
-          );
-
-          if (hardwareSelected && window.tutorialAPI) {
-            const hardwareType = hardwareSelected.value;
-            await window.tutorialAPI.store.set(
-              'tutorial.hardwareType',
-              hardwareType,
-            );
-            await window.tutorialAPI.store.set(
-              'appRunMode',
-              hardwareType === 'hardware' ? 'hardware' : 'emulator',
-            );
-
-            if (nextBtn) {
-              nextBtn.style.opacity = '1';
-              nextBtn.style.pointerEvents = 'auto';
-              nextBtn.style.cursor = 'pointer';
-            }
-
-            await renderProgressDots();
-          }
-        };
-
-        hardwareRadios.forEach((radio) => {
-          radio.addEventListener('change', checkAndSave);
-        });
-
-        // Initial check
-        checkAndSave();
-      },
+    get currentStep() {
+      return currentStep;
     },
-    {
-      icon: 'bi-shield-check',
-      title: 'Switch Modded Check',
-      description: 'Confirm your Switch is ready for homebrew',
-      content: `
-<div style="text-align: center;">
-    <div style="width: 80px; height: 80px; background: linear-gradient(135deg, rgba(122, 155, 255, 0.2), rgba(90, 123, 240, 0.2)); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 24px; box-shadow: 0 8px 32px rgba(122, 155, 255, 0.2);">
-        <i class="bi bi-shield-check" style="font-size: 40px; color: #7a9bff;"></i>
-    </div>
-
-    <h3 style="color: #fff; margin-bottom: 12px; font-size: 24px; font-weight: 700;">Is your Switch modded?</h3>
-    <p style="margin-bottom: 20px; color: rgba(255,255,255,0.6); font-size: 14px;">MOSAIC needs a modded Switch before installing Skyline, ARCropolis, and Smash mods.</p>
-
-    <div style="display: flex; gap: 20px; max-width: 500px; margin: 0 auto;">
-        <label class="switch-modded-option" data-value="yes" style="flex: 1; position: relative; cursor: pointer;">
-            <input type="radio" name="switch-modded" value="yes" style="position: absolute; opacity: 0; pointer-events: none;">
-            <div class="option-card-yes" style="background: linear-gradient(135deg, rgba(76, 175, 80, 0.1), rgba(56, 142, 60, 0.05)); border: 2px solid rgba(76, 175, 80, 0.3); border-radius: 16px; padding: 28px 20px; text-align: center; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); position: relative; overflow: hidden;">
-                <div style="position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, #4caf50, #388e3c); opacity: 0; transition: opacity 0.3s;"></div>
-                <i class="bi bi-check-circle-fill" style="font-size: 36px; color: #4caf50; display: block; margin-bottom: 16px;"></i>
-                <h4 style="color: #fff; font-size: 18px; font-weight: 700; margin: 0 0 8px 0;">Yes</h4>
-                <p style="color: rgba(255,255,255,0.5); font-size: 13px; margin: 0;">Continue setup</p>
-                <div class="check-icon" style="position: absolute; top: 16px; right: 16px; width: 28px; height: 28px; background: #4caf50; border-radius: 50%; display: none; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(76, 175, 80, 0.4);">
-                    <i class="bi bi-check-lg" style="color: #fff; font-size: 16px;"></i>
-                </div>
-            </div>
-        </label>
-
-        <label class="switch-modded-option" data-value="no" style="flex: 1; position: relative; cursor: pointer;">
-            <input type="radio" name="switch-modded" value="no" style="position: absolute; opacity: 0; pointer-events: none;">
-            <div class="option-card-no" style="background: linear-gradient(135deg, rgba(255, 193, 7, 0.1), rgba(255, 152, 0, 0.05)); border: 2px solid rgba(255, 193, 7, 0.3); border-radius: 16px; padding: 28px 20px; text-align: center; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); position: relative; overflow: hidden;">
-                <div style="position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, #ffc107, #ff9800); opacity: 0; transition: opacity 0.3s;"></div>
-                <i class="bi bi-box-arrow-up-right" style="font-size: 36px; color: #ffc107; display: block; margin-bottom: 16px;"></i>
-                <h4 style="color: #fff; font-size: 18px; font-weight: 700; margin: 0 0 8px 0;">No</h4>
-                <p style="color: rgba(255,255,255,0.5); font-size: 13px; margin: 0;">Open the guide first</p>
-                <div class="check-icon" style="position: absolute; top: 16px; right: 16px; width: 28px; height: 28px; background: #ffc107; border-radius: 50%; display: none; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(255, 193, 7, 0.4);">
-                    <i class="bi bi-check-lg" style="color: #fff; font-size: 16px;"></i>
-                </div>
-            </div>
-        </label>
-    </div>
-
-    <div id="switch-modded-help" style="margin: 22px auto 0; max-width: 520px;"></div>
-</div>
-
-<style>
-.switch-modded-option input:checked + .option-card-yes {
-    border-color: #4caf50;
-    background: linear-gradient(135deg, rgba(76, 175, 80, 0.2), rgba(56, 142, 60, 0.1));
-    box-shadow: 0 8px 32px rgba(76, 175, 80, 0.3);
-    transform: translateY(-4px);
-}
-
-.switch-modded-option input:checked + .option-card-no {
-    border-color: #ffc107;
-    background: linear-gradient(135deg, rgba(255, 193, 7, 0.2), rgba(255, 152, 0, 0.1));
-    box-shadow: 0 8px 32px rgba(255, 193, 7, 0.3);
-    transform: translateY(-4px);
-}
-
-.switch-modded-option input:checked + .option-card-yes > div:first-of-type,
-.switch-modded-option input:checked + .option-card-no > div:first-of-type {
-    opacity: 1;
-}
-
-.switch-modded-option input:checked + .option-card-yes .check-icon,
-.switch-modded-option input:checked + .option-card-no .check-icon {
-    display: flex;
-}
-
-.switch-modded-option:hover .option-card-yes,
-.switch-modded-option:hover .option-card-no {
-    border-color: rgba(122, 155, 255, 0.5);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 16px rgba(122, 155, 255, 0.2);
-}
-</style>
-`,
-      onRender: async () => {
-        const nextBtn = document.querySelector<HTMLElement>('#next-btn');
-        const switchModdedRadios = document.querySelectorAll<HTMLElement>(
-          'input[name="switch-modded"]',
-        );
-        const helpDiv = document.querySelector<HTMLElement>(
-          '#switch-modded-help',
-        );
-
-        const disableNext = () => {
-          if (nextBtn) {
-            nextBtn.style.opacity = '0.5';
-            nextBtn.style.pointerEvents = 'none';
-            nextBtn.style.cursor = 'not-allowed';
-          }
-        };
-
-        const enableNext = () => {
-          if (nextBtn) {
-            nextBtn.style.opacity = '1';
-            nextBtn.style.pointerEvents = 'auto';
-            nextBtn.style.cursor = 'pointer';
-          }
-        };
-
-        const showGuideMessage = () => {
-          disableNext();
-          if (!helpDiv) return;
-
-          helpDiv.innerHTML = `
-            <div style="background: rgba(255, 193, 7, 0.1); border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 12px; padding: 16px; text-align: left;">
-                <p style="color: #ffc107; margin: 0 0 12px 0; font-weight: 600;">
-                    Mod your Switch first, then come back here.
-                </p>
-                <p style="color: rgba(255,255,255,0.7); font-size: 13px; line-height: 1.5; margin: 0 0 14px 0;">
-                    Follow the Switch homebrew guide, restart this tutorial when your Switch is ready, then answer "Yes" to continue.
-                </p>
-                <a href="https://switch.hacks.guide/" target="_blank" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; background: rgba(122, 155, 255, 0.2); color: #7a9bff; border: 1px solid rgba(122, 155, 255, 0.3); border-radius: 8px; text-decoration: none; font-weight: 600;">
-                    Open switch.hacks.guide <i class="bi bi-box-arrow-up-right"></i>
-                </a>
-            </div>
-          `;
-          setupExternalLinks(helpDiv);
-        };
-
-        disableNext();
-
-        if (window.tutorialAPI) {
-          try {
-            const switchModded = await apiWrapper.storeGet(
-              'tutorial.switchModded',
-            );
-            if (switchModded !== null && switchModded !== undefined) {
-              const value = switchModded ? 'yes' : 'no';
-              const radio = document.querySelector<HTMLInputElement>(
-                `input[name="switch-modded"][value="${value}"]`,
-              );
-              if (radio) {
-                radio.checked = true;
-              }
-              if (switchModded) {
-                enableNext();
-              } else {
-                showGuideMessage();
-              }
-            }
-          } catch (e) {
-            console.error('Error loading Switch modded state:', e);
-          }
-        }
-
-        const checkAndSave = async () => {
-          const switchModdedSelected = document.querySelector<HTMLInputElement>(
-            'input[name="switch-modded"]:checked',
-          );
-          if (!switchModdedSelected || !window.tutorialAPI) return;
-
-          const switchModded = switchModdedSelected.value === 'yes';
-          await window.tutorialAPI.store.set(
-            'tutorial.switchModded',
-            switchModded,
-          );
-
-          if (switchModded) {
-            if (helpDiv) {
-              helpDiv.innerHTML = `
-                <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 14px; text-align: center;">
-                    <span style="color: #fff;">Good. You can continue with the Switch setup.</span>
-                </div>
-              `;
-            }
-            enableNext();
-          } else {
-            showGuideMessage();
-          }
-
-          await renderProgressDots();
-        };
-
-        switchModdedRadios.forEach((radio) => {
-          radio.addEventListener('change', checkAndSave);
-        });
-      },
+    set currentStep(value) {
+      currentStep = value;
     },
-    {
-      icon: 'bi-question-circle',
-      title: 'ARCropolis Status',
-      description: 'Do you already have ARCropolis installed?',
-      content: `
-<div style="text-align: center;">
-    <div style="width: 80px; height: 80px; background: linear-gradient(135deg, rgba(76, 175, 80, 0.2), rgba(56, 142, 60, 0.2)); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 24px; box-shadow: 0 8px 32px rgba(76, 175, 80, 0.2);">
-        <i class="bi bi-question-circle" style="font-size: 40px; color: #4caf50;"></i>
-    </div>
-    
-    <h3 style="color: #fff; margin-bottom: 12px; font-size: 24px; font-weight: 700;">ARCropolis Installation</h3>
-    <p style="margin-bottom: 20px; color: rgba(255,255,255,0.6); font-size: 14px;">ARCropolis is required to use mods. Have you already installed it?</p>
-    
-    <div style="display: flex; gap: 20px; max-width: 500px; margin: 0 auto;">
-        <label class="arcropolis-option" data-value="yes" style="flex: 1; position: relative; cursor: pointer;">
-            <input type="radio" name="arcropolis-installed" value="yes" style="position: absolute; opacity: 0; pointer-events: none;">
-            <div class="option-card-yes" style="background: linear-gradient(135deg, rgba(76, 175, 80, 0.1), rgba(56, 142, 60, 0.05)); border: 2px solid rgba(76, 175, 80, 0.3); border-radius: 16px; padding: 32px 24px; text-align: center; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); position: relative; overflow: hidden;">
-                <div style="position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, #4caf50, #388e3c); opacity: 0; transition: opacity 0.3s;"></div>
-                <div style="width: 64px; height: 64px; background: rgba(76, 175, 80, 0.15); border-radius: 16px; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; transition: all 0.3s;">
-                    <i class="bi bi-check-circle-fill" style="font-size: 36px; color: #4caf50;"></i>
-                </div>
-                <h4 style="color: #fff; font-size: 18px; font-weight: 700; margin: 0 0 8px 0;">Yes</h4>
-                <p style="color: rgba(255,255,255,0.5); font-size: 13px; margin: 0;">Already installed</p>
-                <div class="check-icon" style="position: absolute; top: 16px; right: 16px; width: 28px; height: 28px; background: #4caf50; border-radius: 50%; display: none; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(76, 175, 80, 0.4);">
-                    <i class="bi bi-check-lg" style="color: #fff; font-size: 16px;"></i>
-                </div>
-            </div>
-        </label>
-        
-        <label class="arcropolis-option" data-value="no" style="flex: 1; position: relative; cursor: pointer;">
-            <input type="radio" name="arcropolis-installed" value="no" style="position: absolute; opacity: 0; pointer-events: none;">
-            <div class="option-card-no" style="background: linear-gradient(135deg, rgba(255, 193, 7, 0.1), rgba(255, 152, 0, 0.05)); border: 2px solid rgba(255, 193, 7, 0.3); border-radius: 16px; padding: 32px 24px; text-align: center; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); position: relative; overflow: hidden;">
-                <div style="position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, #ffc107, #ff9800); opacity: 0; transition: opacity 0.3s;"></div>
-                <div style="width: 64px; height: 64px; background: rgba(255, 193, 7, 0.15); border-radius: 16px; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; transition: all 0.3s;">
-                    <i class="bi bi-download" style="font-size: 36px; color: #ffc107;"></i>
-                </div>
-                <h4 style="color: #fff; font-size: 18px; font-weight: 700; margin: 0 0 8px 0;">No</h4>
-                <p style="color: rgba(255,255,255,0.5); font-size: 13px; margin: 0;">Need to install</p>
-                <div class="check-icon" style="position: absolute; top: 16px; right: 16px; width: 28px; height: 28px; background: #ffc107; border-radius: 50%; display: none; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(255, 193, 7, 0.4);">
-                    <i class="bi bi-check-lg" style="color: #fff; font-size: 16px;"></i>
-                </div>
-            </div>
-        </label>
-    </div>
-</div>
-
-<style>
-.arcropolis-option input:checked + .option-card-yes {
-    border-color: #4caf50;
-    background: linear-gradient(135deg, rgba(76, 175, 80, 0.2), rgba(56, 142, 60, 0.1));
-    box-shadow: 0 8px 32px rgba(76, 175, 80, 0.3);
-    transform: translateY(-4px);
-}
-
-.arcropolis-option input:checked + .option-card-yes > div:first-of-type {
-    opacity: 1;
-}
-
-.arcropolis-option input:checked + .option-card-yes .check-icon {
-    display: flex;
-}
-
-.arcropolis-option input:checked + .option-card-yes > div:nth-of-type(2) {
-    background: rgba(76, 175, 80, 0.25);
-    transform: scale(1.1);
-}
-
-.arcropolis-option input:checked + .option-card-no {
-    border-color: #ffc107;
-    background: linear-gradient(135deg, rgba(255, 193, 7, 0.2), rgba(255, 152, 0, 0.1));
-    box-shadow: 0 8px 32px rgba(255, 193, 7, 0.3);
-    transform: translateY(-4px);
-}
-
-.arcropolis-option input:checked + .option-card-no > div:first-of-type {
-    opacity: 1;
-}
-
-.arcropolis-option input:checked + .option-card-no .check-icon {
-    display: flex;
-}
-
-.arcropolis-option input:checked + .option-card-no > div:nth-of-type(2) {
-    background: rgba(255, 193, 7, 0.25);
-    transform: scale(1.1);
-}
-
-.arcropolis-option:hover .option-card-yes,
-.arcropolis-option:hover .option-card-no {
-    border-color: rgba(122, 155, 255, 0.5);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 16px rgba(122, 155, 255, 0.2);
-}
-</style>
-`,
-      onRender: async () => {
-        const nextBtn = document.querySelector<HTMLElement>('#next-btn');
-        const arcropolisRadios = document.querySelectorAll<HTMLElement>(
-          'input[name="arcropolis-installed"]',
-        );
-
-        // Load saved answer
-        if (window.tutorialAPI) {
-          try {
-            const arcropolisInstalled = await apiWrapper.storeGet(
-              'tutorial.arcropolisInstalled',
-            );
-            if (
-              arcropolisInstalled !== null &&
-              arcropolisInstalled !== undefined
-            ) {
-              const value = arcropolisInstalled ? 'yes' : 'no';
-              const radio = document.querySelector<HTMLInputElement>(
-                `input[name="arcropolis-installed"][value="${value}"]`,
-              );
-              if (radio) {
-                radio.checked = true;
-                radio.dispatchEvent(new Event('change'));
-              }
-            }
-          } catch (e) {
-            console.error('Error loading tutorial state:', e);
-          }
-        }
-
-        // Disable Next until selected
-        const disableNext = () => {
-          if (nextBtn) {
-            nextBtn.style.opacity = '0.5';
-            nextBtn.style.pointerEvents = 'none';
-            nextBtn.style.cursor = 'not-allowed';
-          }
-        };
-
-        const enableNext = () => {
-          if (nextBtn) {
-            nextBtn.style.opacity = '1';
-            nextBtn.style.pointerEvents = 'auto';
-            nextBtn.style.cursor = 'pointer';
-          }
-        };
-
-        disableNext();
-
-        const checkAndSave = async () => {
-          const arcropolisSelected = document.querySelector<HTMLInputElement>(
-            'input[name="arcropolis-installed"]:checked',
-          );
-
-          if (arcropolisSelected && window.tutorialAPI) {
-            const arcropolisInstalled = arcropolisSelected.value === 'yes';
-            await window.tutorialAPI.store.set(
-              'tutorial.arcropolisInstalled',
-              arcropolisInstalled,
-            );
-
-            if (nextBtn) {
-              nextBtn.style.opacity = '1';
-              nextBtn.style.pointerEvents = 'auto';
-              nextBtn.style.cursor = 'pointer';
-            }
-          }
-        };
-
-        arcropolisRadios.forEach((radio) => {
-          radio.addEventListener('change', checkAndSave);
-        });
-
-        // Initial check
-        checkAndSave();
-      },
-    },
-    {
-      icon: 'bi-sd-card',
-      title: 'Switch SD Card Setup',
-      description: 'Detect and configure your SD card',
-      content: `
-<div style="text-align: center;">
-    <h3 style="color: #fff; margin-bottom: 14px; font-size: 20px;">Insert Your SD Card</h3>
-    <p style="margin-bottom: 32px; color: rgba(255,255,255,0.7);">Please insert your Nintendo Switch SD card into your PC.</p>
-    
-    <div id="sd-card-status" style="display: flex; flex-direction: column; gap: 16px; text-align: left; max-width: 500px; margin: 0 auto;">
-        <div style="background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 16px;">
-            <div style="display: flex; align-items: center; justify-content: space-between;">
-                <span style="color: #fff;">Detecting drives...</span>
-                <div id="detection-spinner" style="width: 20px; height: 20px; border: 2px solid rgba(122, 155, 255, 0.3); border-top-color: #7a9bff; border-radius: 50%; animation: spin 1s linear infinite;"></div>
-            </div>
-        </div>
-    </div>
-    
-    <style>
-        @keyframes spin { to { transform: rotate(360deg); } }
-    </style>
-</div>
-`,
-      onRender: async () => {
-        const statusDiv =
-          document.querySelector<HTMLElement>('#sd-card-status');
-        const nextBtn = document.querySelector<HTMLElement>('#next-btn');
-
-        if (nextBtn) {
-          nextBtn.style.opacity = '0.5';
-          nextBtn.style.pointerEvents = 'none';
-        }
-
-        if (window.tutorialAPI) {
-          try {
-            const result = await apiWrapper.detectSdDrives();
-            if (result.success && result.drives) {
-              const drives = result.drives;
-
-              if (drives.length === 0) {
-                statusDiv!.innerHTML = `
-                            <div style="background: rgba(255, 193, 7, 0.1); border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 12px; padding: 16px; text-align: center;">
-                                <p style="color: #ffc107; margin-bottom: 16px;">No drives detected. Please insert your SD card and click "Detect Again".</p>
-                                <button id="retry-detect-btn" style="background: rgba(122, 155, 255, 0.2); color: #7a9bff; border: 1px solid rgba(122, 155, 255, 0.3); padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 600;">
-                                    Detect Again
-                                </button>
-                            </div>
-                        `;
-                document
-                  .querySelector<HTMLElement>('#retry-detect-btn')
-                  ?.addEventListener('click', () => {
-                    statusDiv!.innerHTML =
-                      '<div style="text-align: center; color: #fff;">Detecting drives...</div>';
-                    setTimeout(() => steps[currentStep].onRender!(), 1000);
-                  });
-              } else if (drives.length === 1) {
-                const drive = drives[0];
-                const sdPath = drive.path;
-                await window.tutorialAPI.store.set('tutorial.sdDrive', sdPath);
-
-                statusDiv!.innerHTML = `
-                            <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px;">
-                                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-                                    <div style="display: flex; align-items: center; gap: 12px;">
-                                        <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 24px;"></i>
-                                        <div>
-                                            <strong style="color: #fff; display: block;">Drive Detected</strong>
-                                            <span style="color: rgba(255,255,255,0.6); font-size: 13px; font-family: monospace;">${sdPath}</span>
-                                        </div>
-                                    </div>
-                                    <button id="wrong-drive-btn" style="padding: 6px 12px; background: rgba(255, 193, 7, 0.1); color: #ffc107; border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.2s;">
-                                        Wrong drive?
-                                    </button>
-                                </div>
-                            </div>
-                        `;
-
-                document
-                  .querySelector<HTMLElement>('#wrong-drive-btn')
-                  ?.addEventListener('click', async () => {
-                    const result = await window.tutorialAPI.selectDrive();
-                    if (result.success && !result.canceled) {
-                      await window.tutorialAPI.store.set(
-                        'tutorial.sdDrive',
-                        result.path,
-                      );
-                      statusDiv!.innerHTML = `
-                                    <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px;">
-                                        <div style="display: flex; align-items: center; justify-content: space-between;">
-                                            <div style="display: flex; align-items: center; gap: 12px;">
-                                                <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 24px;"></i>
-                                                <div>
-                                                    <strong style="color: #fff; display: block;">Selected: ${result.path}</strong>
-                                                </div>
-                                            </div>
-                                            <button id="wrong-drive-btn-2" style="padding: 6px 12px; background: rgba(255, 193, 7, 0.1); color: #ffc107; border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
-                                                Wrong drive?
-                                            </button>
-                                        </div>
-                                    </div>
-                                `;
-                      document
-                        .querySelector<HTMLElement>('#wrong-drive-btn-2')
-                        ?.addEventListener('click', async () => {
-                          const result2 =
-                            await window.tutorialAPI.selectDrive();
-                          if (result2.success && !result2.canceled) {
-                            await window.tutorialAPI.store.set(
-                              'tutorial.sdDrive',
-                              result2.path,
-                            );
-                            statusDiv!.innerHTML = `
-                                            <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px;">
-                                                <div style="display: flex; align-items: center; gap: 12px;">
-                                                    <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 24px;"></i>
-                                                    <div>
-                                                        <strong style="color: #fff; display: block;">Selected: ${result2.path}</strong>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        `;
-                          }
-                        });
-                    }
-                  });
-
-                if (nextBtn) {
-                  nextBtn.style.opacity = '1';
-                  nextBtn.style.pointerEvents = 'auto';
-                }
-              } else {
-                // Multiple drives - show selector
-                statusDiv!.innerHTML = `
-                            <div style="background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 16px;">
-                                <p style="color: #fff; margin-bottom: 12px; font-weight: 600;">Multiple drives detected. Please select your SD card:</p>
-                                <div style="display: flex; flex-direction: column; gap: 8px;">
-                                    ${drives
-                                      .map(
-                                        (drive, idx) => `
-                                        <button class="drive-select-btn" data-path="${drive.path}" style="padding: 12px; background: rgba(122, 155, 255, 0.1); border: 2px solid rgba(122, 155, 255, 0.3); border-radius: 8px; color: #fff; cursor: pointer; text-align: left; transition: all 0.2s;">
-                                            <strong>${drive.letter}:</strong> ${drive.label} (${drive.type})
-                                        </button>
-                                    `,
-                                      )
-                                      .join('')}
-                                </div>
-                                <button id="manual-select-btn" style="margin-top: 12px; padding: 10px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; color: #fff; cursor: pointer; width: 100%;">
-                                    Browse Manually...
-                                </button>
-                            </div>
-                        `;
-
-                document
-                  .querySelectorAll<HTMLElement>('.drive-select-btn')
-                  .forEach((btn) => {
-                    btn.addEventListener('click', async () => {
-                      const path = btn.dataset.path;
-                      await window.tutorialAPI.store.set(
-                        'tutorial.sdDrive',
-                        path,
-                      );
-                      statusDiv!.innerHTML = `
-                                    <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px;">
-                                        <div style="display: flex; align-items: center; gap: 12px;">
-                                            <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 24px;"></i>
-                                            <div>
-                                                <strong style="color: #fff; display: block;">Selected: ${path}</strong>
-                                            </div>
-                                        </div>
-                                    </div>
-                                `;
-                      if (nextBtn) {
-                        nextBtn.style.opacity = '1';
-                        nextBtn.style.pointerEvents = 'auto';
-                      }
-                    });
-                  });
-
-                document
-                  .querySelector<HTMLElement>('#manual-select-btn')
-                  ?.addEventListener('click', async () => {
-                    const result = await window.tutorialAPI.selectDrive();
-                    if (result.success && !result.canceled) {
-                      await window.tutorialAPI.store.set(
-                        'tutorial.sdDrive',
-                        result.path,
-                      );
-                      statusDiv!.innerHTML = `
-                                    <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px;">
-                                        <div style="display: flex; align-items: center; gap: 12px;">
-                                            <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 24px;"></i>
-                                            <div>
-                                                <strong style="color: #fff; display: block;">Selected: ${result.path}</strong>
-                                            </div>
-                                        </div>
-                                    </div>
-                                `;
-                      if (nextBtn) {
-                        nextBtn.style.opacity = '1';
-                        nextBtn.style.pointerEvents = 'auto';
-                      }
-                    }
-                  });
-              }
-            }
-          } catch (error) {
-            console.error('Error detecting drives:', error);
-            statusDiv!.innerHTML = `
-                    <div style="background: rgba(255, 77, 77, 0.1); border: 1px solid rgba(255, 77, 77, 0.3); border-radius: 12px; padding: 16px; text-align: center;">
-                        <p style="color: #ff4d4d;">Error detecting drives. Please use manual selection.</p>
-                        <button id="manual-select-error-btn" style="margin-top: 12px; padding: 10px 20px; background: rgba(122, 155, 255, 0.2); color: #7a9bff; border: 1px solid rgba(122, 155, 255, 0.3); border-radius: 8px; cursor: pointer; font-weight: 600;">
-                            Select Manually
-                        </button>
-                    </div>
-                `;
-            document
-              .querySelector<HTMLElement>('#manual-select-error-btn')
-              ?.addEventListener('click', async () => {
-                const result = await window.tutorialAPI.selectDrive();
-                if (result.success && !result.canceled) {
-                  await window.tutorialAPI.store.set(
-                    'tutorial.sdDrive',
-                    result.path,
-                  );
-                  statusDiv!.innerHTML = `
-                            <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px;">
-                                <div style="display: flex; align-items: center; gap: 12px;">
-                                    <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 24px;"></i>
-                                    <div>
-                                        <strong style="color: #fff; display: block;">Selected: ${result.path}</strong>
-                                    </div>
-                                </div>
-                            </div>
-                        `;
-                  if (nextBtn) {
-                    nextBtn.style.opacity = '1';
-                    nextBtn.style.pointerEvents = 'auto';
-                  }
-                }
-              });
-          }
-        }
-      },
-    },
-    {
-      icon: 'bi-download',
-      title: 'Installing Skyline & ARCropolis (Switch)',
-      description:
-        'Downloading and installing Skyline (exefs) and ARCropolis (romfs) on your SD card',
-      content: `
-<div style="text-align: center;">
-    <h3 style="color: #fff; margin-bottom: 14px; font-size: 20px;">Installing ARCropolis</h3>
-    <div id="install-status" style="display: flex; flex-direction: column; gap: 16px; text-align: left; max-width: 500px; margin: 0 auto;">
-        <div style="background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 16px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-                <span style="color: #fff;">Preparing installation...</span>
-                <div id="install-spinner" style="width: 20px; height: 20px; border: 2px solid rgba(122, 155, 255, 0.3); border-top-color: #7a9bff; border-radius: 50%; animation: spin 1s linear infinite;"></div>
-            </div>
-            <div id="install-progress" style="width: 100%; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; margin-top: 8px;">
-                <div id="progress-bar" style="height: 100%; background: #7a9bff; width: 0%; transition: width 0.3s;"></div>
-            </div>
-        </div>
-    </div>
-</div>
-`,
-      onRender: async () => {
-        const statusDiv =
-          document.querySelector<HTMLElement>('#install-status');
-        const nextBtn = document.querySelector<HTMLElement>('#next-btn');
-        const progressBar =
-          document.querySelector<HTMLElement>('#progress-bar');
-
-        if (nextBtn) {
-          nextBtn.style.opacity = '0.5';
-          nextBtn.style.pointerEvents = 'none';
-        }
-
-        try {
-          const sdDrive = (await apiWrapper.storeGet('tutorial.sdDrive')) as
-            | string
-            | null;
-
-          if (!sdDrive) {
-            statusDiv!.innerHTML =
-              '<div style="color: #ff4d4d;">Error: SD card path not found. Please go back and select your SD card.</div>';
-            return;
-          }
-
-          // Get latest releases (Skyline for exefs, ARCropolis for romfs)
-          statusDiv!.innerHTML = `
-                <div style="background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 16px;">
-                    <div style="color: #fff; margin-bottom: 8px;">Fetching latest releases...</div>
-                    <div style="width: 100%; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
-                        <div id="progress-bar" style="height: 100%; background: #7a9bff; width: 10%; transition: width 0.3s;"></div>
-                    </div>
-                </div>
-            `;
-
-          const skylineRelease = await apiWrapper.getSkylineRelease();
-          if (!skylineRelease.success)
-            throw createTutorialIpcError(
-              'Failed to get Skyline release',
-              skylineRelease,
-            );
-
-          const arcropolisRelease = await chooseArcropolisRelease(statusDiv!);
-
-          progressBar!.style.width = '20%';
-          statusDiv!.innerHTML = `
-                <div style="background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 16px;">
-                    <div style="color: #fff; margin-bottom: 8px;">Downloading Skyline ${skylineRelease.version} (exefs)...</div>
-                    <div style="width: 100%; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
-                        <div id="progress-bar" style="height: 100%; background: #7a9bff; width: 20%; transition: width 0.3s;"></div>
-                    </div>
-                </div>
-            `;
-
-          // Download Skyline - get temp directory
-          const tempDirResult = await window.tutorialAPI.getTempDir();
-          if (!tempDirResult.success)
-            throw new Error('Failed to get temp directory');
-          const skylineTempPathResult = await window.tutorialAPI.joinPath(
-            tempDirResult.path,
-            `skyline-${Date.now()}.zip`,
-          );
-          if (!skylineTempPathResult.success)
-            throw new Error('Failed to construct temp path');
-          const skylineTempPath = skylineTempPathResult.path;
-          const skylineDownloadResult =
-            await window.tutorialAPI.downloadArcropolis(
-              skylineRelease.downloadUrl,
-              skylineTempPath,
-            );
-          if (!skylineDownloadResult.success)
-            throw new Error('Skyline download failed');
-
-          progressBar!.style.width = '40%';
-          statusDiv!.innerHTML = `
-                <div style="background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 16px;">
-                    <div style="color: #fff; margin-bottom: 8px;">Downloading ARCropolis ${arcropolisRelease.version} (romfs)...</div>
-                    <div style="width: 100%; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
-                        <div id="progress-bar" style="height: 100%; background: #7a9bff; width: 40%; transition: width 0.3s;"></div>
-                    </div>
-                </div>
-            `;
-
-          // Download ARCropolis
-          const arcropolisTempPathResult = await window.tutorialAPI.joinPath(
-            tempDirResult.path,
-            `arcropolis-${Date.now()}.zip`,
-          );
-          if (!arcropolisTempPathResult.success)
-            throw new Error('Failed to construct temp path');
-          const arcropolisTempPath = arcropolisTempPathResult.path;
-          const arcropolisDownloadResult =
-            await window.tutorialAPI.downloadArcropolis(
-              arcropolisRelease.downloadUrl,
-              arcropolisTempPath,
-            );
-          if (!arcropolisDownloadResult.success)
-            throw new Error('ARCropolis download failed');
-
-          progressBar!.style.width = '60%';
-          statusDiv!.innerHTML = `
-                <div style="background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 16px;">
-                    <div style="color: #fff; margin-bottom: 8px;">Installing Skyline (exefs)...</div>
-                    <div style="width: 100%; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
-                        <div id="progress-bar" style="height: 100%; background: #7a9bff; width: 60%; transition: width 0.3s;"></div>
-                    </div>
-                </div>
-            `;
-
-          // Extract and install Skyline (exefs) - construct paths
-          const targetDirResult = await window.tutorialAPI.joinPath(
-            sdDrive,
-            'atmosphere',
-            'contents',
-            '01006A800016E000',
-          );
-          if (!targetDirResult.success)
-            throw new Error('Failed to construct target path');
-          const targetDir = targetDirResult.path;
-          await window.tutorialAPI.createDirectory(targetDir);
-          const skylineExtractResult = await window.tutorialAPI.extractSkyline(
-            skylineDownloadResult.path,
-            targetDir,
-          );
-          if (!skylineExtractResult.success)
-            throw new Error('Skyline extraction failed');
-
-          progressBar!.style.width = '80%';
-          statusDiv!.innerHTML = `
-                <div style="background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 16px;">
-                    <div style="color: #fff; margin-bottom: 8px;">Installing ARCropolis (romfs)...</div>
-                    <div style="width: 100%; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
-                        <div id="progress-bar" style="height: 100%; background: #7a9bff; width: 80%; transition: width 0.3s;"></div>
-                    </div>
-                </div>
-            `;
-
-          // Extract and install ARCropolis (romfs)
-          const arcropolisExtractResult =
-            await window.tutorialAPI.extractArcropolis(
-              arcropolisDownloadResult.path,
-              targetDir,
-            );
-          if (!arcropolisExtractResult.success)
-            throw new Error('ARCropolis extraction failed');
-
-          // Create mods directory
-          const modsDirResult = await window.tutorialAPI.joinPath(
-            sdDrive,
-            'ultimate',
-            'mods',
-          );
-          if (!modsDirResult.success)
-            throw new Error('Failed to construct mods path');
-          const modsDir = modsDirResult.path;
-          await window.tutorialAPI.createDirectory(modsDir);
-
-          progressBar!.style.width = '100%';
-          statusDiv!.innerHTML = `
-                <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px;">
-                    <div style="display: flex; align-items: center; gap: 12px;">
-                        <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 24px;"></i>
-                        <div>
-                            <strong style="color: #fff; display: block;">Installation complete!</strong>
-                            <span style="color: rgba(255,255,255,0.6); font-size: 13px;">Skyline ${skylineRelease.version} (exefs) + ARCropolis ${arcropolisRelease.version} (romfs)</span>
-                        </div>
-                    </div>
-                </div>
-            `;
-
-          if (nextBtn) {
-            nextBtn.style.opacity = '1';
-            nextBtn.style.pointerEvents = 'auto';
-          }
-        } catch (error) {
-          console.error('Installation error:', error);
-          renderTutorialInstallationError(statusDiv!, error);
-        }
-      },
-    },
-    {
-      icon: 'bi-controller',
-      title: 'Verify ARCropolis (Switch)',
-      description: 'Launch the game and verify installation',
-      content: `
-<div style="text-align: center;">
-    <h3 style="color: #fff; margin-bottom: 14px; font-size: 20px;">Verify Installation</h3>
-    <p style="margin-bottom: 24px; color: rgba(255,255,255,0.7);">Please launch Super Smash Bros. Ultimate on your Switch and check if ARCropolis is working.</p>
-    
-    <div style="position: relative; width: 100%; max-width: 600px; margin: 0 auto 24px;">
-        <div id="arcropolis-lottie-switch" style="width: 100%; height: 200px; display: flex; align-items: center; justify-content: center;"></div>
-        <div class="scroll-indicator" style="position: absolute; bottom: 10%; right: -20px; animation: bounce-side 2s infinite; pointer-events: none; background: rgba(20, 20, 20, 0.6); border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 10;">
-            <i class="bi bi-chevron-down" style="color: #7a9bff; font-size: 20px;"></i>
-        </div>
-        <style>
-            @keyframes bounce-side {
-                0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
-                40% { transform: translateY(10px); }
-                60% { transform: translateY(5px); }
-            }
-        </style>
-    </div>
-    
-    <div style="background: rgba(255, 193, 7, 0.1); border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 12px; padding: 20px; max-width: 500px; margin: 0 auto; text-align: left;">
-        <p style="color: #ffc107; margin-bottom: 16px; font-weight: 600;">
-            <i class="bi bi-info-circle-fill"></i> What to look for:
-        </p>
-        <ul style="color: rgba(255,255,255,0.8); margin-left: 20px; line-height: 1.8;">
-            <li>Launch Super Smash Bros. Ultimate</li>
-            <li>Look for <strong style="color: #fff;">ARCropolis version text</strong> in the <strong style="color: #fff;">top-right corner</strong> of the screen</li>
-            <li>If you see it, ARCropolis is working!</li>
-        </ul>
-    </div>
-    
-    
-    
-    <div id="verification-status" style="margin-top: 24px; display: flex; flex-direction: column; gap: 12px; max-width: 500px; margin-left: auto; margin-right: auto;">
-        <p style="color: rgba(255,255,255,0.7);">Did you see the ARCropolis text?</p>
-        <div style="display: flex; gap: 12px;">
-            <button id="verify-yes-btn" style="flex: 1; padding: 12px; background: rgba(76, 175, 80, 0.2); color: #4caf50; border: 2px solid rgba(76, 175, 80, 0.3); border-radius: 8px; cursor: pointer; font-weight: 600;">
-                Yes, it's working!
-            </button>
-            <button id="verify-no-btn" style="flex: 1; padding: 12px; background: rgba(255, 77, 77, 0.2); color: #ff4d4d; border: 2px solid rgba(255, 77, 77, 0.3); border-radius: 8px; cursor: pointer; font-weight: 600;">
-                No, not working
-            </button>
-        </div>
-    </div>
-</div>
-`,
-      onRender: async () => {
-        const nextBtn = document.querySelector<HTMLElement>('#next-btn');
-        const verifyYesBtn =
-          document.querySelector<HTMLElement>('#verify-yes-btn');
-        const verifyNoBtn =
-          document.querySelector<HTMLElement>('#verify-no-btn');
-        const lottieContainer = document.querySelector<HTMLElement>(
-          '#arcropolis-lottie-switch',
-        );
-
-        // Load Lottie animation for Switch
-        if (lottieContainer && window.lottie) {
-          try {
-            const anim = window.lottie.loadAnimation({
-              container: lottieContainer,
-              renderer: 'svg',
-              loop: true,
-              autoplay: true,
-              path: '../images/tutorial-arcropolisSWITCH.json',
-            });
-          } catch (e) {
-            console.error('Failed to load Lottie animation:', e);
-          }
-        }
-
-        if (nextBtn) {
-          nextBtn.style.opacity = '0.5';
-          nextBtn.style.pointerEvents = 'none';
-        }
-
-        verifyYesBtn?.addEventListener('click', async () => {
-          await window.tutorialAPI.store.set(
-            'tutorial.arcropolisVerified',
-            true,
-          );
-          const statusDiv = document.querySelector<HTMLElement>(
-            '#verification-status',
-          );
-          statusDiv!.innerHTML = `
-                <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px; text-align: center;">
-                    <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 32px; margin-bottom: 12px;"></i>
-                    <p style="color: #fff; margin-bottom: 16px;">Great! ARCropolis is working correctly.</p>
-                    <p style="color: rgba(255,255,255,0.7); font-size: 13px;">Next, choose whether MOSAIC should sync mods from this PC or read them directly from your mounted Switch SD card.</p>
-                </div>
-            `;
-          if (nextBtn) {
-            nextBtn.style.opacity = '1';
-            nextBtn.style.pointerEvents = 'auto';
-          }
-        });
-
-        verifyNoBtn?.addEventListener('click', () => {
-          const statusDiv = document.querySelector<HTMLElement>(
-            '#verification-status',
-          );
-          statusDiv!.innerHTML = `
-                <div style="background: rgba(255, 77, 77, 0.1); border: 1px solid rgba(255, 77, 77, 0.3); border-radius: 12px; padding: 16px; text-align: center;">
-                    <i class="bi bi-exclamation-triangle-fill" style="color: #ff4d4d; font-size: 32px; margin-bottom: 12px;"></i>
-                    <p style="color: #fff; margin-bottom: 16px;">ARCropolis is not working.</p>
-                    <p style="color: rgba(255,255,255,0.7); font-size: 13px; margin-bottom: 12px;">Please join the <a href="https://discord.gg/2zT5Rg46bG" target="_blank">MOSAIC Discord</a> to get help with installation.</p>
-                    <p style="color: rgba(255,255,255,0.5); font-size: 12px; margin-bottom: 16px;">You can continue the tutorial, but mods may not work until ARCropolis is properly installed.</p>
-                    <button id="change-answer-btn" style="padding: 10px 20px; background: rgba(122, 155, 255, 0.2); color: #7a9bff; border: 2px solid rgba(122, 155, 255, 0.3); border-radius: 8px; cursor: pointer; font-weight: 600; transition: all 0.2s;">
-                        Change my answer
-                    </button>
-                </div>
-            `;
-          setupDiscordLinks(statusDiv!);
-          const changeAnswerBtn =
-            document.querySelector<HTMLElement>('#change-answer-btn');
-          changeAnswerBtn?.addEventListener('click', async () => {
-            // Go back to the installation step
-            currentStep = steps.findIndex(
-              (s) => s.title === 'Installing Skyline & ARCropolis (Switch)',
-            );
-            await renderProgressDots();
-            renderStep(currentStep);
-          });
-          if (nextBtn) {
-            nextBtn.style.opacity = '1';
-            nextBtn.style.pointerEvents = 'auto';
-          }
-        });
-      },
-    },
-    {
-      icon: 'bi-device-hdd',
-      title: 'Real Hardware Library',
-      description: 'Choose how MOSAIC should manage Switch mods',
-      content: `
-<div style="text-align: center;">
-    <h3 style="color: #fff; margin-bottom: 12px; font-size: 22px; font-weight: 700;">How do you want to manage your mods?</h3>
-    <p id="hardware-library-description" style="margin: 0 auto 24px; max-width: 560px; color: rgba(255,255,255,0.68); font-size: 14px; line-height: 1.6;">Choose whether MOSAIC keeps a local mod library on this PC and syncs it to your Switch, or reads the mounted Switch SD card directly.</p>
-
-    <div style="display: flex; gap: 16px; max-width: 680px; margin: 0 auto;">
-        <label class="hardware-library-option" data-value="local" style="flex: 1; position: relative; cursor: pointer;">
-            <input type="radio" name="hardware-library-mode" value="local" style="position: absolute; opacity: 0; pointer-events: none;">
-            <div class="hardware-library-card">
-                <i class="bi bi-pc-display" style="font-size: 30px; color: #7a9bff; margin-bottom: 12px;"></i>
-                <strong style="display: block; color: #fff; margin-bottom: 8px;">Keep mods on this PC and sync</strong>
-                <span style="display: block; color: rgba(255,255,255,0.62); font-size: 13px; line-height: 1.5;">Recommended if you want MOSAIC to keep your library locally, then send mods to your Switch when needed.</span>
-                <i class="bi bi-check-circle-fill check-icon" style="display: none; position: absolute; top: 12px; right: 12px; color: #4caf50; font-size: 20px;"></i>
-            </div>
-        </label>
-        <label class="hardware-library-option" data-value="direct" style="flex: 1; position: relative; cursor: pointer;">
-            <input type="radio" name="hardware-library-mode" value="direct" style="position: absolute; opacity: 0; pointer-events: none;">
-            <div class="hardware-library-card">
-                <i class="bi bi-sd-card" style="font-size: 30px; color: #7a9bff; margin-bottom: 12px;"></i>
-                <strong style="display: block; color: #fff; margin-bottom: 8px;">Read mods directly from the Switch</strong>
-                <span style="display: block; color: rgba(255,255,255,0.62); font-size: 13px; line-height: 1.5;">MOSAIC uses the mounted Switch SD card as the library. No separate PC sync step is needed.</span>
-                <i class="bi bi-check-circle-fill check-icon" style="display: none; position: absolute; top: 12px; right: 12px; color: #4caf50; font-size: 20px;"></i>
-            </div>
-        </label>
-    </div>
-
-    <div id="hardware-library-status" style="margin: 20px auto 0; max-width: 560px;"></div>
-</div>
-<style>
-.hardware-library-card {
-    min-height: 170px;
-    position: relative;
-    padding: 22px 18px;
-    border: 2px solid rgba(255, 255, 255, 0.1);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.04);
-    transition: all 0.2s ease;
-}
-.hardware-library-option input:checked + .hardware-library-card {
-    border-color: #7a9bff;
-    background: linear-gradient(135deg, rgba(122, 155, 255, 0.18), rgba(90, 123, 240, 0.08));
-    box-shadow: 0 8px 28px rgba(122, 155, 255, 0.22);
-}
-.hardware-library-option input:checked + .hardware-library-card .check-icon {
-    display: block;
-}
-.hardware-library-option:hover .hardware-library-card {
-    border-color: rgba(122, 155, 255, 0.45);
-}
-</style>
-`,
-      onRender: async () => {
-        const nextBtn = document.querySelector<HTMLElement>('#next-btn');
-        const radios = document.querySelectorAll<HTMLInputElement>(
-          'input[name="hardware-library-mode"]',
-        );
-        const status = document.querySelector<HTMLElement>(
-          '#hardware-library-status',
-        );
-        const ftpOnly =
-          (await apiWrapper.storeGet('switchTransferMethod')) === 'ftp';
-        const directRadio = document.querySelector<HTMLInputElement>(
-          'input[name="hardware-library-mode"][value="direct"]',
-        );
-        if (directRadio) {
-          directRadio.disabled = ftpOnly;
-          const directOption = directRadio.closest<HTMLElement>(
-            '.hardware-library-option',
-          );
-          if (directOption) {
-            directOption.style.display = ftpOnly ? 'none' : '';
-          }
-        }
-        if (ftpOnly) {
-          const description = document.querySelector<HTMLElement>(
-            '#hardware-library-description',
-          );
-          if (description) {
-            description.textContent =
-              'FTP requires keeping mods on this PC and transferring them to the Switch. Direct library access is unavailable with FTP.';
-          }
-        }
-
-        const disableNext = () => {
-          if (nextBtn) {
-            nextBtn.style.opacity = '0.5';
-            nextBtn.style.pointerEvents = 'none';
-            nextBtn.style.cursor = 'not-allowed';
-          }
-        };
-
-        const enableNext = () => {
-          if (nextBtn) {
-            nextBtn.style.opacity = '1';
-            nextBtn.style.pointerEvents = 'auto';
-            nextBtn.style.cursor = 'pointer';
-          }
-        };
-
-        disableNext();
-
-        const isSwitchLibraryPath = (value: string | null) => {
-          if (!value) return false;
-          const normalized = value.replace(/\\/g, '/').toLowerCase();
-          return (
-            normalized.endsWith('/ultimate/mods') ||
-            normalized.endsWith(
-              '/atmosphere/contents/01006a800016e000/romfs/skyline/plugins',
-            ) ||
-            normalized.endsWith(
-              '/ultimate/contents/01006a800016e000/romfs/skyline/plugins',
-            )
-          );
-        };
-
-        const getDriveDisplayText = (drive: any) => {
-          if (drive.path && drive.path.includes(':\\')) {
-            return `${drive.letter}: (${drive.label || 'Unknown'})`;
-          }
-
-          if (drive.path && drive.path.startsWith('/')) {
-            return `${drive.path} (${drive.label || 'Unknown'})`;
-          }
-
-          return `${drive.letter || drive.path} (${drive.label || 'Unknown'})`;
-        };
-
-        const selectSdDrive = async (sdDrive: string) => {
-          await window.tutorialAPI.store.set('tutorial.sdDrive', sdDrive);
-          await window.tutorialAPI.store.set('switchDriveLetter', sdDrive);
-          await configureMode('direct');
-        };
-
-        const showSelectedSdDrive = (sdDrive: string) => {
-          if (!status) return;
-
-          status.innerHTML = `
-            <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 10px; padding: 12px; color: rgba(255,255,255,0.78); font-size: 13px;">
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
-                <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
-                  <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 18px; flex: 0 0 auto;"></i>
-                  <div style="min-width: 0;">
-                    <strong style="display: block; color: #fff;">Switch SD card selected</strong>
-                    <span style="display: block; color: rgba(255,255,255,0.6); font-family: monospace; font-size: 12px; overflow-wrap: anywhere;">${sdDrive}</span>
-                  </div>
-                </div>
-                <button id="hardware-library-change-sd-btn" style="flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; padding: 8px 11px; background: rgba(122, 155, 255, 0.18); color: #dce4ff; border: 1px solid rgba(122, 155, 255, 0.32); border-radius: 8px; cursor: pointer; font-weight: 600;">
-                  <i class="bi bi-arrow-repeat"></i>
-                  Change
-                </button>
-              </div>
-            </div>
-          `;
-
-          document
-            .querySelector<HTMLElement>('#hardware-library-change-sd-btn')
-            ?.addEventListener('click', () => {
-              void showSelectSdCardPrompt(sdDrive);
-            });
-        };
-
-        const showSelectSdCardPrompt = async (
-          currentSdDrive?: string | null,
-        ) => {
-          disableNext();
-          if (!status) return;
-
-          status.innerHTML = `
-            <div style="background: rgba(255, 193, 7, 0.1); border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 10px; padding: 14px; color: rgba(255,255,255,0.78); font-size: 13px; text-align: left;">
-              <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
-                <i class="bi bi-sd-card" style="color: #ffc107; font-size: 18px;"></i>
-                <strong style="color: #fff;">Select your Switch SD card to use direct mode.</strong>
-              </div>
-              <p style="margin: 0 0 12px 0; color: rgba(255,255,255,0.64); line-height: 1.5;">
-                MOSAIC needs the mounted SD card location before it can read mods directly from the Switch.
-              </p>
-              ${
-                currentSdDrive
-                  ? `<p style="margin: 0 0 12px 0; color: rgba(255,255,255,0.58); font-family: monospace; font-size: 12px;">Current: ${currentSdDrive}</p>`
-                  : ''
-              }
-              <div id="hardware-library-drive-picker" style="display: flex; flex-direction: column; gap: 8px;">
-                <div style="display: flex; align-items: center; gap: 10px; color: rgba(255,255,255,0.72);">
-                  <i class="bi bi-arrow-clockwise" style="animation: spin 1s linear infinite;"></i>
-                  Detecting local USB / SD drives...
-                </div>
-              </div>
-            </div>
-          `;
-
-          const picker = document.querySelector<HTMLElement>(
-            '#hardware-library-drive-picker',
-          );
-          if (!picker || !window.tutorialAPI) return;
-
-          const openManualPicker = async () => {
-            const result = await window.tutorialAPI.selectDrive();
-            if (result.success && !result.canceled && result.path) {
-              await selectSdDrive(result.path);
-            }
-          };
-
-          const renderManualActions = () => {
-            picker.insertAdjacentHTML(
-              'beforeend',
-              `
-                <div style="display: flex; gap: 8px; margin-top: 4px;">
-                  <button id="hardware-library-refresh-drives-btn" style="flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 13px; background: rgba(122, 155, 255, 0.18); color: #dce4ff; border: 1px solid rgba(122, 155, 255, 0.32); border-radius: 8px; cursor: pointer; font-weight: 600;">
-                    <i class="bi bi-arrow-clockwise"></i>
-                    Refresh drives
-                  </button>
-                  <button id="hardware-library-browse-sd-btn" style="flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 13px; background: rgba(255, 255, 255, 0.06); color: #fff; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; cursor: pointer; font-weight: 600;">
-                    <i class="bi bi-folder2-open"></i>
-                    Browse manually
-                  </button>
-                </div>
-              `,
-            );
-
-            document
-              .querySelector<HTMLElement>(
-                '#hardware-library-refresh-drives-btn',
-              )
-              ?.addEventListener('click', () => {
-                void showSelectSdCardPrompt(currentSdDrive);
-              });
-            document
-              .querySelector<HTMLElement>('#hardware-library-browse-sd-btn')
-              ?.addEventListener('click', () => {
-                void openManualPicker();
-              });
-          };
-
-          try {
-            const result = await apiWrapper.detectSdDrives();
-            const drives =
-              result?.success && Array.isArray(result.drives)
-                ? result.drives
-                : [];
-
-            if (drives.length === 0) {
-              picker.innerHTML = `
-                <div style="background: rgba(255, 193, 7, 0.08); border: 1px solid rgba(255, 193, 7, 0.24); border-radius: 8px; padding: 10px; color: #ffc107;">
-                  No local USB / SD drive detected. Mount the Switch SD card, then refresh.
-                </div>
-              `;
-              renderManualActions();
-              return;
-            }
-
-            picker.innerHTML = drives
-              .map((drive: any) => {
-                const displayText = getDriveDisplayText(drive);
-                const drivePath = drive.path || drive.letter;
-                return `
-                  <button class="hardware-library-drive-select-btn" data-path="${drivePath}" style="display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; background: rgba(122, 155, 255, 0.1); border: 1px solid rgba(122, 155, 255, 0.3); border-radius: 8px; color: #fff; cursor: pointer; text-align: left;">
-                    <i class="bi bi-usb-drive" style="color: #7a9bff; font-size: 18px;"></i>
-                    <span style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
-                      <strong style="overflow-wrap: anywhere;">${displayText}</strong>
-                      <small style="color: rgba(255,255,255,0.56);">${drive.type || 'local drive'}</small>
-                    </span>
-                  </button>
-                `;
-              })
-              .join('');
-
-            document
-              .querySelectorAll<HTMLElement>(
-                '.hardware-library-drive-select-btn',
-              )
-              .forEach((button) => {
-                button.addEventListener('click', async () => {
-                  const sdDrive = button.dataset.path;
-                  if (sdDrive) {
-                    await selectSdDrive(sdDrive);
-                  }
-                });
-              });
-
-            renderManualActions();
-          } catch (error) {
-            console.error('Failed to detect SD drives for direct mode:', error);
-            picker.innerHTML = `
-              <div style="background: rgba(255, 77, 77, 0.08); border: 1px solid rgba(255, 77, 77, 0.24); border-radius: 8px; padding: 10px; color: #ff7777;">
-                Drive detection failed. You can still browse to the mounted SD card manually.
-              </div>
-            `;
-            renderManualActions();
-          }
-        };
-
-        const configureMode = async (
-          mode: 'local' | 'direct',
-          options: { requireSdSelection?: boolean } = {},
-        ) => {
-          if (!window.tutorialAPI) return;
-          const useFtp =
-            (await apiWrapper.storeGet('switchTransferMethod')) === 'ftp';
-          if (useFtp) {
-            mode = 'local';
-          }
-          radios.forEach((radio) => {
-            radio.checked = radio.value === mode;
-          });
-
-          await window.tutorialAPI.store.set(
-            'tutorial.hardwareLibraryMode',
-            mode,
-          );
-          await window.tutorialAPI.store.set('hardwareLibraryMode', mode);
-          await window.tutorialAPI.store.set('appRunMode', 'hardware');
-          await window.tutorialAPI.store.set(
-            'switchTransferMethod',
-            useFtp ? 'ftp' : 'drive',
-          );
-
-          const sdDrive =
-            ((await apiWrapper.storeGet('tutorial.sdDrive')) as
-              | string
-              | null) ||
-            ((await apiWrapper.storeGet('switchDriveLetter')) as string | null);
-
-          if (sdDrive) {
-            await window.tutorialAPI.store.set('switchDriveLetter', sdDrive);
-          }
-
-          if (mode === 'direct') {
-            if (options.requireSdSelection || !sdDrive) {
-              void showSelectSdCardPrompt(sdDrive);
-              return;
-            }
-
-            const currentModsPath = (await apiWrapper.storeGet('modsPath')) as
-              | string
-              | null;
-            const currentPluginsPath = (await apiWrapper.storeGet(
-              'pluginsPath',
-            )) as string | null;
-
-            if (currentModsPath && !isSwitchLibraryPath(currentModsPath)) {
-              await window.tutorialAPI.store.set(
-                'localModsPath',
-                currentModsPath,
-              );
-            }
-            if (
-              currentPluginsPath &&
-              !isSwitchLibraryPath(currentPluginsPath)
-            ) {
-              await window.tutorialAPI.store.set(
-                'localPluginsPath',
-                currentPluginsPath,
-              );
-            }
-
-            const modsPathResult = await window.tutorialAPI.joinPath(
-              sdDrive,
-              'ultimate',
-              'mods',
-            );
-            if (!modsPathResult.success) {
-              throw new Error('Failed to construct Switch mods path');
-            }
-            await window.tutorialAPI.createDirectory(modsPathResult.path);
-            await window.tutorialAPI.store.set('modsPath', modsPathResult.path);
-
-            const pluginsPathResult = await window.tutorialAPI.joinPath(
-              sdDrive,
-              'atmosphere',
-              'contents',
-              '01006A800016E000',
-              'romfs',
-              'skyline',
-              'plugins',
-            );
-            if (pluginsPathResult.success) {
-              await window.tutorialAPI.createDirectory(pluginsPathResult.path);
-              await window.tutorialAPI.store.set(
-                'pluginsPath',
-                pluginsPathResult.path,
-              );
-            }
-
-            if (status) {
-              showSelectedSdDrive(sdDrive);
-            }
-          } else {
-            const localModsPath = (await apiWrapper.storeGet(
-              'localModsPath',
-            )) as string | null;
-            const localPluginsPath = (await apiWrapper.storeGet(
-              'localPluginsPath',
-            )) as string | null;
-
-            if (localModsPath) {
-              await window.tutorialAPI.store.set('modsPath', localModsPath);
-            }
-            if (localPluginsPath) {
-              await window.tutorialAPI.store.set(
-                'pluginsPath',
-                localPluginsPath,
-              );
-            }
-
-            if (status) {
-              status.innerHTML = `
-                <div style="background: rgba(122, 155, 255, 0.1); border: 1px solid rgba(122, 155, 255, 0.25); border-radius: 10px; padding: 12px; color: rgba(255,255,255,0.78); font-size: 13px;">
-                  Next, choose the local folder where MOSAIC should keep your mod library.
-                </div>
-              `;
-            }
-          }
-
-          enableNext();
-          await renderProgressDots();
-        };
-
-        const savedMode = await getHardwareLibraryMode();
-        if (savedMode === 'local' || savedMode === 'direct') {
-          const radio = document.querySelector<HTMLInputElement>(
-            `input[name="hardware-library-mode"][value="${savedMode}"]`,
-          );
-          if (radio) {
-            radio.checked = true;
-            await configureMode(savedMode);
-          }
-        }
-
-        radios.forEach((radio) => {
-          radio.addEventListener('change', async () => {
-            if (radio.checked) {
-              const mode = radio.value === 'direct' ? 'direct' : 'local';
-              await configureMode(mode, {
-                requireSdSelection: mode === 'direct',
-              });
-            }
-          });
-        });
-      },
-    },
-    {
-      icon: 'bi-laptop',
-      title: 'Emulator Selection',
-      description: 'Choose your emulator',
-      content: `
-<div style="text-align: center;">
-    <h3 style="color: #fff; margin-bottom: 14px; font-size: 20px;">Which Emulator?</h3>
-    <p style="margin-bottom: 32px; color: rgba(255,255,255,0.7);">Select the emulator you're using.</p>
-    
-    <div style="display: flex; gap: 16px; max-width: 500px; margin: 0 auto;">
-        <button id="yuzu-btn" style="flex: 1; padding: 20px; background: rgba(122, 155, 255, 0.1); border: 2px solid rgba(122, 155, 255, 0.3); border-radius: 12px; cursor: pointer; transition: all 0.2s;">
-            <i class="bi bi-controller" style="font-size: 32px; color: #7a9bff; display: block; margin-bottom: 8px;"></i>
-            <strong style="color: #fff; display: block;">Yuzu</strong>
-            <span style="color: rgba(255,255,255,0.6); font-size: 12px;">(or forks)</span>
-        </button>
-        <button id="ryujinx-btn" style="flex: 1; padding: 20px; background: rgba(122, 155, 255, 0.1); border: 2px solid rgba(122, 155, 255, 0.3); border-radius: 12px; cursor: pointer; transition: all 0.2s;">
-            <i class="bi bi-controller" style="font-size: 32px; color: #7a9bff; display: block; margin-bottom: 8px;"></i>
-            <strong style="color: #fff; display: block;">Ryujinx</strong>
-            <span style="color: rgba(255,255,255,0.6); font-size: 12px;">(or forks)</span>
-        </button>
-    </div>
-</div>
-`,
-      onRender: async () => {
-        const nextBtn = document.querySelector<HTMLElement>('#next-btn');
-        const yuzuBtn = document.querySelector<HTMLElement>('#yuzu-btn');
-        const ryujinxBtn = document.querySelector<HTMLElement>('#ryujinx-btn');
-
-        if (nextBtn) {
-          nextBtn.style.opacity = '0.5';
-          nextBtn.style.pointerEvents = 'none';
-        }
-
-        yuzuBtn!.addEventListener('click', async () => {
-          await window.tutorialAPI.store.set('tutorial.emulatorType', 'yuzu');
-          yuzuBtn!.style.background = 'rgba(76, 175, 80, 0.2)';
-          yuzuBtn!.style.borderColor = 'rgba(76, 175, 80, 0.5)';
-          ryujinxBtn!.style.background = 'rgba(122, 155, 255, 0.1)';
-          ryujinxBtn!.style.borderColor = 'rgba(122, 155, 255, 0.3)';
-          // Update dots to show new steps
-          await renderProgressDots();
-          if (nextBtn) {
-            nextBtn.style.opacity = '1';
-            nextBtn.style.pointerEvents = 'auto';
-          }
-        });
-
-        ryujinxBtn!.addEventListener('click', async () => {
-          await window.tutorialAPI.store.set(
-            'tutorial.emulatorType',
-            'ryujinx',
-          );
-          ryujinxBtn!.style.background = 'rgba(76, 175, 80, 0.2)';
-          ryujinxBtn!.style.borderColor = 'rgba(76, 175, 80, 0.5)';
-          yuzuBtn!.style.background = 'rgba(122, 155, 255, 0.1)';
-          yuzuBtn!.style.borderColor = 'rgba(122, 155, 255, 0.3)';
-          // Update dots to show new steps
-          await renderProgressDots();
-          if (nextBtn) {
-            nextBtn.style.opacity = '1';
-            nextBtn.style.pointerEvents = 'auto';
-          }
-        });
-
-        // Load saved selection
-        const emulatorType = await window.tutorialAPI?.store.get(
-          'tutorial.emulatorType',
-        );
-        if (emulatorType === 'yuzu') {
-          yuzuBtn!.click();
-        } else if (emulatorType === 'ryujinx') {
-          ryujinxBtn!.click();
-        }
-      },
-    },
-    {
-      icon: 'bi-folder',
-      title: 'Yuzu Setup',
-      description: 'Configure Yuzu paths and install ARCropolis',
-      content: `
-<div style="text-align: center;">
-    <h3 style="color: #fff; margin-bottom: 14px; font-size: 20px;">Yuzu Directory</h3>
-    <p style="margin-bottom: 32px; color: rgba(255,255,255,0.7);">We'll detect your Yuzu folder automatically, or you can select it manually.</p>
-    
-    <div id="yuzu-status" style="display: flex; flex-direction: column; gap: 16px; text-align: left; max-width: 500px; margin: 0 auto;">
-        <div style="background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 16px;">
-            <div style="display: flex; align-items: center; justify-content: space-between;">
-                <span style="color: #fff;">Detecting Yuzu path...</span>
-                <div style="width: 20px; height: 20px; border: 2px solid rgba(122, 155, 255, 0.3); border-top-color: #7a9bff; border-radius: 50%; animation: spin 1s linear infinite;"></div>
-            </div>
-        </div>
-    </div>
-</div>
-`,
-      onRender: async () => {
-        const statusDiv = document.querySelector<HTMLElement>('#yuzu-status');
-        const nextBtn = document.querySelector<HTMLElement>('#next-btn');
-
-        if (nextBtn) {
-          nextBtn.style.opacity = '0.5';
-          nextBtn.style.pointerEvents = 'none';
-        }
-
-        try {
-          const result = await apiWrapper.detectYuzuPath();
-          if (result.success && result.paths?.length > 1) {
-            statusDiv!.innerHTML = `
-                    <div style="background: rgba(122, 155, 255, 0.1); border: 1px solid rgba(122, 155, 255, 0.3); border-radius: 12px; padding: 16px;">
-                        <p style="color: #fff; margin-bottom: 16px;">Yuzu and Eden were detected. Which emulator do you want to configure?</p>
-                        <div style="display: flex; gap: 12px;">
-                            ${result.paths
-                              .map(
-                                (candidate, index) => `
-                                <button class="select-yuzu-compatible-btn" data-index="${index}" style="flex: 1; padding: 12px; background: rgba(122, 155, 255, 0.2); color: #fff; border: 1px solid rgba(122, 155, 255, 0.4); border-radius: 8px; cursor: pointer; font-weight: 600;">
-                                    ${candidate.name}
-                                </button>`,
-                              )
-                              .join('')}
-                        </div>
-                    </div>
-                `;
-
-            document
-              .querySelectorAll<HTMLElement>('.select-yuzu-compatible-btn')
-              .forEach((button) => {
-                button.addEventListener('click', async () => {
-                  const candidate = result.paths[Number(button.dataset.index)];
-                  if (!candidate) return;
-
-                  await window.tutorialAPI.store.set(
-                    'tutorial.yuzuPath',
-                    candidate.path,
-                  );
-                  statusDiv!.innerHTML = `
-                            <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px;">
-                                <div style="display: flex; align-items: center; gap: 12px;">
-                                    <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 24px;"></i>
-                                    <div>
-                                        <strong style="color: #fff; display: block;">${candidate.name} selected</strong>
-                                        <span style="color: rgba(255,255,255,0.6); font-size: 13px; font-family: monospace;">${candidate.path}</span>
-                                    </div>
-                                </div>
-                            </div>
-                        `;
-                  if (nextBtn) {
-                    nextBtn.style.opacity = '1';
-                    nextBtn.style.pointerEvents = 'auto';
-                  }
-                });
-              });
-            return;
-          }
-
-          if (result.success && result.path) {
-            await window.tutorialAPI.store.set(
-              'tutorial.yuzuPath',
-              result.path,
-            );
-            statusDiv!.innerHTML = `
-                    <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px;">
-                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-                            <div style="display: flex; align-items: center; gap: 12px;">
-                                <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 24px;"></i>
-                                <div>
-                                    <strong style="color: #fff; display: block;">Yuzu Found</strong>
-                                    <span style="color: rgba(255,255,255,0.6); font-size: 13px; font-family: monospace;">${result.path}</span>
-                                </div>
-                            </div>
-                            <button id="wrong-yuzu-path-btn" style="padding: 6px 12px; background: rgba(255, 193, 7, 0.1); color: #ffc107; border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.2s;">
-                                Wrong path?
-                            </button>
-                        </div>
-                    </div>
-                `;
-
-            document
-              .querySelector<HTMLElement>('#wrong-yuzu-path-btn')
-              ?.addEventListener('click', async () => {
-                const path = await window.tutorialAPI.selectFolder();
-                if (path) {
-                  await window.tutorialAPI.store.set('tutorial.yuzuPath', path);
-                  statusDiv!.innerHTML = `
-                            <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px;">
-                                <div style="display: flex; align-items: center; justify-content: space-between;">
-                                    <div style="display: flex; align-items: center; gap: 12px;">
-                                        <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 24px;"></i>
-                                        <div>
-                                            <strong style="color: #fff; display: block;">Selected: ${path}</strong>
-                                        </div>
-                                    </div>
-                                    <button id="wrong-yuzu-path-btn-2" style="padding: 6px 12px; background: rgba(255, 193, 7, 0.1); color: #ffc107; border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
-                                        Wrong path?
-                                    </button>
-                                </div>
-                            </div>
-                        `;
-                  void warnIfEmulatorExe(statusDiv!, path, 'sdmc');
-                  document
-                    .querySelector<HTMLElement>('#wrong-yuzu-path-btn-2')
-                    ?.addEventListener('click', async () => {
-                      const path2 = await window.tutorialAPI.selectFolder();
-                      if (path2) {
-                        await window.tutorialAPI.store.set(
-                          'tutorial.yuzuPath',
-                          path2,
-                        );
-                        statusDiv!.innerHTML = `
-                                    <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px;">
-                                        <div style="display: flex; align-items: center; gap: 12px;">
-                                            <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 24px;"></i>
-                                            <div>
-                                                <strong style="color: #fff; display: block;">Selected: ${path2}</strong>
-                                            </div>
-                                        </div>
-                                    </div>
-                                `;
-                        void warnIfEmulatorExe(statusDiv!, path2, 'sdmc');
-                      }
-                    });
-                }
-              });
-
-            if (nextBtn) {
-              nextBtn.style.opacity = '1';
-              nextBtn.style.pointerEvents = 'auto';
-            }
-          } else {
-            statusDiv!.innerHTML = `
-                    <div style="background: rgba(255, 193, 7, 0.1); border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 12px; padding: 16px;">
-                        <p style="color: #ffc107; margin-bottom: 16px;">Yuzu path not detected automatically.</p>
-                        <p style="color: rgba(255,255,255,0.7); font-size: 13px; margin-bottom: 16px;">Please open Yuzu, go to <strong style="color: #fff;">File > Open yuzu folder</strong>, then copy the path and select it below.</p>
-                        <button id="select-yuzu-btn" style="padding: 10px 20px; background: rgba(122, 155, 255, 0.2); color: #7a9bff; border: 1px solid rgba(122, 155, 255, 0.3); border-radius: 8px; cursor: pointer; font-weight: 600; width: 100%;">
-                            Select Yuzu Folder
-                        </button>
-                    </div>
-                `;
-            document
-              .querySelector<HTMLElement>('#select-yuzu-btn')
-              ?.addEventListener('click', async () => {
-                const path = await window.tutorialAPI.selectFolder();
-                if (path) {
-                  await window.tutorialAPI.store.set('tutorial.yuzuPath', path);
-                  statusDiv!.innerHTML = `
-                            <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px;">
-                                <div style="display: flex; align-items: center; gap: 12px;">
-                                    <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 24px;"></i>
-                                    <div>
-                                        <strong style="color: #fff; display: block;">Selected: ${path}</strong>
-                                    </div>
-                                </div>
-                            </div>
-                        `;
-                  void warnIfEmulatorExe(statusDiv!, path, 'sdmc');
-                  if (nextBtn) {
-                    nextBtn.style.opacity = '1';
-                    nextBtn.style.pointerEvents = 'auto';
-                  }
-                }
-              });
-          }
-        } catch (error) {
-          console.error('Error detecting Yuzu:', error);
-          statusDiv!.innerHTML =
-            '<div style="color: #ff4d4d;">Error detecting Yuzu. Please select manually.</div>';
-        }
-      },
-    },
-    {
-      icon: 'bi-download',
-      title: 'Installing Skyline & ARCropolis (Yuzu)',
-      description:
-        'Downloading and installing Skyline (exefs) and ARCropolis (romfs) for Yuzu',
-      content: `
-<div style="text-align: center;">
-    <h3 style="color: #fff; margin-bottom: 14px; font-size: 20px;">Installing ARCropolis</h3>
-    <div id="yuzu-install-status" style="display: flex; flex-direction: column; gap: 16px; text-align: left; max-width: 500px; margin: 0 auto;">
-        <div style="background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 16px;">
-            <div style="color: #fff;">Preparing installation...</div>
-        </div>
-    </div>
-</div>
-`,
-      onRender: async () => {
-        const statusDiv = document.querySelector<HTMLElement>(
-          '#yuzu-install-status',
-        );
-        const nextBtn = document.querySelector<HTMLElement>('#next-btn');
-
-        if (nextBtn) {
-          nextBtn.style.opacity = '0.5';
-          nextBtn.style.pointerEvents = 'none';
-        }
-
-        try {
-          const yuzuPath = (await apiWrapper.storeGet('tutorial.yuzuPath')) as
-            | string
-            | null;
-
-          if (!yuzuPath) {
-            statusDiv!.innerHTML =
-              '<div style="color: #ff4d4d;">Error: Yuzu path not found. Please go back and select your Yuzu folder.</div>';
-            return;
-          }
-
-          // Get latest releases (Skyline for exefs, ARCropolis for romfs)
-          statusDiv!.innerHTML =
-            '<div style="color: #fff;">Fetching latest releases...</div>';
-          const skylineRelease = await apiWrapper.getSkylineRelease();
-          if (!skylineRelease.success)
-            throw createTutorialIpcError(
-              'Failed to get Skyline release',
-              skylineRelease,
-            );
-          const arcropolisRelease = await chooseArcropolisRelease(statusDiv!);
-
-          // Download Skyline
-          statusDiv!.innerHTML =
-            '<div style="color: #fff;">Downloading Skyline (exefs)...</div>';
-          const tempDirResult = await window.tutorialAPI.getTempDir();
-          if (!tempDirResult.success)
-            throw new Error('Failed to get temp directory');
-          const skylineTempPathResult = await window.tutorialAPI.joinPath(
-            tempDirResult.path,
-            `skyline-${Date.now()}.zip`,
-          );
-          if (!skylineTempPathResult.success)
-            throw new Error('Failed to construct temp path');
-          const skylineTempPath = skylineTempPathResult.path;
-          const skylineDownloadResult =
-            await window.tutorialAPI.downloadArcropolis(
-              skylineRelease.downloadUrl,
-              skylineTempPath,
-            );
-          if (!skylineDownloadResult.success)
-            throw new Error('Skyline download failed');
-
-          // Download ARCropolis
-          statusDiv!.innerHTML =
-            '<div style="color: #fff;">Downloading ARCropolis (romfs)...</div>';
-          const arcropolisTempPathResult = await window.tutorialAPI.joinPath(
-            tempDirResult.path,
-            `arcropolis-${Date.now()}.zip`,
-          );
-          if (!arcropolisTempPathResult.success)
-            throw new Error('Failed to construct temp path');
-          const arcropolisTempPath = arcropolisTempPathResult.path;
-          const arcropolisDownloadResult =
-            await window.tutorialAPI.downloadArcropolis(
-              arcropolisRelease.downloadUrl,
-              arcropolisTempPath,
-            );
-          if (!arcropolisDownloadResult.success)
-            throw new Error('ARCropolis download failed');
-
-          // Create directories
-          const ultimateModsPathResult = await window.tutorialAPI.joinPath(
-            yuzuPath,
-            'sdmc',
-            'ultimate',
-            'mods',
-          );
-          if (!ultimateModsPathResult.success)
-            throw new Error('Failed to construct mods path');
-          await window.tutorialAPI.createDirectory(ultimateModsPathResult.path);
-
-          // Extract Skyline (exefs) to sdmc/atmosphere/contents directory
-          statusDiv!.innerHTML =
-            '<div style="color: #fff;">Installing Skyline (exefs)...</div>';
-          const atmospherePathResult = await window.tutorialAPI.joinPath(
-            yuzuPath,
-            'sdmc',
-            'atmosphere',
-            'contents',
-            '01006A800016E000',
-          );
-          if (!atmospherePathResult.success)
-            throw new Error('Failed to construct atmosphere path');
-          const atmospherePath = atmospherePathResult.path;
-          await window.tutorialAPI.createDirectory(atmospherePath);
-          const skylineExtractResult = await window.tutorialAPI.extractSkyline(
-            skylineDownloadResult.path,
-            atmospherePath,
-          );
-          if (!skylineExtractResult.success)
-            throw new Error('Skyline extraction failed');
-
-          // Extract ARCropolis (romfs)
-          statusDiv!.innerHTML =
-            '<div style="color: #fff;">Installing ARCropolis (romfs)...</div>';
-          const arcropolisExtractResult =
-            await window.tutorialAPI.extractArcropolis(
-              arcropolisDownloadResult.path,
-              atmospherePath,
-            );
-          if (!arcropolisExtractResult.success)
-            throw new Error('ARCropolis extraction failed');
-
-          statusDiv!.innerHTML = `
-                <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px;">
-                    <div style="display: flex; align-items: center; gap: 12px;">
-                        <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 24px;"></i>
-                        <div>
-                            <strong style="color: #fff; display: block;">Installation complete!</strong>
-                            <span style="color: rgba(255,255,255,0.6); font-size: 13px;">Skyline ${skylineRelease.version} (exefs) + ARCropolis ${arcropolisRelease.version} (romfs)</span>
-                        </div>
-                    </div>
-                </div>
-            `;
-
-          if (nextBtn) {
-            nextBtn.style.opacity = '1';
-            nextBtn.style.pointerEvents = 'auto';
-          }
-        } catch (error) {
-          console.error('Installation error:', error);
-          renderTutorialInstallationError(statusDiv!, error);
-        }
-      },
-    },
-    {
-      icon: 'bi-controller',
-      title: 'Verify ARCropolis (Yuzu)',
-      description: 'Launch the game and verify installation',
-      content: `
-<div style="text-align: center;">
-    <h3 style="color: #fff; margin-bottom: 14px; font-size: 20px;">Verify Installation</h3>
-    <p style="margin-bottom: 24px; color: rgba(255,255,255,0.7);">Please launch Smash Ultimate in Yuzu and check if ARCropolis is working.</p>
-    
-    <div style="position: relative; width: 100%; max-width: 600px; margin: 0 auto 24px;">
-        <div id="arcropolis-lottie-yuzu" style="width: 100%; height: 200px; display: flex; align-items: center; justify-content: center;"></div>
-        <div class="scroll-indicator" style="position: absolute; bottom: 10%; right: -20px; animation: bounce-side 2s infinite; pointer-events: none; background: rgba(20, 20, 20, 0.6); border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 10;">
-            <i class="bi bi-chevron-down" style="color: #7a9bff; font-size: 20px;"></i>
-        </div>
-        <style>
-            @keyframes bounce-side {
-                0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
-                40% { transform: translateY(10px); }
-                60% { transform: translateY(5px); }
-            }
-        </style>
-    </div>
-    
-    <div style="background: rgba(255, 193, 7, 0.1); border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 12px; padding: 20px; max-width: 500px; margin: 0 auto; text-align: left;">
-        <p style="color: #ffc107; margin-bottom: 16px; font-weight: 600;">
-            <i class="bi bi-info-circle-fill"></i> What to look for:
-        </p>
-        <ul style="color: rgba(255,255,255,0.8); margin-left: 20px; line-height: 1.8;">
-            <li>Launch Super Smash Bros. Ultimate in Yuzu</li>
-            <li>Look for <strong style="color: #fff;">ARCropolis version text</strong> in the <strong style="color: #fff;">top-right corner</strong></li>
-            <li>If you see it, ARCropolis is working!</li>
-        </ul>
-    </div>
-    
-    
-    
-    <div id="yuzu-verification-status" style="margin-top: 24px; display: flex; flex-direction: column; gap: 12px; max-width: 500px; margin-left: auto; margin-right: auto;">
-        <p style="color: rgba(255,255,255,0.7);">Did you see the ARCropolis text?</p>
-        <div style="display: flex; gap: 12px;">
-            <button id="yuzu-verify-yes-btn" style="flex: 1; padding: 12px; background: rgba(76, 175, 80, 0.2); color: #4caf50; border: 2px solid rgba(76, 175, 80, 0.3); border-radius: 8px; cursor: pointer; font-weight: 600;">
-                Yes, it's working!
-            </button>
-            <button id="yuzu-verify-no-btn" style="flex: 1; padding: 12px; background: rgba(255, 77, 77, 0.2); color: #ff4d4d; border: 2px solid rgba(255, 77, 77, 0.3); border-radius: 8px; cursor: pointer; font-weight: 600;">
-                No, not working
-            </button>
-        </div>
-    </div>
-</div>
-`,
-      onRender: async () => {
-        const nextBtn = document.querySelector<HTMLElement>('#next-btn');
-        const verifyYesBtn = document.querySelector<HTMLElement>(
-          '#yuzu-verify-yes-btn',
-        );
-        const verifyNoBtn = document.querySelector<HTMLElement>(
-          '#yuzu-verify-no-btn',
-        );
-        const lottieContainer = document.querySelector<HTMLElement>(
-          '#arcropolis-lottie-yuzu',
-        );
-
-        // Load Lottie animation for PC (Yuzu)
-        if (lottieContainer && window.lottie) {
-          try {
-            const anim = window.lottie.loadAnimation({
-              container: lottieContainer,
-              renderer: 'svg',
-              loop: true,
-              autoplay: true,
-              path: '../images/tutorial-arcropolisPC.json',
-            });
-          } catch (e) {
-            console.error('Failed to load Lottie animation:', e);
-          }
-        }
-
-        if (nextBtn) {
-          nextBtn.style.opacity = '0.5';
-          nextBtn.style.pointerEvents = 'none';
-        }
-
-        verifyYesBtn?.addEventListener('click', async () => {
-          await window.tutorialAPI.store.set(
-            'tutorial.arcropolisVerified',
-            true,
-          );
-
-          // Check for arcropolis folder
-          const yuzuPath = (await apiWrapper.storeGet(
-            'tutorial.yuzuPath',
-          )) as string;
-
-          const ultimatePathResult = await window.tutorialAPI.joinPath(
-            yuzuPath,
-            'sdmc',
-            'ultimate',
-          );
-
-          if (!ultimatePathResult.success)
-            throw new Error('Failed to construct ultimate path');
-
-          const ultimatePath = ultimatePathResult.path;
-          const arcropolisExists =
-            await window.tutorialAPI.checkArcropolisFolder(ultimatePath);
-
-          if (!arcropolisExists) {
-            const statusDiv = document.querySelector<HTMLElement>(
-              '#yuzu-verification-status',
-            );
-            statusDiv!.innerHTML = `
-                    <div style="background: rgba(255, 193, 7, 0.1); border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 12px; padding: 16px; text-align: center;">
-                        <p style="color: #ffc107; margin-bottom: 12px;">ARCropolis folder not found. Please close the game and restart it to create the folder.</p>
-                    </div>
-                `;
-            return;
-          }
-
-          // Auto-configure paths
-          const modsPathResult = await window.tutorialAPI.joinPath(
-            yuzuPath,
-            'sdmc',
-            'ultimate',
-            'mods',
-          );
-          if (!modsPathResult.success)
-            throw new Error('Failed to construct mods path');
-          const pluginsPathResult = await window.tutorialAPI.joinPath(
-            yuzuPath,
-            'sdmc',
-            'atmosphere',
-            'contents',
-            '01006A800016E000',
-            'romfs',
-            'skyline',
-            'plugins',
-          );
-          if (!pluginsPathResult.success)
-            throw new Error('Failed to construct plugins path');
-          await window.tutorialAPI.store.set('modsPath', modsPathResult.path);
-          await window.tutorialAPI.store.set(
-            'pluginsPath',
-            pluginsPathResult.path,
-          );
-
-          const statusDiv = document.querySelector<HTMLElement>(
-            '#yuzu-verification-status',
-          );
-          statusDiv!.innerHTML = `
-                <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px; text-align: center;">
-                    <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 32px; margin-bottom: 12px;"></i>
-                    <p style="color: #fff; margin-bottom: 16px;">Perfect! ARCropolis is working and paths are configured.</p>
-                    <p style="color: rgba(255,255,255,0.7); font-size: 13px;">Please <strong style="color: #fff;">close the game</strong> before continuing.</p>
-                </div>
-            `;
-          if (nextBtn) {
-            nextBtn.style.opacity = '1';
-            nextBtn.style.pointerEvents = 'auto';
-          }
-        });
-
-        verifyNoBtn?.addEventListener('click', () => {
-          const statusDiv = document.querySelector<HTMLElement>(
-            '#yuzu-verification-status',
-          );
-          statusDiv!.innerHTML = `
-                <div style="background: rgba(255, 77, 77, 0.1); border: 1px solid rgba(255, 77, 77, 0.3); border-radius: 12px; padding: 16px; text-align: center;">
-                    <i class="bi bi-exclamation-triangle-fill" style="color: #ff4d4d; font-size: 32px; margin-bottom: 12px;"></i>
-                    <p style="color: #fff; margin-bottom: 16px;">ARCropolis is not working.</p>
-                    <p style="color: rgba(255,255,255,0.7); font-size: 13px; margin-bottom: 16px;">Please join the <a href="https://discord.gg/2zT5Rg46bG" target="_blank" style="color: #7a9bff; text-decoration: none; font-weight: 600; border-bottom: 1px solid rgba(122, 155, 255, 0.3); transition: all 0.2s;">MOSAIC Discord</a> for assistance.</p>
-                    <button id="change-answer-yuzu-btn" style="padding: 10px 20px; background: rgba(122, 155, 255, 0.2); color: #7a9bff; border: 2px solid rgba(122, 155, 255, 0.3); border-radius: 8px; cursor: pointer; font-weight: 600; transition: all 0.2s;">
-                        Change my answer
-                    </button>
-                </div>
-            `;
-          setupDiscordLinks(statusDiv!);
-          const changeAnswerBtn = document.querySelector<HTMLElement>(
-            '#change-answer-yuzu-btn',
-          );
-          changeAnswerBtn?.addEventListener('click', async () => {
-            // Go back to the installation step
-            currentStep = steps.findIndex(
-              (s) => s.title === 'Installing Skyline & ARCropolis (Yuzu)',
-            );
-            await renderProgressDots();
-            renderStep(currentStep);
-          });
-          if (nextBtn) {
-            nextBtn.style.opacity = '1';
-            nextBtn.style.pointerEvents = 'auto';
-          }
-        });
-      },
-    },
-    {
-      icon: 'bi-folder',
-      title: 'Ryujinx Setup',
-      description: 'Configure Ryujinx paths and install ARCropolis',
-      content: `
-<div style="text-align: center;">
-    <h3 style="color: #fff; margin-bottom: 14px; font-size: 20px;">Ryujinx Directory</h3>
-    <p style="margin-bottom: 32px; color: rgba(255,255,255,0.7);">We'll detect your Ryujinx folder automatically, or you can select it manually.</p>
-    
-    <div id="ryujinx-status" style="display: flex; flex-direction: column; gap: 16px; text-align: left; max-width: 500px; margin: 0 auto;">
-        <div style="background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 16px;">
-            <div style="display: flex; align-items: center; justify-content: space-between;">
-                <span style="color: #fff;">Detecting Ryujinx path...</span>
-                <div style="width: 20px; height: 20px; border: 2px solid rgba(122, 155, 255, 0.3); border-top-color: #7a9bff; border-radius: 50%; animation: spin 1s linear infinite;"></div>
-            </div>
-        </div>
-    </div>
-</div>
-`,
-      onRender: async () => {
-        const statusDiv =
-          document.querySelector<HTMLElement>('#ryujinx-status');
-        const nextBtn = document.querySelector<HTMLElement>('#next-btn');
-
-        if (nextBtn) {
-          nextBtn.style.opacity = '0.5';
-          nextBtn.style.pointerEvents = 'none';
-        }
-
-        try {
-          const result = await apiWrapper.detectRyujinxPath();
-          if (result.success && result.path) {
-            await window.tutorialAPI.store.set(
-              'tutorial.ryujinxPath',
-              result.path,
-            );
-            statusDiv!.innerHTML = `
-                    <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px;">
-                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-                            <div style="display: flex; align-items: center; gap: 12px;">
-                                <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 24px;"></i>
-                                <div>
-                                    <strong style="color: #fff; display: block;">Ryujinx Found</strong>
-                                    <span style="color: rgba(255,255,255,0.6); font-size: 13px; font-family: monospace;">${result.path}</span>
-                                </div>
-                            </div>
-                            <button id="wrong-ryujinx-path-btn" style="padding: 6px 12px; background: rgba(255, 193, 7, 0.1); color: #ffc107; border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.2s;">
-                                Wrong path?
-                            </button>
-                        </div>
-                    </div>
-                `;
-
-            document
-              .querySelector<HTMLElement>('#wrong-ryujinx-path-btn')
-              ?.addEventListener('click', async () => {
-                const path = await window.tutorialAPI.selectFolder();
-                if (path) {
-                  await window.tutorialAPI.store.set(
-                    'tutorial.ryujinxPath',
-                    path,
-                  );
-                  statusDiv!.innerHTML = `
-                            <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px;">
-                                <div style="display: flex; align-items: center; justify-content: space-between;">
-                                    <div style="display: flex; align-items: center; gap: 12px;">
-                                        <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 24px;"></i>
-                                        <div>
-                                            <strong style="color: #fff; display: block;">Selected: ${path}</strong>
-                                        </div>
-                                    </div>
-                                    <button id="wrong-ryujinx-path-btn-2" style="padding: 6px 12px; background: rgba(255, 193, 7, 0.1); color: #ffc107; border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
-                                        Wrong path?
-                                    </button>
-                                </div>
-                            </div>
-                        `;
-                  void warnIfEmulatorExe(statusDiv!, path, 'sdcard');
-                  document
-                    .querySelector<HTMLElement>('#wrong-ryujinx-path-btn-2')
-                    ?.addEventListener('click', async () => {
-                      const path2 = await window.tutorialAPI.selectFolder();
-                      if (path2) {
-                        await window.tutorialAPI.store.set(
-                          'tutorial.ryujinxPath',
-                          path2,
-                        );
-                        statusDiv!.innerHTML = `
-                                    <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px;">
-                                        <div style="display: flex; align-items: center; gap: 12px;">
-                                            <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 24px;"></i>
-                                            <div>
-                                                <strong style="color: #fff; display: block;">Selected: ${path2}</strong>
-                                            </div>
-                                        </div>
-                                    </div>
-                                `;
-                        void warnIfEmulatorExe(statusDiv!, path2, 'sdcard');
-                      }
-                    });
-                }
-              });
-
-            if (nextBtn) {
-              nextBtn.style.opacity = '1';
-              nextBtn.style.pointerEvents = 'auto';
-            }
-          } else {
-            statusDiv!.innerHTML = `
-                    <div style="background: rgba(255, 193, 7, 0.1); border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 12px; padding: 16px;">
-                        <p style="color: #ffc107; margin-bottom: 16px;">Ryujinx path not detected automatically.</p>
-                        <p style="color: rgba(255,255,255,0.7); font-size: 13px; margin-bottom: 16px;">Please open Ryujinx, go to <strong style="color: #fff;">File > Open Ryujinx folder</strong>, then copy the path and select it below.</p>
-                        <button id="select-ryujinx-btn" style="padding: 10px 20px; background: rgba(122, 155, 255, 0.2); color: #7a9bff; border: 1px solid rgba(122, 155, 255, 0.3); border-radius: 8px; cursor: pointer; font-weight: 600; width: 100%;">
-                            Select Ryujinx Folder
-                        </button>
-                    </div>
-                `;
-            document
-              .querySelector<HTMLElement>('#select-ryujinx-btn')
-              ?.addEventListener('click', async () => {
-                const path = await window.tutorialAPI.selectFolder();
-                if (path) {
-                  await window.tutorialAPI.store.set(
-                    'tutorial.ryujinxPath',
-                    path,
-                  );
-                  statusDiv!.innerHTML = `
-                            <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px;">
-                                <div style="display: flex; align-items: center; gap: 12px;">
-                                    <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 24px;"></i>
-                                    <div>
-                                        <strong style="color: #fff; display: block;">Selected: ${path}</strong>
-                                    </div>
-                                </div>
-                            </div>
-                        `;
-                  void warnIfEmulatorExe(statusDiv!, path, 'sdcard');
-                  if (nextBtn) {
-                    nextBtn.style.opacity = '1';
-                    nextBtn.style.pointerEvents = 'auto';
-                  }
-                }
-              });
-          }
-        } catch (error) {
-          console.error('Error detecting Ryujinx:', error);
-          statusDiv!.innerHTML =
-            '<div style="color: #ff4d4d;">Error detecting Ryujinx. Please select manually.</div>';
-        }
-      },
-    },
-    {
-      icon: 'bi-download',
-      title: 'Installing Skyline & ARCropolis (Ryujinx)',
-      description:
-        'Downloading and installing Skyline (exefs) and ARCropolis (romfs) for Ryujinx',
-      content: `
-<div style="text-align: center;">
-    <h3 style="color: #fff; margin-bottom: 14px; font-size: 20px;">Installing ARCropolis</h3>
-    <div id="ryujinx-install-status" style="display: flex; flex-direction: column; gap: 16px; text-align: left; max-width: 500px; margin: 0 auto;">
-        <div style="background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 16px;">
-            <div style="color: #fff;">Preparing installation...</div>
-        </div>
-    </div>
-</div>
-`,
-      onRender: async () => {
-        const statusDiv = document.querySelector<HTMLElement>(
-          '#ryujinx-install-status',
-        );
-        const nextBtn = document.querySelector<HTMLElement>('#next-btn');
-
-        if (nextBtn) {
-          nextBtn.style.opacity = '0.5';
-          nextBtn.style.pointerEvents = 'none';
-        }
-
-        try {
-          const ryujinxPath = (await apiWrapper.storeGet(
-            'tutorial.ryujinxPath',
-          )) as string | null;
-
-          if (!ryujinxPath) {
-            statusDiv!.innerHTML =
-              '<div style="color: #ff4d4d;">Error: Ryujinx path not found. Please go back and select your Ryujinx folder.</div>';
-            return;
-          }
-
-          // Get latest releases (Skyline for exefs, ARCropolis for romfs)
-          statusDiv!.innerHTML =
-            '<div style="color: #fff;">Fetching latest releases...</div>';
-
-          const skylineRelease = await apiWrapper.getSkylineRelease();
-
-          if (!skylineRelease.success)
-            throw createTutorialIpcError(
-              'Failed to get Skyline release',
-              skylineRelease,
-            );
-
-          const arcropolisRelease = await chooseArcropolisRelease(statusDiv!);
-
-          // Download Skyline
-          statusDiv!.innerHTML =
-            '<div style="color: #fff;">Downloading Skyline (exefs)...</div>';
-
-          const tempDirResult = await window.tutorialAPI.getTempDir();
-          if (!tempDirResult.success)
-            throw new Error('Failed to get temp directory');
-
-          const skylineTempPathResult = await window.tutorialAPI.joinPath(
-            tempDirResult.path!,
-            `skyline-${Date.now()}.zip`,
-          );
-
-          if (!skylineTempPathResult.success)
-            throw new Error('Failed to construct temp path');
-
-          const skylineTempPath = skylineTempPathResult.path;
-
-          const skylineDownloadResult =
-            await window.tutorialAPI.downloadArcropolis(
-              skylineRelease.downloadUrl!,
-              skylineTempPath!,
-            );
-          if (!skylineDownloadResult.success)
-            throw new Error('Skyline download failed');
-
-          // Download ARCropolis
-          statusDiv!.innerHTML =
-            '<div style="color: #fff;">Downloading ARCropolis (romfs)...</div>';
-          const arcropolisTempPathResult = await window.tutorialAPI.joinPath(
-            tempDirResult.path,
-            `arcropolis-${Date.now()}.zip`,
-          );
-          if (!arcropolisTempPathResult.success)
-            throw new Error('Failed to construct temp path');
-          const arcropolisTempPath = arcropolisTempPathResult.path;
-
-          const arcropolisDownloadResult =
-            await window.tutorialAPI.downloadArcropolis(
-              arcropolisRelease.downloadUrl,
-              arcropolisTempPath,
-            );
-
-          if (!arcropolisDownloadResult.success)
-            throw new Error('ARCropolis download failed');
-
-          // Create directories and extract
-          statusDiv!.innerHTML =
-            '<div style="color: #fff;">Installing Skyline (exefs)...</div>';
-          const contentsPathResult = await window.tutorialAPI.joinPath(
-            ryujinxPath,
-            'sdcard',
-            'atmosphere',
-            'contents',
-            '01006A800016E000',
-          );
-          if (!contentsPathResult.success)
-            throw new Error('Failed to construct contents path');
-          const contentsPath = contentsPathResult.path;
-          await window.tutorialAPI.createDirectory(contentsPath);
-
-          // Extract Skyline (exefs)
-          const skylineExtractResult = await window.tutorialAPI.extractSkyline(
-            skylineDownloadResult.path,
-            contentsPath,
-          );
-          if (!skylineExtractResult.success)
-            throw new Error('Skyline extraction failed');
-
-          // Extract ARCropolis (romfs)
-          statusDiv!.innerHTML =
-            '<div style="color: #fff;">Installing ARCropolis (romfs)...</div>';
-          const arcropolisExtractResult =
-            await window.tutorialAPI.extractArcropolis(
-              arcropolisDownloadResult.path,
-              contentsPath,
-            );
-          if (!arcropolisExtractResult.success)
-            throw new Error('ARCropolis extraction failed');
-
-          // Create plugin directories
-          const pluginsPathResult = await window.tutorialAPI.joinPath(
-            contentsPath,
-            'romfs',
-            'skyline',
-            'plugins',
-          );
-          if (!pluginsPathResult.success)
-            throw new Error('Failed to construct plugins path');
-          await window.tutorialAPI.createDirectory(pluginsPathResult.path);
-
-          statusDiv!.innerHTML = `
-                <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px;">
-                    <div style="display: flex; align-items: center; gap: 12px;">
-                        <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 24px;"></i>
-                        <div>
-                            <strong style="color: #fff; display: block;">Installation complete!</strong>
-                            <span style="color: rgba(255,255,255,0.6); font-size: 13px;">Skyline ${skylineRelease.version} (exefs) + ARCropolis ${arcropolisRelease.version} (romfs)</span>
-                        </div>
-                    </div>
-                </div>
-            `;
-
-          if (nextBtn) {
-            nextBtn.style.opacity = '1';
-            nextBtn.style.pointerEvents = 'auto';
-          }
-        } catch (error) {
-          console.error('Installation error:', error);
-          renderTutorialInstallationError(statusDiv!, error);
-        }
-      },
-    },
-    {
-      icon: 'bi-controller',
-      title: 'Verify ARCropolis (Ryujinx)',
-      description: 'Launch the game and verify installation',
-      content: `
-<div style="text-align: center;">
-    <h3 style="color: #fff; margin-bottom: 14px; font-size: 20px;">Verify Installation</h3>
-    <p style="margin-bottom: 24px; color: rgba(255,255,255,0.7);">Please launch Smash Ultimate in Ryujinx and check if ARCropolis is working.</p>
-    
-    <div style="position: relative; width: 100%; max-width: 600px; margin: 0 auto 24px;">
-        <div id="arcropolis-lottie-ryujinx" style="width: 100%; height: 200px; display: flex; align-items: center; justify-content: center;"></div>
-        <div class="scroll-indicator" style="position: absolute; bottom: 10%; right: -20px; animation: bounce-side 2s infinite; pointer-events: none; background: rgba(20, 20, 20, 0.6); border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 10;">
-            <i class="bi bi-chevron-down" style="color: #7a9bff; font-size: 20px;"></i>
-        </div>
-        <style>
-            @keyframes bounce-side {
-                0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
-                40% { transform: translateY(10px); }
-                60% { transform: translateY(5px); }
-            }
-        </style>
-    </div>
-    
-    <div style="background: rgba(255, 193, 7, 0.1); border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 12px; padding: 20px; max-width: 500px; margin: 0 auto; text-align: left;">
-        <p style="color: #ffc107; margin-bottom: 16px; font-weight: 600;">
-            <i class="bi bi-info-circle-fill"></i> What to look for:
-        </p>
-        <ul style="color: rgba(255,255,255,0.8); margin-left: 20px; line-height: 1.8;">
-            <li>Launch Super Smash Bros. Ultimate in Ryujinx</li>
-            <li>Look for <strong style="color: #fff;">ARCropolis version text</strong> in the <strong style="color: #fff;">top-right corner</strong></li>
-            <li>If you see it, ARCropolis is working!</li>
-        </ul>
-    </div>
-    
-    
-    
-    <div id="ryujinx-verification-status" style="margin-top: 24px; display: flex; flex-direction: column; gap: 12px; max-width: 500px; margin-left: auto; margin-right: auto;">
-        <p style="color: rgba(255,255,255,0.7);">Did you see the ARCropolis text?</p>
-        <div style="display: flex; gap: 12px;">
-            <button id="ryujinx-verify-yes-btn" style="flex: 1; padding: 12px; background: rgba(76, 175, 80, 0.2); color: #4caf50; border: 2px solid rgba(76, 175, 80, 0.3); border-radius: 8px; cursor: pointer; font-weight: 600;">
-                Yes, it's working!
-            </button>
-            <button id="ryujinx-verify-no-btn" style="flex: 1; padding: 12px; background: rgba(255, 77, 77, 0.2); color: #ff4d4d; border: 2px solid rgba(255, 77, 77, 0.3); border-radius: 8px; cursor: pointer; font-weight: 600;">
-                No, not working
-            </button>
-        </div>
-    </div>
-</div>
-`,
-      onRender: async () => {
-        const nextBtn = document.querySelector<HTMLElement>('#next-btn');
-        const verifyYesBtn = document.querySelector<HTMLElement>(
-          '#ryujinx-verify-yes-btn',
-        );
-        const verifyNoBtn = document.querySelector<HTMLElement>(
-          '#ryujinx-verify-no-btn',
-        );
-        const lottieContainer = document.querySelector<HTMLElement>(
-          '#arcropolis-lottie-ryujinx',
-        );
-
-        // Load Lottie animation for PC (Ryujinx)
-        if (lottieContainer && window.lottie) {
-          try {
-            const anim = window.lottie.loadAnimation({
-              container: lottieContainer,
-              renderer: 'svg',
-              loop: true,
-              autoplay: true,
-              path: '../images/tutorial-arcropolisPC.json',
-            });
-          } catch (e) {
-            console.error('Failed to load Lottie animation:', e);
-          }
-        }
-
-        if (nextBtn) {
-          nextBtn.style.opacity = '0.5';
-          nextBtn.style.pointerEvents = 'none';
-        }
-
-        verifyYesBtn?.addEventListener('click', async () => {
-          await window.tutorialAPI.store.set(
-            'tutorial.arcropolisVerified',
-            true,
-          );
-
-          // Auto-configure paths
-          const ryujinxPath = (await apiWrapper.storeGet(
-            'tutorial.ryujinxPath',
-          )) as string;
-
-          const modsPathResult = await window.tutorialAPI.joinPath(
-            ryujinxPath,
-            'sdcard',
-            'ultimate',
-            'mods',
-          );
-
-          if (!modsPathResult.success)
-            throw new Error('Failed to construct mods path');
-
-          const pluginsPathResult = await window.tutorialAPI.joinPath(
-            ryujinxPath,
-            'sdcard',
-            'atmosphere',
-            'contents',
-            '01006A800016E000',
-            'romfs',
-            'skyline',
-            'plugins',
-          );
-          if (!pluginsPathResult.success)
-            throw new Error('Failed to construct plugins path');
-          await window.tutorialAPI.store.set('modsPath', modsPathResult.path);
-          await window.tutorialAPI.store.set(
-            'pluginsPath',
-            pluginsPathResult.path,
-          );
-
-          const statusDiv = document.querySelector<HTMLElement>(
-            '#ryujinx-verification-status',
-          );
-          statusDiv!.innerHTML = `
-                <div style="background: rgba(76, 175, 80, 0.1); border: 1px solid rgba(76, 175, 80, 0.3); border-radius: 12px; padding: 16px; text-align: center;">
-                    <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 32px; margin-bottom: 12px;"></i>
-                    <p style="color: #fff; margin-bottom: 16px;">Perfect! ARCropolis is working and paths are configured.</p>
-                    <p style="color: rgba(255,255,255,0.7); font-size: 13px;">Please <strong style="color: #fff;">close the game</strong> before continuing.</p>
-                </div>
-            `;
-          if (nextBtn) {
-            nextBtn.style.opacity = '1';
-            nextBtn.style.pointerEvents = 'auto';
-          }
-        });
-
-        verifyNoBtn?.addEventListener('click', () => {
-          const statusDiv = document.querySelector<HTMLElement>(
-            '#ryujinx-verification-status',
-          );
-          statusDiv!.innerHTML = `
-                <div style="background: rgba(255, 77, 77, 0.1); border: 1px solid rgba(255, 77, 77, 0.3); border-radius: 12px; padding: 16px; text-align: center;">
-                    <i class="bi bi-exclamation-triangle-fill" style="color: #ff4d4d; font-size: 32px; margin-bottom: 12px;"></i>
-                    <p style="color: #fff; margin-bottom: 16px;">ARCropolis is not working.</p>
-                    <p style="color: rgba(255,255,255,0.7); font-size: 13px; margin-bottom: 16px;">Please join the <a href="https://discord.gg/2zT5Rg46bG" target="_blank" style="color: #7a9bff; text-decoration: none; font-weight: 600; border-bottom: 1px solid rgba(122, 155, 255, 0.3); transition: all 0.2s;">MOSAIC Discord</a> for assistance.</p>
-                    <button id="change-answer-ryujinx-btn" style="padding: 10px 20px; background: rgba(122, 155, 255, 0.2); color: #7a9bff; border: 2px solid rgba(122, 155, 255, 0.3); border-radius: 8px; cursor: pointer; font-weight: 600; transition: all 0.2s;">
-                        Change my answer
-                    </button>
-                </div>
-            `;
-          setupDiscordLinks(statusDiv!);
-          const changeAnswerBtn = document.querySelector<HTMLElement>(
-            '#change-answer-ryujinx-btn',
-          );
-          changeAnswerBtn?.addEventListener('click', async () => {
-            // Go back to the installation step
-            currentStep = steps.findIndex(
-              (s) => s.title === 'Installing Skyline & ARCropolis (Ryujinx)',
-            );
-            await renderProgressDots();
-            renderStep(currentStep);
-          });
-          if (nextBtn) {
-            nextBtn.style.opacity = '1';
-            nextBtn.style.pointerEvents = 'auto';
-          }
-        });
-      },
-    },
-    {
-      icon: 'bi-folder2-open',
-      title: 'Configure Your Paths',
-      description: 'Point MOSAIC to your mods folder',
-      content: `
-<div style="text-align: center;">
-    <h3 style="color: #fff; margin-bottom: 14px; font-size: 20px;">Where are your mods?</h3>
-    <p style="margin-bottom: 32px; color: rgba(255,255,255,0.7);" id="mods-path-description">Select the folder where you keep your Ultimate mods.</p>
-    
-    <div style="display: flex; flex-direction: column; gap: 16px; text-align: left;">
-        <div style="background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 16px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <div style="width: 24px; height: 24px; background: rgba(122, 155, 255, 0.2); color: #7a9bff; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700;">1</div>
-                    <strong style="color: #fff;">Mods Path</strong>
-                </div>
-                <button id="select-mods-path-btn" class="tutorial-btn-small" style="background: rgba(122, 155, 255, 0.2); color: #7a9bff; border: 1px solid rgba(122, 155, 255, 0.3); padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.2s;">
-                    Browse...
-                </button>
-            </div>
-            <div id="mods-path-display" style="background: rgba(0, 0, 0, 0.3); padding: 10px 14px; border-radius: 8px; color: #a0a0a0; font-family: monospace; font-size: 13px; display: flex; align-items: center; gap: 8px; overflow: hidden; white-space: nowrap;">
-                <i class="bi bi-folder" style="opacity: 0.5;"></i> <span class="path-text" style="text-overflow: ellipsis; overflow: hidden;">Not configured</span>
-            </div>
-        </div>
-
-        <div style="background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 16px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <div style="width: 24px; height: 24px; background: rgba(122, 155, 255, 0.2); color: #7a9bff; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700;">2</div>
-                    <strong style="color: #fff;">Plugins Path</strong>
-                </div>
-                <button id="select-plugins-path-btn" class="tutorial-btn-small" style="background: rgba(122, 155, 255, 0.2); color: #7a9bff; border: 1px solid rgba(122, 155, 255, 0.3); padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.2s;">
-                    Browse...
-                </button>
-            </div>
-            <div id="plugins-path-display" style="background: rgba(0, 0, 0, 0.3); padding: 10px 14px; border-radius: 8px; color: #a0a0a0; font-family: monospace; font-size: 13px; display: flex; align-items: center; gap: 8px; overflow: hidden; white-space: nowrap;">
-                <i class="bi bi-folder" style="opacity: 0.5;"></i> <span class="path-text" style="text-overflow: ellipsis; overflow: hidden;">Not configured</span>
-            </div>
-        </div>
-    </div>
-    
-    <div style="margin-top: 24px; padding: 12px 16px; background: rgba(255, 193, 7, 0.1); border: 1px solid rgba(255, 193, 7, 0.2); border-radius: 8px; display: flex; gap: 12px; align-items: start; text-align: left;">
-        <i class="bi bi-info-circle-fill" style="color: #ffc107; margin-top: 2px;"></i>
-        <span style="font-size: 13px; color: rgba(255, 255, 255, 0.7);">Select the plugins folder inside the same ARCropolis installation. You can change both paths later in Settings.</span>
-    </div>
-</div>
-`,
-      onRender: async () => {
-        const btn = document.querySelector<HTMLElement>(
-          '#select-mods-path-btn',
-        );
-        const pluginsBtn = document.querySelector<HTMLElement>(
-          '#select-plugins-path-btn',
-        );
-        const display = document.querySelector<HTMLElement>(
-          '#mods-path-display .path-text',
-        );
-        const pluginsDisplay = document.querySelector<HTMLElement>(
-          '#plugins-path-display .path-text',
-        );
-        const nextBtn = document.querySelector<HTMLElement>('#next-btn');
-        const description = document.querySelector<HTMLElement>(
-          '#mods-path-description',
-        );
-        let hasModsPath = false;
-        let hasPluginsPath = false;
-        let pathsSetByMosaic = false;
-
-        const confirmPathChange = (): Promise<boolean> =>
-          new Promise((resolve) => {
-            const overlay = document.createElement('div');
-            overlay.style.cssText =
-              'position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 10000;';
-            overlay.innerHTML = `
-<div style="max-width: 420px; background: #1e1e24; border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 12px; padding: 20px; text-align: left;">
-    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
-        <i class="bi bi-exclamation-triangle-fill" style="color: #ffc107; font-size: 18px;"></i>
-        <strong style="color: #fff; font-size: 16px;">Change this path?</strong>
-    </div>
-    <p style="font-size: 13px; color: rgba(255, 255, 255, 0.7); margin: 0 0 18px;">
-        MOSAIC installed ARCropolis and already set these paths for you. If you change them, your mods and plugins may not load in game. Only change them if you know what you are doing.
-    </p>
-    <div style="display: flex; justify-content: flex-end; gap: 8px;">
-        <button data-action="cancel" style="background: rgba(255, 255, 255, 0.06); color: #fff; border: 1px solid rgba(255, 255, 255, 0.12); padding: 7px 14px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">Keep current path</button>
-        <button data-action="confirm" style="background: rgba(255, 193, 7, 0.15); color: #ffc107; border: 1px solid rgba(255, 193, 7, 0.3); padding: 7px 14px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">Change anyway</button>
-    </div>
-</div>`;
-            const close = (result: boolean) => {
-              overlay.remove();
-              resolve(result);
-            };
-            overlay.addEventListener('click', (e) => {
-              const action = (e.target as HTMLElement).dataset.action;
-              if (action === 'confirm') close(true);
-              else if (action === 'cancel' || e.target === overlay) close(false);
-            });
-            document.body.appendChild(overlay);
-          });
-
-        const updateNextButton = () => {
-          if (!nextBtn) return;
-          const pathsConfigured = hasModsPath && hasPluginsPath;
-          nextBtn.style.opacity = pathsConfigured ? '1' : '0.5';
-          nextBtn.style.pointerEvents = pathsConfigured ? 'auto' : 'none';
-          nextBtn.style.cursor = pathsConfigured ? 'pointer' : 'not-allowed';
-        };
-
-        const showConfiguredPath = (
-          path: string,
-          pathDisplay: HTMLElement | null,
-          displaySelector: string,
-        ) => {
-          if (pathDisplay) {
-            pathDisplay.textContent = path;
-            pathDisplay.style.color = '#fff';
-          }
-          const icon = document.querySelector<HTMLElement>(displaySelector);
-          if (icon) {
-            icon.className = 'bi bi-check-circle-fill';
-            icon.style.color = '#4caf50';
-            icon.style.opacity = '1';
-          }
-        };
-
-        // Update description based on hardware type
-        if (description && window.tutorialAPI) {
-          try {
-            const hardwareType = await apiWrapper.storeGet(
-              'tutorial.hardwareType',
-            );
-            if (hardwareType === 'hardware') {
-              description.innerHTML =
-                "Select the folder on your PC where you want to store mods. You'll be able to use FTP via the <strong style='color: #fff;'>Send To Switch</strong> button in the Downloads section to transfer mods to your Switch.";
-            } else {
-              description.textContent =
-                'Select the folder where you keep your Ultimate mods (e.g., yuzu/sdmc/ultimate/mods or ryujinx/sdcard/ultimate/mods).';
-            }
-          } catch (e) {
-            console.error('Error loading hardware type:', e);
-          }
-        }
-
-        // Initially disable Next button until validated
-        if (nextBtn) {
-          nextBtn.style.opacity = '0.5';
-          nextBtn.style.pointerEvents = 'none';
-          nextBtn.style.cursor = 'not-allowed';
-        }
-
-        if (!window.tutorialAPI || !window.tutorialAPI.store.get) return;
-
-        // Load existing settings
-        try {
-          const [currentModsPath, currentPluginsPath] = await Promise.all([
-            apiWrapper.storeGet('modsPath') as Promise<string | null>,
-            apiWrapper.storeGet('pluginsPath') as Promise<string | null>,
-          ]);
-
-          if (currentModsPath) {
-            hasModsPath = true;
-            showConfiguredPath(
-              currentModsPath,
-              display,
-              '#mods-path-display i',
-            );
-          }
-          if (currentPluginsPath) {
-            hasPluginsPath = true;
-            showConfiguredPath(
-              currentPluginsPath,
-              pluginsDisplay,
-              '#plugins-path-display i',
-            );
-          }
-          const arcropolisInstalled = await apiWrapper.storeGet(
-            'tutorial.arcropolisInstalled',
-          );
-          pathsSetByMosaic =
-            arcropolisInstalled === false && hasModsPath && hasPluginsPath;
-          updateNextButton();
-        } catch (e) {
-          console.error('Error loading settings:', e);
-        }
-
-        // Handle click
-        if (btn) {
-          btn.addEventListener('click', async () => {
-            try {
-              if (pathsSetByMosaic && !(await confirmPathChange())) return;
-              const path = await window.tutorialAPI.selectFolder();
-              if (path) {
-                // Save setting
-                await window.tutorialAPI.store.set('modsPath', path);
-
-                // Update UI
-                hasModsPath = true;
-                showConfiguredPath(path, display, '#mods-path-display i');
-
-                btn.innerHTML = '<i class="bi bi-check"></i> Selected';
-                btn.style.background = 'rgba(76, 175, 80, 0.2)';
-                btn.style.color = '#4caf50';
-                btn.style.borderColor = 'rgba(76, 175, 80, 0.3)';
-                updateNextButton();
-              }
-            } catch (error) {
-              console.error('Error selecting folder:', error);
-            }
-          });
-
-          // Add hover effect via JS since inline styles are static
-          btn.addEventListener('mouseenter', () => {
-            if (!btn.innerHTML.includes('Selected')) {
-              btn.style.background = 'rgba(122, 155, 255, 0.3)';
-            }
-          });
-          btn.addEventListener('mouseleave', () => {
-            if (!btn.innerHTML.includes('Selected')) {
-              btn.style.background = 'rgba(122, 155, 255, 0.2)';
-            }
-          });
-        }
-
-        if (pluginsBtn) {
-          pluginsBtn.addEventListener('click', async () => {
-            try {
-              if (pathsSetByMosaic && !(await confirmPathChange())) return;
-              const path = await window.tutorialAPI.selectFolder();
-              if (path) {
-                await window.tutorialAPI.store.set('pluginsPath', path);
-                hasPluginsPath = true;
-                showConfiguredPath(
-                  path,
-                  pluginsDisplay,
-                  '#plugins-path-display i',
-                );
-
-                pluginsBtn.innerHTML = '<i class="bi bi-check"></i> Selected';
-                pluginsBtn.style.background = 'rgba(76, 175, 80, 0.2)';
-                pluginsBtn.style.color = '#4caf50';
-                pluginsBtn.style.borderColor = 'rgba(76, 175, 80, 0.3)';
-                updateNextButton();
-              }
-            } catch (error) {
-              console.error('Error selecting plugins folder:', error);
-            }
-          });
-
-          pluginsBtn.addEventListener('mouseenter', () => {
-            if (!pluginsBtn.innerHTML.includes('Selected')) {
-              pluginsBtn.style.background = 'rgba(122, 155, 255, 0.3)';
-            }
-          });
-          pluginsBtn.addEventListener('mouseleave', () => {
-            if (!pluginsBtn.innerHTML.includes('Selected')) {
-              pluginsBtn.style.background = 'rgba(122, 155, 255, 0.2)';
-            }
-          });
-        }
-      },
-    },
-    {
-      icon: 'bi-grid-3x3-gap',
-      title: 'Manage Your Mods',
-      description: 'Enable, disable, and organize your mods',
-      content: `
-<div style="text-align: center;">
-    <h3 style="color: #fff; margin-bottom: 14px; font-size: 20px;">Everything at your fingertips</h3>
-    
-    <div style="display: flex; flex-direction: column; gap: 12px; text-align: left;">
-        
-        <div style="display: flex; align-items: center; gap: 16px; padding: 16px; background: rgba(255, 255, 255, 0.03); border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.05); transition: background 0.2s;">
-            <div style="width: 40px; height: 40px; background: rgba(76, 175, 80, 0.1); border-radius: 10px; display: flex; align-items: center; justify-content: center;">
-                <i class="bi bi-toggle-on" style="font-size: 20px; color: #4caf50;"></i>
-            </div>
-            <div>
-                <strong style="color: #fff; display: block; margin-bottom: 2px; font-size: 15px;">Toggle Mods</strong>
-                <p style="margin: 0; color: rgba(255,255,255,0.5); font-size: 13px;">Click the checkbox to enable/disable</p>
-            </div>
-        </div>
-        
-        <div style="display: flex; align-items: center; gap: 16px; padding: 16px; background: rgba(255, 255, 255, 0.03); border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.05);">
-            <div style="width: 40px; height: 40px; background: rgba(122, 155, 255, 0.1); border-radius: 10px; display: flex; align-items: center; justify-content: center;">
-                <i class="bi bi-search" style="font-size: 18px; color: #7a9bff;"></i>
-            </div>
-            <div>
-                <strong style="color: #fff; display: block; margin-bottom: 2px; font-size: 15px;">Search & Filter</strong>
-                <p style="margin: 0; color: rgba(255,255,255,0.5); font-size: 13px;">Find mods by name or category</p>
-            </div>
-        </div>
-        
-        <div style="display: flex; align-items: center; gap: 16px; padding: 16px; background: rgba(255, 255, 255, 0.03); border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.05);">
-            <div style="width: 40px; height: 40px; background: rgba(255, 193, 7, 0.1); border-radius: 10px; display: flex; align-items: center; justify-content: center;">
-                <i class="bi bi-three-dots" style="font-size: 20px; color: #ffc107;"></i>
-            </div>
-            <div>
-                <strong style="color: #fff; display: block; margin-bottom: 2px; font-size: 15px;">Context Menu</strong>
-                <p style="margin: 0; color: rgba(255,255,255,0.5); font-size: 13px;">Right-click to rename, delete, etc.</p>
-            </div>
-        </div>
-
-    </div>
-</div>
-`,
-    },
-    {
-      icon: 'bi-download',
-      title: 'GameBanana Integration',
-      description: 'Install mods directly from your browser',
-      content: `
-<div style="text-align: center;">
-    <h3 style="color: #fff; margin-bottom: 14px; font-size: 20px;">One-click install</h3>
-    <p style="margin-bottom: 28px; color: rgba(255,255,255,0.7);">Simply click <strong style="color: #fff;">"Install with MOSAIC"</strong> on GameBanana.</p>
-    
-    <div style="background: rgba(20, 20, 20, 0.6); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; padding: 24px; position: relative; overflow: hidden;">
-        
-        <!-- Fake GameBanana Button -->
-        <div style="background: #181a1e; border-radius: 4px; padding: 6px 12px; display: inline-flex; align-items: center; gap: 10px; margin-bottom: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); border: 1px solid #2f3136;">
-            <img src="../images/logo.png" style="width: 32px; height: 32px; filter: drop-shadow(0 0 5px rgba(255, 215, 0, 0.2));">
-            <div style="display: flex; flex-direction: column; text-align: left; gap: 0px;">
-                <span style="color: #ffd700; font-weight: 800; font-size: 14px; line-height: 1; text-shadow: 0 0 15px rgba(255, 215, 0, 0.4); font-family: 'Segoe UI', sans-serif;">MOSAIC</span>
-                <span style="color: #fff; font-weight: 800; font-size: 11px; line-height: 1.2; text-shadow: 0 0 10px rgba(255,255,255,0.5); font-family: 'Segoe UI', sans-serif;">1-CLICK INSTALL</span>
-            </div>
-        </div>
-
-        <div style="position: relative; height: 40px;">
-            <div style="position: absolute; left: 50%; top: 0; transform: translateX(-50%); height: 30px; width: 2px; background: linear-gradient(to bottom, rgba(255,255,255,0.2), #7a9bff);"></div>
-            <div style="position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); color: #7a9bff; font-size: 18px;">↓</div>
-        </div>
-
-        <div style="margin-top: 10px; background: rgba(122, 155, 255, 0.1); border: 1px solid rgba(122, 155, 255, 0.2); padding: 16px; border-radius: 12px;">
-            <div style="display: flex; align-items: center; justify-content: center; gap: 10px; color: #7a9bff; font-weight: 600; margin-bottom: 6px;">
-                <i class="bi bi-check-circle-fill"></i> Automatic
-            </div>
-            <span style="color: rgba(255,255,255,0.6); font-size: 13px;">Downloads • Extracts • Installs</span>
-        </div>
-    </div>
-    
-    <p style="margin-top: 24px; font-size: 13px; color: rgba(255,255,255,0.5);">
-        Info.toml and previews are handled for you automatically.
-    </p>
-</div>
-`,
-    },
-    {
-      icon: 'bi-check-circle-fill',
-      title: "You're All Set",
-      description: 'Start modding and have fun',
-      content: `
-<div style="text-align: center;">
-    <div style="width: 80px; height: 80px; background: rgba(76, 175, 80, 0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 24px; box-shadow: 0 0 30px rgba(76, 175, 80, 0.2);">
-        <i class="bi bi-check-lg" style="font-size: 40px; color: #4caf50;"></i>
-    </div>
-    
-    <h3 style="color: #fff; margin-bottom: 16px; font-size: 24px;">Ready to go!</h3>
-    <p style="margin-bottom: 32px; color: rgba(255,255,255,0.7); max-width: 400px; margin-left: auto; margin-right: auto;">
-        MOSAIC is configured and ready. Start downloading mods or explore the settings to customize your experience.
-    </p>
-    
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 460px; margin: 0 auto;">
-        <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.05); padding: 16px; border-radius: 12px; text-align: left;">
-            <strong style="color: #fff; display: block; margin-bottom: 4px;">Characters</strong>
-            <span style="color: rgba(255,255,255,0.5); font-size: 13px;">Browse by fighter</span>
-        </div>
-        <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.05); padding: 16px; border-radius: 12px; text-align: left;">
-            <strong style="color: #fff; display: block; margin-bottom: 4px;">Downloads</strong>
-            <span style="color: rgba(255,255,255,0.5); font-size: 13px;">Track progress</span>
-        </div>
-    </div>
-</div>
-`,
-    },
+  };
+
+  let steps: TutorialStep[] = [
+    ...createTutorialIntroSteps(stepContext),
+    ...createTutorialSwitchSteps(stepContext),
+    ...createTutorialEmulatorSteps(stepContext),
+    ...createTutorialFinishSteps(stepContext),
   ];
 
   let currentStep = 0;
   let resumedStep: number | null = null;
   let resumeMessage = "Let's pick up where we left off.";
   let renderTimeout: ReturnType<typeof setTimeout> | null = null;
-
   async function isStepRelevant(index: number): Promise<boolean> {
     const step = steps[index];
     if (!step || !window.tutorialAPI) return true;
@@ -3220,7 +310,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const switchOnlyTitles = [
       'Switch SD Card Setup',
-      'Installing Skyline & ARCropolis (Switch)',
+      'Installing Ozone & ARCropolis (Switch)',
       'Verify ARCropolis (Switch)',
     ];
     if (switchOnlyTitles.includes(title)) {
@@ -3241,7 +331,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const yuzuOnlyTitles = [
       'Yuzu Setup',
-      'Installing Skyline & ARCropolis (Yuzu)',
+      'Installing Ozone & ARCropolis (Yuzu)',
       'Verify ARCropolis (Yuzu)',
     ];
     if (yuzuOnlyTitles.includes(title)) {
@@ -3254,7 +344,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const ryujinxOnlyTitles = [
       'Ryujinx Setup',
-      'Installing Skyline & ARCropolis (Ryujinx)',
+      'Installing Ozone & ARCropolis (Ryujinx)',
       'Verify ARCropolis (Ryujinx)',
     ];
     if (ryujinxOnlyTitles.includes(title)) {
@@ -3289,16 +379,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function initializeTutorial() {
-    console.log('ðŸ” Initializing tutorial...');
-    console.log('ðŸ” window.tutorialAPI:', window.tutorialAPI);
-
     await initializeWelcomeBranding();
 
     if (window.tutorialAPI && window.tutorialAPI.getMigrationStatus) {
       try {
-        console.log('ðŸ” Calling getMigrationStatus...');
         const migrationStatus = await window.tutorialAPI.getMigrationStatus();
-        console.log('ðŸ” Migration status received:', migrationStatus);
 
         const migratedSettingKeys =
           migrationStatus.success && Array.isArray(migrationStatus.settingKeys)
@@ -3314,39 +399,37 @@ document.addEventListener('DOMContentLoaded', () => {
           migratedSettingKeys.length > 0;
 
         if (hasFightPlanner3Migration) {
-          console.log('✅ Migration detected! Adding migration step...');
-
           const migrationStep = {
             icon: 'bi-arrow-repeat',
             title: 'Settings Migrated',
             description: 'Your FightPlanner 3 settings have been imported',
             content: `
-<div style="text-align: center;">
-    <div style="width: 64px; height: 64px; background: rgba(76, 175, 80, 0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px;">
-        <i class="bi bi-database-check" style="font-size: 32px; color: #4caf50;"></i>
+<div class="tutorial-center">
+    <div class="tutorial-welcome-back-icon">
+        <i class="bi bi-database-check tutorial-welcome-back-glyph"></i>
     </div>
 
-    <h3 style="color: #fff; margin-bottom: 12px; font-size: 22px;">Welcome Back!</h3>
-    <p style="margin-bottom: 24px; color: rgba(255,255,255,0.7);">We found your <strong style="color: #fff;">FightPlanner 3</strong> settings and imported them automatically.</p>
+    <h3 class="tutorial-welcome-back-title">Welcome Back!</h3>
+    <p class="tutorial-lead-md">We found your <strong class="tutorial-text-white">FightPlanner 3</strong> settings and imported them automatically.</p>
     
-    <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 20px; max-width: 400px; margin: 0 auto;">
-        <div style="display: flex; flex-direction: column; gap: 12px; text-align: left;">
-            <div style="display: flex; align-items: center; gap: 12px;">
-                <i class="bi bi-check-circle-fill" style="color: #4caf50;"></i>
-                <span style="color: #e0e0e0;">Mods folder path</span>
+    <div class="tutorial-welcome-back-card">
+        <div class="tutorial-stack">
+            <div class="tutorial-row">
+                <i class="bi bi-check-circle-fill tutorial-text-success"></i>
+                <span class="tutorial-text-light">Mods folder path</span>
             </div>
-            <div style="display: flex; align-items: center; gap: 12px;">
-                <i class="bi bi-check-circle-fill" style="color: #4caf50;"></i>
-                <span style="color: #e0e0e0;">Plugins folder path</span>
+            <div class="tutorial-row">
+                <i class="bi bi-check-circle-fill tutorial-text-success"></i>
+                <span class="tutorial-text-light">Plugins folder path</span>
             </div>
-            <div style="display: flex; align-items: center; gap: 12px;">
-                <i class="bi bi-check-circle-fill" style="color: #4caf50;"></i>
-                <span style="color: #e0e0e0;">Emulator preferences</span>
+            <div class="tutorial-row">
+                <i class="bi bi-check-circle-fill tutorial-text-success"></i>
+                <span class="tutorial-text-light">Emulator preferences</span>
             </div>
         </div>
     </div>
     
-    <p style="margin-top: 24px; color: rgba(255,255,255,0.5); font-size: 13px;">
+    <p class="tutorial-gb-footnote">
         You can double-check these in Settings anytime.
     </p>
 </div>
@@ -3354,25 +437,11 @@ document.addEventListener('DOMContentLoaded', () => {
           };
 
           steps.splice(1, 0, migrationStep);
-          console.log('✓ Migration step added to tutorial');
-        } else {
-          console.log('â„¹ï¸ No migration detected or already processed');
-          console.log('   - success:', migrationStatus.success);
-          console.log('   - from:', migrationFrom);
-          console.log('   - imported settings:', migratedSettingKeys.length);
-          console.log(
-            '   - completed:',
-            'completed' in migrationStatus && migrationStatus.completed,
-          );
         }
       } catch (error) {
         console.error('Error checking migration status:', error);
       }
-    } else {
-      console.log('tutorialAPI or getMigrationStatus not available');
     }
-
-    console.log('Total tutorial steps:', steps.length);
 
     let resumeSavedStep = false;
     if (!tutorialDevMode && window.tutorialAPI) {
@@ -3445,13 +514,13 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       const welcomeTitle = translations?.tutorial?.welcomeTitle;
       if (typeof welcomeTitle === 'string') {
-        const localizedAppName = welcomeTitle.match(/MOSAIC|FightPlanner/i)?.[0];
+        const localizedAppName =
+          welcomeTitle.match(/MOSAIC|FightPlanner/i)?.[0];
         const title = localizedAppName
           ? welcomeTitle.replace(localizedAppName, appName)
           : appName;
-        const titleElement = document.querySelector<HTMLElement>(
-          '#welcome-text h1',
-        );
+        const titleElement =
+          document.querySelector<HTMLElement>('#welcome-text h1');
         if (titleElement) {
           titleElement.textContent = title;
         }
@@ -3459,9 +528,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const welcomeSubtitle = translations?.tutorial?.welcomeSubtitle;
       if (typeof welcomeSubtitle === 'string') {
-        const subtitleElement = document.querySelector<HTMLElement>(
-          '#welcome-text p',
-        );
+        const subtitleElement =
+          document.querySelector<HTMLElement>('#welcome-text p');
         if (subtitleElement) {
           subtitleElement.textContent = welcomeSubtitle;
         }
@@ -3556,16 +624,12 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    introVideo.addEventListener(
-      'playing',
-      () => startTimeline(true),
-      { once: true },
-    );
-    introVideo.addEventListener(
-      'error',
-      () => startTimeline(false),
-      { once: true },
-    );
+    introVideo.addEventListener('playing', () => startTimeline(true), {
+      once: true,
+    });
+    introVideo.addEventListener('error', () => startTimeline(false), {
+      once: true,
+    });
     introVideo.play().then(
       () => startTimeline(true),
       (error) => {
@@ -3588,10 +652,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     };
 
-    // Always show welcome
     visibleSteps.push(0);
 
-    // Always show hardware type question
     addStepByTitle('Hardware Type');
 
     if (window.tutorialAPI) {
@@ -3609,7 +671,6 @@ document.addEventListener('DOMContentLoaded', () => {
           addStepByTitle('Switch Modded Check');
         }
 
-        // Show ARCropolis Status once the selected setup can continue.
         if (
           hardwareType === 'emulator' ||
           (hardwareType === 'hardware' && switchModded === true)
@@ -3617,17 +678,14 @@ document.addEventListener('DOMContentLoaded', () => {
           addStepByTitle('ARCropolis Status');
         }
 
-        // Only show installation steps if ARCropolis is not installed
         if (hardwareType && arcropolisInstalled === false) {
           if (hardwareType === 'hardware' && switchModded === true) {
-            // Switch installation flow
             addStepByTitle('Switch SD Card Setup');
-            addStepByTitle('Installing Skyline & ARCropolis (Switch)');
+            addStepByTitle('Installing Ozone & ARCropolis (Switch)');
             addStepByTitle('Verify ARCropolis (Switch)');
             addStepByTitle('Real Hardware Library');
             canShowConfigurePaths = true;
           } else if (hardwareType === 'emulator') {
-            // Emulator flow - only show emulator selection first
             addStepByTitle('Emulator Selection');
 
             const emulatorTypeResponse = await apiWrapper.storeGet(
@@ -3636,12 +694,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (emulatorTypeResponse === 'yuzu') {
               addStepByTitle('Yuzu Setup');
-              addStepByTitle('Installing Skyline & ARCropolis (Yuzu)');
+              addStepByTitle('Installing Ozone & ARCropolis (Yuzu)');
               addStepByTitle('Verify ARCropolis (Yuzu)');
               canShowConfigurePaths = true;
             } else if (emulatorTypeResponse === 'ryujinx') {
               addStepByTitle('Ryujinx Setup');
-              addStepByTitle('Installing Skyline & ARCropolis (Ryujinx)');
+              addStepByTitle('Installing Ozone & ARCropolis (Ryujinx)');
               addStepByTitle('Verify ARCropolis (Ryujinx)');
               canShowConfigurePaths = true;
             }
@@ -3676,80 +734,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       } catch (e) {
         console.error('Error calculating visible steps:', e);
-        // Fallback: show minimal steps
         visibleSteps = [0];
         addStepByTitle('Hardware Type');
       }
     } else {
-      // Fallback: show minimal steps
       visibleSteps = [0];
       addStepByTitle('Hardware Type');
     }
 
     return visibleSteps;
-  }
-
-  function ensureProgressDotStyles() {
-    if (!document.querySelector<HTMLElement>('#dot-animation-style')) {
-      const style = document.createElement('style');
-      style.id = 'dot-animation-style';
-      style.textContent = `
-        .tutorial-progress {
-          gap: 8px;
-          min-height: 12px;
-        }
-
-        .tutorial-progress-dot {
-          flex: 0 0 auto;
-          width: 8px;
-          height: 8px;
-          margin: 0;
-          opacity: 0.42;
-          transform: translate3d(0, 0, 0) scale(1);
-          transition:
-            width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-            opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-            background-color 0.28s ease,
-            box-shadow 0.28s ease,
-            transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-          will-change: width, opacity, transform;
-        }
-
-        .tutorial-progress-dot.active {
-          width: 34px;
-          opacity: 1;
-          transform: translate3d(0, 0, 0) scale(1);
-          box-shadow: 0 0 0 3px rgba(122, 155, 255, 0.13);
-        }
-
-        .tutorial-progress-dot.completed {
-          opacity: 0.72;
-        }
-
-        .tutorial-progress-dot.dot-enter {
-          opacity: 0;
-          transform: translate3d(0, -5px, 0) scale(0.72);
-        }
-
-        .tutorial-progress-dot.dot-exit {
-          width: 0 !important;
-          opacity: 0;
-          transform: translate3d(0, -4px, 0) scale(0.68);
-          pointer-events: none;
-        }
-
-        .tutorial-progress-dot:hover {
-          opacity: 1;
-          transform: translate3d(0, -1px, 0) scale(1.08);
-        }
-
-        body.no-animations .tutorial-progress-dot,
-        body.reduced-animations .tutorial-progress-dot {
-          transition-duration: 0.01ms !important;
-        }
-      `;
-      document.head.appendChild(style);
-    }
   }
 
   async function renderProgressDots() {
@@ -3759,8 +752,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const visibleSteps = await getVisibleTutorialSteps();
     if (renderId !== progressDotsRenderId) return;
-
-    ensureProgressDotStyles();
 
     const currentActiveDisplayIndex = visibleSteps.indexOf(currentStep);
     const nextStepSet = new Set(visibleSteps);
@@ -3782,7 +773,7 @@ document.addEventListener('DOMContentLoaded', () => {
           if (dot.parentElement === container) {
             dot.remove();
           }
-        }, 260);
+        }, 300);
       }
     });
 
@@ -3790,7 +781,7 @@ document.addEventListener('DOMContentLoaded', () => {
       let dot = existingDots.get(stepIndex);
       const isNew = !dot || dot.classList.contains('dot-exit');
 
-      if (!dot || dot.classList.contains('dot-exit')) {
+      if (!dot || isNew) {
         dot = document.createElement('button');
         dot.setAttribute('type', 'button');
         dot.className = 'tutorial-progress-dot dot-enter';
@@ -3824,9 +815,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       if (isNew) {
-        requestAnimationFrame(() => {
-          dot!.classList.remove('dot-enter');
-        });
+        void dot.offsetWidth;
+        dot.classList.remove('dot-enter');
       }
     });
 
@@ -3859,7 +849,6 @@ document.addEventListener('DOMContentLoaded', () => {
       });
   }
 
-  // Utility function to open tutorial links through Electron.
   function setupExternalLinks(
     container: HTMLElement,
     selector = 'a[target="_blank"]',
@@ -3868,7 +857,6 @@ document.addEventListener('DOMContentLoaded', () => {
       container.querySelectorAll<HTMLAnchorElement>(selector);
 
     externalLinks.forEach((link) => {
-      // Remove existing listeners to avoid duplicates
       const newLink = link.cloneNode(true) as HTMLElement;
       link.parentNode!.replaceChild(newLink, link);
 
@@ -3891,14 +879,10 @@ document.addEventListener('DOMContentLoaded', () => {
     setupExternalLinks(container, 'a[href*="discord.gg"]');
   }
 
-  function escapeTutorialHtml(value: unknown) {
-    const element = document.createElement('div');
-    element.textContent = value == null ? '' : String(value);
-    return element.innerHTML;
-  }
-
   function createTutorialIpcError(action: string, result: any) {
-    const error = new Error(`${action}: ${result?.error || 'Unknown error'}`) as Error & {
+    const error = new Error(
+      `${action}: ${result?.error || 'Unknown error'}`,
+    ) as Error & {
       code?: string;
       details?: unknown;
     };
@@ -3907,39 +891,58 @@ document.addEventListener('DOMContentLoaded', () => {
     return error;
   }
 
-  function renderTutorialInstallationError(container: HTMLElement, error: unknown) {
-    const installationError = error instanceof Error ? error : new Error(String(error));
-    const ipcError = installationError as Error & { code?: string; details?: unknown };
+  function renderTutorialInstallationError(
+    container: HTMLElement,
+    error: unknown,
+  ) {
+    const installationError =
+      error instanceof Error ? error : new Error(String(error));
+    const ipcError = installationError as Error & {
+      code?: string;
+      details?: unknown;
+    };
     const details = [
       `Message: ${installationError.message}`,
       ipcError.code ? `Code: ${ipcError.code}` : '',
-      ipcError.details ? `Details: ${JSON.stringify(ipcError.details, null, 2)}` : '',
+      ipcError.details
+        ? `Details: ${JSON.stringify(ipcError.details, null, 2)}`
+        : '',
       installationError.stack ? `Stack:\n${installationError.stack}` : '',
     ]
       .filter(Boolean)
       .join('\n\n');
+    lastInstallError = details;
 
     container.innerHTML = `
-      <div style="background: rgba(255, 77, 77, 0.1); border: 1px solid rgba(255, 77, 77, 0.3); border-radius: 12px; padding: 16px;">
-        <div style="color: #ff7878; margin-bottom: 8px;"><strong>Installation failed.</strong> ${escapeTutorialHtml(installationError.message)}</div>
-        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0;">
-          <button type="button" data-tutorial-error-details style="padding: 8px 12px; border: 1px solid rgba(255,255,255,0.2); border-radius: 7px; background: rgba(255,255,255,0.08); color: #fff; cursor: pointer;">View error details</button>
-          <button type="button" data-tutorial-install-retry style="padding: 8px 12px; border: 0; border-radius: 7px; background: #7a9bff; color: #fff; cursor: pointer; font-weight: 600;"><i class="bi bi-arrow-clockwise"></i> Retry installation</button>
+      <div class="tutorial-box-error">
+        <div class="tutorial-error-title"><strong>Installation failed.</strong> ${escapeHtml(installationError.message)}</div>
+        <div class="tutorial-error-actions">
+          <button type="button" data-tutorial-error-details class="tutorial-error-details-btn">View error details</button>
+          <button type="button" data-tutorial-install-retry class="tutorial-error-retry-btn"><i class="bi bi-arrow-clockwise"></i> Retry installation</button>
+          <button type="button" data-tutorial-debug-export class="tutorial-error-details-btn"><i class="bi bi-file-earmark-medical"></i> Make a debug file for Discord helpers</button>
         </div>
-        <pre data-tutorial-error-output hidden style="white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; margin: 0 0 14px; padding: 12px; border-radius: 8px; background: rgba(0,0,0,0.28); color: rgba(255,255,255,0.8); font: 12px/1.45 monospace;">${escapeTutorialHtml(details)}</pre>
-        <p style="color: rgba(255,255,255,0.7); font-size: 13px; margin: 0;">If it continues, share the details with the <a href="https://discord.gg/2zT5Rg46bG" target="_blank">MOSAIC Discord</a>.</p>
+        <pre data-tutorial-error-output hidden class="tutorial-error-details">${escapeHtml(details)}</pre>
+        <p class="tutorial-error-hint">If it continues, share the details with the <a href="https://discord.gg/2zT5Rg46bG" target="_blank">MOSAIC Discord</a>.</p>
       </div>
     `;
 
-    const detailsButton = container.querySelector<HTMLButtonElement>('[data-tutorial-error-details]');
-    const detailsOutput = container.querySelector<HTMLElement>('[data-tutorial-error-output]');
+    const detailsButton = container.querySelector<HTMLButtonElement>(
+      '[data-tutorial-error-details]',
+    );
+    const detailsOutput = container.querySelector<HTMLElement>(
+      '[data-tutorial-error-output]',
+    );
     detailsButton?.addEventListener('click', () => {
       const isHidden = detailsOutput?.hidden ?? true;
       if (detailsOutput) detailsOutput.hidden = !isHidden;
-      detailsButton.textContent = isHidden ? 'Hide error details' : 'View error details';
+      detailsButton.textContent = isHidden
+        ? 'Hide error details'
+        : 'View error details';
     });
 
-    const retryButton = container.querySelector<HTMLButtonElement>('[data-tutorial-install-retry]');
+    const retryButton = container.querySelector<HTMLButtonElement>(
+      '[data-tutorial-install-retry]',
+    );
     retryButton?.addEventListener('click', () => {
       retryButton.disabled = true;
       retryButton.textContent = 'Retrying…';
@@ -3963,7 +966,9 @@ document.addEventListener('DOMContentLoaded', () => {
             console.error('Could not save tutorial progress:', result);
           }
         })
-        .catch((error) => console.error('Could not save tutorial progress:', error));
+        .catch((error) =>
+          console.error('Could not save tutorial progress:', error),
+        );
     }
     const contentDiv = document.querySelector<HTMLElement>('#tutorial-content');
     const prevBtn = document.querySelector<HTMLElement>('#prev-btn');
@@ -3985,8 +990,6 @@ document.addEventListener('DOMContentLoaded', () => {
       renderTimeout = null;
     }
 
-    const startHeight = container ? container.offsetHeight : 0;
-
     contentDiv!.scrollTop = 0;
     contentDiv!.style.opacity = '0';
     contentDiv!.style.transform = 'translateY(10px) scale(0.98)';
@@ -3996,7 +999,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderTimeout = null;
       contentDiv!.innerHTML = `
 <div class="tutorial-step">
-${showResumeMessage ? `<p class="tutorial-resume-message" role="status">${escapeTutorialHtml(resumeMessage)}</p>` : ''}
+${showResumeMessage ? `<p class="tutorial-resume-message" role="status">${escapeHtml(resumeMessage)}</p>` : ''}
 <div class="tutorial-step-header">
 <div class="tutorial-step-icon">
 <i class="bi ${step.icon}"></i>
@@ -4012,32 +1015,7 @@ ${step.content}
 </div>
 `;
 
-      if (container && startHeight > 0) {
-        contentDiv!.style.flex = '0 0 auto';
-        const savedMaxHeight = container.style.maxHeight;
-        container.style.maxHeight = 'none';
-        container.style.height = 'auto';
-        container.offsetHeight;
-
-        let endHeight = container.offsetHeight;
-        const maxAllowed = window.innerHeight * 0.85;
-        if (endHeight > maxAllowed) endHeight = maxAllowed;
-
-        contentDiv!.style.flex = '';
-        container.style.maxHeight = savedMaxHeight;
-
-        container.style.transition = 'none';
-        container.style.height = startHeight + 'px';
-        container.offsetHeight;
-
-        container.style.transition = 'height 0.4s cubic-bezier(0.4, 0, 0.2, 1)';
-        container.style.height = endHeight + 'px';
-
-        setTimeout(() => {
-          container.style.height = '';
-          container.style.transition = '';
-        }, 450);
-      }
+      if (container) animateHeightChanges(container);
 
       requestAnimationFrame(() => {
         contentDiv!.style.opacity = '1';
@@ -4065,13 +1043,9 @@ ${step.content}
 
   async function goToStep(index) {
     if (index >= 0 && index < steps.length) {
-      // Verify the step is accessible by checking if it would be in visibleSteps
-      // This ensures we can navigate to dynamically added steps
       currentStep = index;
       await renderProgressDots();
 
-      // Double-check that the step is still valid after renderProgressDots
-      // (in case renderProgressDots changed visibleSteps)
       if (currentStep >= 0 && currentStep < steps.length) {
         renderStep(currentStep);
       } else {
@@ -4102,12 +1076,10 @@ ${step.content}
     }
   }
 
-  async function closeTutorial(action: 'close' | 'complete' | 'skip' = 'close') {
-    console.log('Closing tutorial...');
-    console.log('window.tutorialAPI:', window.tutorialAPI);
-
+  async function closeTutorial(
+    action: 'close' | 'complete' | 'skip' = 'close',
+  ) {
     if (window.tutorialAPI) {
-      console.log('Calling tutorialAPI.closeTutorial()');
       try {
         if (action === 'complete') {
           await window.tutorialAPI.completeTutorial();
@@ -4116,7 +1088,6 @@ ${step.content}
         } else {
           await window.tutorialAPI.closeTutorial();
         }
-        console.log('✓ Close event sent');
       } catch (error) {
         console.error('Error calling closeTutorial:', error);
       }
@@ -4125,7 +1096,6 @@ ${step.content}
       console.error('Available window properties:', Object.keys(window));
 
       if (window.close) {
-        console.log('Trying window.close() as fallback');
         window.close();
       }
     }
@@ -4136,9 +1106,6 @@ ${step.content}
       void closeTutorial('skip');
     }
   }
-
-  console.log('Tutorial DOM loaded');
-  console.log('tutorialAPI available:', !!window.tutorialAPI);
 
   setTimeout(() => {
     initializeTutorial();
@@ -4151,28 +1118,24 @@ ${step.content}
 
   if (closeBtn) {
     closeBtn.addEventListener('click', () => {
-      console.log('Close button clicked');
       closeTutorial();
     });
   }
 
   if (skipBtn) {
     skipBtn.addEventListener('click', () => {
-      console.log('Skip button clicked');
       skipTutorial();
     });
   }
 
   if (prevBtn) {
     prevBtn.addEventListener('click', () => {
-      console.log('Previous button clicked');
       previousStep();
     });
   }
 
   if (nextBtn) {
     nextBtn.addEventListener('click', () => {
-      console.log('Next button clicked');
       nextStep();
     });
   }
@@ -4180,8 +1143,6 @@ ${step.content}
   function applyDevOverrides() {
     renderProgressDots().then(() => renderStep(currentStep));
   }
-
-  function removeDevOverrides() {}
 
   function createDevPanel() {
     const p = document.createElement('div');
@@ -4237,7 +1198,6 @@ ${step.content}
     p.querySelector('#dev-x')!.addEventListener('click', () => {
       tutorialDevMode = false;
       p.remove();
-      removeDevOverrides();
       renderProgressDots().then(() => renderStep(currentStep));
     });
 
@@ -4293,7 +1253,6 @@ ${step.content}
       window.location.reload();
     });
 
-    // Initialize inputs from existing devOverrides (useful after reload)
     if (devOverrides['tutorial.hardwareType'])
       hw.value = devOverrides['tutorial.hardwareType'];
     if (devOverrides['tutorial.emulatorType'])
@@ -4307,14 +1266,44 @@ ${step.content}
     enf.checked = !!devOverrides['dev.emulatorNotFound'];
   }
 
+  const exportDebugFile = async (
+    trigger: string,
+    button?: HTMLButtonElement,
+  ) => {
+    if (button) button.disabled = true;
+    const result = await window.tutorialAPI.exportDebugReport({
+      trigger,
+      stepTitle: steps[currentStep]?.title ?? null,
+      lastInstallError,
+    });
+    if (!button) return;
+    button.disabled = false;
+    if (result.success) {
+      button.innerHTML = '<i class="bi bi-check-lg"></i> Debug file saved';
+    } else if (!('canceled' in result && result.canceled)) {
+      button.textContent = 'Could not save the debug file';
+    }
+  };
+
+  document.addEventListener('click', (e) => {
+    const button = (e.target as HTMLElement).closest<HTMLButtonElement>(
+      '[data-tutorial-debug-export]',
+    );
+    if (button) void exportDebugFile('button', button);
+  });
+
   document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.shiftKey && (e.key === 'H' || e.key === 'h')) {
+      e.preventDefault();
+      void exportDebugFile('shortcut');
+      return;
+    }
     if (e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
       e.preventDefault();
       tutorialDevMode = !tutorialDevMode;
       if (tutorialDevMode) createDevPanel();
       else {
         document.getElementById('dev-mode-panel')?.remove();
-        removeDevOverrides();
         renderProgressDots().then(() => renderStep(currentStep));
       }
     }

@@ -99,6 +99,14 @@ export class ConfigGenerator {
     this.isInitialized = true;
   }
 
+  private static vanillaFiles?: Set<string>;
+
+  static async isVanillaFile(filePath: string): Promise<boolean> {
+    await this.init();
+    this.vanillaFiles ??= new Set(this.vanillaData?.file_array || []);
+    return this.vanillaFiles.has(filePath);
+  }
+
   static hasVanillaFighter(fighterName: string): boolean {
     return Boolean(
       this.vanillaData?.dirs?.directories?.fighter?.directories?.[fighterName],
@@ -210,7 +218,6 @@ export class ConfigGenerator {
       return acc;
     }, []);
 
-    // Generate `new-dir-infos` and `new-dir-infos-base`
     for (const slotNumber of extraSlots) {
       const slot = `c${slotNumber.toString().padStart(2, '0')}`;
 
@@ -341,7 +348,6 @@ export class ConfigGenerator {
             const cValue = fileInfo.slot;
             let dirPath = '';
 
-            // Determine the directory based on the fixedFile type
             if (fixedFile.startsWith(`camera/fighter/${this.fighterName}/`)) {
               dirPath = `fighter/${this.fighterName}/camera/${cValue}`;
             } else if (
@@ -376,7 +382,6 @@ export class ConfigGenerator {
               return;
             }
 
-            // Add the fixedFile to the appropriate directory in `newDirFiles`
             if (dirPath) {
               if (!newDirFiles[dirPath]) {
                 newDirFiles[dirPath] = [];
@@ -460,7 +465,6 @@ export class ConfigGenerator {
       }
     });
 
-    // Sort `new-dir-files` by directory keys and file names
     const sortedNewDirFiles = {};
     Object.keys(newDirFiles)
       .sort() // Sort directory keys alphabetically
@@ -468,10 +472,8 @@ export class ConfigGenerator {
         sortedNewDirFiles[dir] = newDirFiles[dir].sort(); // Sort file names within each directory
       });
 
-    // Update the global resulting configuration
     this.resultingConfig['new-dir-files'] = sortedNewDirFiles;
 
-    // Sort `share-to-vanilla` and `share-to-added`
     const sortedShareToVanilla = {};
     Object.keys(shareToVanilla)
       .sort() // Sort keys alphabetically
@@ -486,7 +488,6 @@ export class ConfigGenerator {
         sortedShareToAdded[key] = shareToAdded[key].sort(); // Sort file paths within each key
       });
 
-    // Update the global resulting configuration
     this.resultingConfig['new-dir-infos'] = newDirInfos;
     this.resultingConfig['new-dir-infos-base'] = newDirInfosBase;
     this.resultingConfig['share-to-vanilla'] = sortedShareToVanilla;
@@ -504,10 +505,10 @@ export class ConfigGenerator {
     mergeWithExisting = false,
     culledSlots: string[] = [],
   ) {
-    const fighterRoot =
-      ConfigGenerator.vanillaData?.dirs?.directories?.fighter?.directories?.[
-        this.fighterName
-      ] as unknown as VanillaDirectory | undefined;
+    const fighterRoot = ConfigGenerator.vanillaData?.dirs?.directories?.fighter
+      ?.directories?.[this.fighterName] as unknown as
+      | VanillaDirectory
+      | undefined;
     if (!fighterRoot) {
       throw new Error(
         `No data found for fighter '${this.fighterName}' in vanilla.json`,
@@ -625,7 +626,9 @@ export class ConfigGenerator {
       }
     }
 
-    const targetSlots = new Set(slotMappings.map(({ targetSlot }) => targetSlot));
+    const targetSlots = new Set(
+      slotMappings.map(({ targetSlot }) => targetSlot),
+    );
     for (const file of existingFiles) {
       const fileInfo = await ModScanner.extractFighterAndSlotInfo(file);
       if (
@@ -701,7 +704,9 @@ export class ConfigGenerator {
         this.fighterName
       ];
     if (!fighterRoot) {
-      throw new Error(`No data found for fighter '${this.fighterName}' in vanilla.json`);
+      throw new Error(
+        `No data found for fighter '${this.fighterName}' in vanilla.json`,
+      );
     }
 
     const config = {
@@ -711,7 +716,9 @@ export class ConfigGenerator {
       'new-dir-files': {} as Record<string, string[]>,
     };
     const existingFiles = new Set(
-      (await ModFileOperations.getAllModFiles(this.modDirectory)).map(fixWindowsPath),
+      (await ModFileOperations.getAllModFiles(this.modDirectory)).map(
+        fixWindowsPath,
+      ),
     );
     const fileArray = ConfigGenerator.vanillaData?.file_array || [];
     const replaceSlot = (filePath: string, targetSlot: string) =>
@@ -737,7 +744,11 @@ export class ConfigGenerator {
         if (!targetFiles.includes(targetFile)) targetFiles.push(targetFile);
 
         const normalizedSource = replaceSlot(sourceFile, sourceSlot);
-        if (usedSourceFiles.has(normalizedSource) || existingFiles.has(targetFile)) continue;
+        if (
+          usedSourceFiles.has(normalizedSource) ||
+          existingFiles.has(targetFile)
+        )
+          continue;
         usedSourceFiles.add(normalizedSource);
         const sharedTargets = (config['share-to-vanilla'][sourceFile] ||= []);
         if (!sharedTargets.includes(targetFile)) sharedTargets.push(targetFile);
@@ -751,7 +762,9 @@ export class ConfigGenerator {
 
     for (const { sourceSlot, targetSlot } of slotMappings) {
       if (!/^c\d{2,3}$/.test(sourceSlot) || !/^c\d{2,3}$/.test(targetSlot)) {
-        throw new Error(`Invalid CSK slot mapping: ${sourceSlot}-${targetSlot}`);
+        throw new Error(
+          `Invalid CSK slot mapping: ${sourceSlot}-${targetSlot}`,
+        );
       }
       const fighterDirectories = (fighterRoot as any).directories || {};
       const directSource = fighterDirectories[sourceSlot];
@@ -764,7 +777,9 @@ export class ConfigGenerator {
           targetSlot,
         );
       }
-      for (const [subdirName, subdir] of Object.entries<any>(fighterDirectories)) {
+      for (const [subdirName, subdir] of Object.entries<any>(
+        fighterDirectories,
+      )) {
         const nestedSource = subdir?.directories?.[sourceSlot];
         if (!nestedSource) continue;
         addSlotDirectory(
@@ -916,7 +931,6 @@ export class ConfigGenerator {
       return acc;
     }
 
-    // Check within 'dirs' for entries related to the fighter
     if (fighterDir) {
       this.fighterData.fighterFiles = (fighterDir.c00?.files || []).reduce(
         _getFileNameFromFilesArray,
@@ -956,7 +970,6 @@ export class ConfigGenerator {
   }
 
   private initializeResultingConfig() {
-    // Initialize the resulting configuration
     this.resultingConfig = {
       'new-dir-infos': [],
       'new-dir-infos-base': {},
