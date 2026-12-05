@@ -4,6 +4,9 @@ import { app } from 'electron';
 export const CONFLICT_WHITELIST_PATTERNS = [
   '\\.txt$',
   '\\.toml$',
+  '\\.ini$',
+  '\\.bin$',
+  '\\.prcx$',
   'info.toml',
   'preview\\.(?:webp|jpe?g|png)$',
   'msg_name.xmsbt',
