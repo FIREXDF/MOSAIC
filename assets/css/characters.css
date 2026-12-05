@@ -521,6 +521,7 @@
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+  padding-top: 4px;
 }
 
 .characters-view-enter-from-right {
@@ -2797,6 +2798,7 @@ body.no-animations .settings-tab-btn.active::before {
   align-items: center;
   gap: 12px;
   flex: 0 0 auto;
+  padding-top: 4px;
 }
 
 .character-umc-title {
@@ -3058,19 +3060,16 @@ body.no-animations .settings-tab-btn.active::before {
   text-align: left;
   transition:
     border-color 140ms ease,
-    background-color 140ms ease,
-    transform 140ms ease;
+    background-color 140ms ease;
 }
 
 .character-umc-card:hover {
-  transform: translateY(-2px);
   border-color: rgba(var(--accent-rgb), 0.7);
 }
 
 .character-umc-card:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-  transform: none;
 }
 
 .character-umc-card:focus-visible {
