@@ -381,6 +381,7 @@ const tutorialAPI = {
   downloadArcropolis: invokeTutorialHandler('download-arcropolis'),
   extractArcropolis: invokeTutorialHandler('extract-arcropolis'),
   extractSkyline: invokeTutorialHandler('extract-skyline'),
+  findManualLoaderZips: invokeTutorialHandler('find-manual-loader-zips'),
   createDirectory: invokeTutorialHandler('create-directory'),
   checkArcropolisInstalled: invokeTutorialHandler('check-arcropolis-installed'),
   checkArcropolisFolder: invokeTutorialHandler('check-arcropolis-folder'),

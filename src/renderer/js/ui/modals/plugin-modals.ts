@@ -488,8 +488,8 @@ export {};
       <div class="modal-header"><h2 data-i18n="plugins.ssbuModalTitle">Your SSBU version</h2></div>
       <div class="modal-body">
         <p data-i18n="plugins.ssbuModalMessage">Select the game version installed on your Switch or emulator.</p>
+        <p class="ssbu-version-warning" data-i18n="plugins.ssbuOnlyCompatible">13.0.5 is the only version of Super Smash Bros. Ultimate compatible with modding. Update your game if needed.</p>
         <fieldset class="ssbu-version-choices">
-          <label><input type="radio" name="ssbu-marketplace-version" value="13.0.4" ${current === '13.0.4' ? 'checked' : ''}> 13.0.4</label>
           <label><input type="radio" name="ssbu-marketplace-version" value="13.0.5" ${current === '13.0.5' ? 'checked' : ''}> 13.0.5</label>
           <label class="ssbu-version-any">
             <span><input type="radio" name="ssbu-marketplace-version" value="any" ${current === 'any' ? 'checked' : ''}> <span data-i18n="plugins.ssbuAnyVersion">Let me choose any version</span></span>
@@ -546,8 +546,7 @@ export {};
         const version = modal.querySelector<HTMLInputElement>(
           'input[name="ssbu-marketplace-version"]:checked',
         )?.value;
-        if (version !== '13.0.4' && version !== '13.0.5' && version !== 'any')
-          return;
+        if (version !== '13.0.5' && version !== 'any') return;
         save.disabled = true;
         try {
           const saved = await window.electronAPI.store.set(
@@ -857,10 +856,8 @@ export {};
         try {
           if (window.pluginMarketplace) {
             if (specialInstaller === 'arcropolis' && plugin) {
-              const release = await window.electronAPI.getGithubRelease(
-                pluginRepo,
-                ssbuVersion === '13.0.4' ? 'v4.0.8' : 'v4.1.1',
-              );
+              const release =
+                await window.electronAPI.getGithubRelease(pluginRepo);
               if (!release.success)
                 throw new Error(
                   release.error || 'ARCropolis release unavailable',
@@ -996,11 +993,9 @@ export {};
         .get('pluginVersions')
         .catch(() => null)) || {})['libarcropolis'] as string | undefined;
       const tag =
-        ssbuVersion === '13.0.4'
-          ? 'v4.0.8'
-          : ssbuVersion === '13.0.5' || !recordedVersion
-            ? 'v4.1.1'
-            : `v${recordedVersion.replace(/^v/i, '')}`;
+        ssbuVersion === 'any' && recordedVersion
+          ? `v${recordedVersion.replace(/^v/i, '')}`
+          : undefined;
       try {
         const release = await window.electronAPI.getGithubRelease(
           plugin.repo,
@@ -1330,172 +1325,6 @@ export {};
       }
       onInstalled?.();
       close();
-    });
-  };
-
-  M.prototype.openArcropolisInstallModal = async function (
-    plugin: any,
-    marketplaceModal?: HTMLElement | null,
-    isInstalled = false,
-  ) {
-    document
-      .querySelectorAll<HTMLElement>('#arcropolis-install-modal')
-      .forEach((existingModal) => existingModal.remove());
-
-    const modal = document.createElement('div');
-    modal.className = 'modal modal-large';
-    modal.id = 'arcropolis-install-modal';
-    modal.style.maxWidth = '680px';
-
-    const restoreMarketplace = () => {
-      if (marketplaceModal && document.body.contains(marketplaceModal)) {
-        marketplaceModal.style.display = 'block';
-      }
-    };
-    let closing = false;
-    let escapeHandler: ((event: KeyboardEvent) => void) | null = null;
-    const closeAndRestoreMarketplace = () => {
-      if (closing) return;
-      closing = true;
-      if (escapeHandler) {
-        document.removeEventListener('keydown', escapeHandler);
-      }
-      this.closeModal(modal, {
-        skipHideOverlay: true,
-        onModalClosed: () => {
-          modal.remove();
-          restoreMarketplace();
-          this.showOverlay();
-        },
-      });
-    };
-
-    modal.innerHTML = `
-      <div class="modal-header">
-        <h2>${isInstalled ? 'Reinstall' : 'Install'} ARCropolis</h2>
-        <button class="modal-close" id="close-arcropolis-install" type="button" aria-label="Close ARCropolis installer">
-          <i class="bi bi-x-lg"></i>
-        </button>
-      </div>
-      <div class="modal-body" id="arcropolis-install-body">
-        <div class="marketplace-loading"><i class="bi bi-arrow-repeat"></i><span>Loading ARCropolis releases...</span></div>
-      </div>
-      <div class="modal-footer">
-        <button class="modal-btn modal-btn-secondary" id="cancel-arcropolis-install" type="button">Cancel</button>
-        <button class="modal-btn modal-btn-primary" id="confirm-arcropolis-install" type="button" disabled>
-          <i class="bi bi-download"></i><span>${isInstalled ? 'Reinstall' : 'Install'} selected version</span>
-        </button>
-      </div>
-    `;
-
-    document.body.appendChild(modal);
-    this.showOverlay();
-    modal.style.display = 'block';
-
-    const body = modal.querySelector<HTMLElement>('#arcropolis-install-body')!;
-    const confirmBtn = modal.querySelector<HTMLButtonElement>(
-      '#confirm-arcropolis-install',
-    )!;
-    const closeBtn = modal.querySelector<HTMLButtonElement>(
-      '#close-arcropolis-install',
-    )!;
-    const cancelBtn = modal.querySelector<HTMLButtonElement>(
-      '#cancel-arcropolis-install',
-    )!;
-    closeBtn.addEventListener('click', closeAndRestoreMarketplace);
-    cancelBtn.addEventListener('click', closeAndRestoreMarketplace);
-    escapeHandler = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        closeAndRestoreMarketplace();
-      }
-    };
-    document.addEventListener('keydown', escapeHandler);
-
-    let choices: any;
-    try {
-      choices = await window.pluginMarketplace.getArcropolisReleaseChoices();
-    } catch (error) {
-      body.innerHTML = `
-        <div class="marketplace-empty">
-          <i class="bi bi-exclamation-triangle"></i>
-          <p>ARCropolis releases could not be loaded.</p>
-          <small>${escapeHtml(error.message || String(error))}</small>
-        </div>
-      `;
-      return;
-    }
-
-    if (!document.body.contains(modal)) return;
-
-    const latestCompatibility =
-      'Supports only Super Smash Bros. Ultimate 13.0.5.';
-
-    body.innerHTML = `
-      <fieldset class="plugin-version-choices">
-        <legend class="plugin-version-legend">Choose a version</legend>
-        <label class="plugin-version-option plugin-version-option-recommended">
-          <span class="plugin-version-option-title">
-            <input type="radio" name="marketplace-arcropolis-release" value="recommended" checked>
-            ARCropolis 4.0.8
-            <span class="plugin-version-badge">Recommended</span>
-          </span>
-          <span class="plugin-version-option-text">
-            Supports only Super Smash Bros. Ultimate 13.0.4. Recommended now because it works better with existing mods while adoption catches up.
-          </span>
-        </label>
-        <label class="plugin-version-option">
-          <span class="plugin-version-option-title">
-            <input type="radio" name="marketplace-arcropolis-release" value="latest">
-            ARCropolis ${escapeHtml(choices.latest.version)}
-            <span class="plugin-version-badge">Latest</span>
-          </span>
-          <span class="plugin-version-option-text">
-            ${latestCompatibility} Some mods may not support this release yet.
-          </span>
-        </label>
-      </fieldset>
-    `;
-    confirmBtn.disabled = false;
-
-    confirmBtn.addEventListener('click', async () => {
-      const selected = body.querySelector<HTMLInputElement>(
-        'input[name="marketplace-arcropolis-release"]:checked',
-      );
-      const release =
-        selected?.value === 'latest' ? choices.latest : choices.recommended;
-
-      confirmBtn.disabled = true;
-      confirmBtn.innerHTML =
-        '<i class="bi bi-arrow-repeat spin"></i><span>Installing...</span>';
-
-      const installed =
-        (await window.pluginMarketplace.downloadAndInstallPlugin(
-          plugin.name,
-          plugin.repo,
-          { url: release.downloadUrl, version: release.version },
-        )) === true;
-
-      if (!installed) {
-        confirmBtn.disabled = false;
-        confirmBtn.innerHTML = `<i class="bi bi-download"></i><span>${isInstalled ? 'Reinstall' : 'Install'} selected version</span>`;
-        return;
-      }
-
-      const marketplaceButton = Array.from(
-        marketplaceModal?.querySelectorAll<HTMLButtonElement>(
-          '.marketplace-card-install-btn',
-        ) || [],
-      ).find((button) => button.dataset.pluginRepo === plugin.repo);
-      if (marketplaceButton) {
-        marketplaceButton.dataset.isInstalled = 'true';
-        marketplaceButton
-          .closest('.marketplace-plugin-card')
-          ?.classList.add('installed');
-        marketplaceButton.innerHTML =
-          '<i class="bi bi-arrow-clockwise"></i><span data-i18n="plugins.reinstall">Reinstall</span>';
-      }
-
-      closeAndRestoreMarketplace();
     });
   };
 

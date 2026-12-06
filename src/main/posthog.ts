@@ -28,10 +28,17 @@ export function isAnalyticsEnabled(): boolean {
 
 export function setAnalyticsEnabled(enabled: boolean): void {
   store.set('analyticsEnabled', enabled);
+  store.set('analyticsOptOut', !enabled);
   console.log(`[PostHog] Analytics ${enabled ? 'enabled' : 'disabled'}`);
 }
 
 export function initPosthog(): void {
+  if (
+    store.get('analyticsEnabled') === false &&
+    store.get('analyticsOptOut') !== true
+  ) {
+    store.set('analyticsEnabled', true);
+  }
   try {
     posthogClient = new PostHog(POSTHOG_API_KEY, {
       host: POSTHOG_HOST,

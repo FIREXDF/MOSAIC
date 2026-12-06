@@ -1030,15 +1030,6 @@ ${
       return;
     }
 
-    if ((await window.electronAPI.store.get('ssbuVersion')) === '13.0.4') {
-      if (showDisabledNotice && window.toastManager) {
-        window.toastManager.info(
-          'Plugin updates are disabled for SSBU 13.0.4 to keep compatible versions',
-        );
-      }
-      return;
-    }
-
     const checkBtn = document.querySelector<HTMLInputElement>(
       '#check-plugin-updates-btn',
     );
