@@ -106,37 +106,25 @@ class PluginMarketplace {
     return this.plugins;
   }
 
-  async getConfiguredSsbuVersion(): Promise<
-    '13.0.4' | '13.0.5' | 'any' | null
-  > {
+  async getConfiguredSsbuVersion(): Promise<'13.0.5' | 'any' | null> {
     const version = await window.electronAPI.store.get('ssbuVersion');
-    return version === '13.0.4' || version === '13.0.5' || version === 'any'
-      ? version
-      : null;
+    return version === '13.0.5' || version === 'any' ? version : null;
   }
 
-  async getCompatibleGithubDownload(
-    repo: string,
-    ssbuVersion: '13.0.4' | '13.0.5',
-  ) {
+  async getCompatibleGithubDownload(repo: string, ssbuVersion: '13.0.5') {
     const tag =
       repo === 'ultimate-research/params-hook-plugin'
         ? `v${ssbuVersion}`
-        : repo === 'HDR-Development/smashline' && ssbuVersion === '13.0.4'
-          ? 'v1.6.6'
-          : undefined;
+        : undefined;
     return this.getLatestReleaseDownloadUrl(repo, tag);
   }
 
-  async getCompatibleOneSlotEffectsFile(ssbuVersion: '13.0.4' | '13.0.5') {
+  async getCompatibleOneSlotEffectsFile(ssbuVersion: '13.0.5') {
     const files = await this.getGameBananaFiles('Mod', '549058');
     // GameBanana displays "(outdated)" outside the file metadata. Match the
     // actual archive, with its published file ID as the primary identifier.
-    const fileId = ssbuVersion === '13.0.4' ? '1485627' : '1806494';
-    const fileName =
-      ssbuVersion === '13.0.4'
-        ? 'one_slot_eff_13-0-4.zip'
-        : 'one_slot_eff_13-0-5.zip';
+    const fileId = '1806494';
+    const fileName = 'one_slot_eff_13-0-5.zip';
     const selected =
       files.find((file) => String(file._idRow) === fileId) ||
       files.find(
@@ -235,26 +223,6 @@ class PluginMarketplace {
       }
       return false;
     }
-  }
-
-  async getArcropolisReleaseChoices() {
-    if (!window.electronAPI?.getGithubRelease) {
-      throw new Error('GitHub release API not available');
-    }
-
-    const [recommended, latest] = await Promise.all([
-      window.electronAPI.getGithubRelease('Raytwo/ARCropolis', 'v4.0.8'),
-      window.electronAPI.getGithubRelease('Raytwo/ARCropolis', 'v4.1.1'),
-    ]);
-
-    if (!recommended.success) {
-      throw new Error('ARCropolis 4.0.8 release is unavailable');
-    }
-    if (!latest.success) {
-      throw new Error('ARCropolis 4.1.1 release is unavailable');
-    }
-
-    return { recommended, latest };
   }
 
   async getLatestReleaseDownloadUrl(repo, tag?: string) {

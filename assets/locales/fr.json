@@ -470,6 +470,7 @@
     "changeSsbuVersion": "Changer de version",
     "ssbuModalTitle": "Votre version de SSBU",
     "ssbuModalMessage": "Choisissez la version du jeu installée sur votre Switch ou émulateur.",
+    "ssbuOnlyCompatible": "La 13.0.5 est la seule version de Super Smash Bros. Ultimate compatible avec le modding. Mettez votre jeu à jour si besoin.",
     "ssbuAnyVersion": "Me laisser choisir n’importe quelle version",
     "ssbuAnyVersionHint": "Ne sélectionnez ceci que si vous savez exactement quelle version vous voulez pour chaque plugin.",
     "ssbuReinstallWarning": "Après avoir changé de version, réinstallez tous les plugins installés pour qu’ils correspondent au jeu.",

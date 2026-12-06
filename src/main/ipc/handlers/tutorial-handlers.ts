@@ -1,4 +1,4 @@
-import { BrowserWindow, IpcMain, dialog } from 'electron';
+import { BrowserWindow, IpcMain, app, dialog } from 'electron';
 import {
   createTutorialWindow,
   closeTutorialWindow,
@@ -26,12 +26,37 @@ import {
   createDirectory,
 } from '../../utils/arcropolis-installer';
 
+import { FileExtractor } from '../../utils/file-extractor';
 import { buildTutorialDebugReport } from '../../tutorial-debug-report';
 import { anonymizeHomeDirectory } from './app-handlers';
 import { HandlerResponse } from '../../types/common';
 import { BaseHandlerArg, GenericHandler } from '../../types/common';
 
 export type TutorialHandlers = typeof TutorialHandlers;
+
+type LoaderZipKind = 'ozone' | 'arcropolis' | null;
+const loaderZipKinds = new Map<string, LoaderZipKind>();
+
+async function getLoaderZipKind(
+  zipPath: string,
+  modifiedAt: number,
+): Promise<LoaderZipKind> {
+  const cacheKey = `${zipPath}:${modifiedAt}`;
+  if (loaderZipKinds.has(cacheKey)) return loaderZipKinds.get(cacheKey)!;
+  const entries = (
+    await FileExtractor.listFppContents(zipPath).catch(() => [] as string[])
+  ).map((entry) => entry.replace(/\\/g, '/').toLowerCase());
+  const kind: LoaderZipKind = entries.some((entry) =>
+    entry.endsWith('libarcropolis.nro'),
+  )
+    ? 'arcropolis'
+    : !/skyline/i.test(path.basename(zipPath)) &&
+        entries.some((entry) => /(^|\/)exefs\/./.test(entry))
+      ? 'ozone'
+      : null;
+  loaderZipKinds.set(cacheKey, kind);
+  return kind;
+}
 
 const TutorialHandlers = {
   ['open-tutorial-window']: async (common: BaseHandlerArg) => {
@@ -207,6 +232,38 @@ const TutorialHandlers = {
       return await extractAndInstallArcropolis(zipPath, targetDir);
     } catch (error) {
       handleError(error, 'extract-arcropolis');
+      return createErrorResponse(ErrorCodes.UNKNOWN_ERROR, error.message);
+    }
+  },
+
+  ['find-manual-loader-zips']: async (
+    common: BaseHandlerArg,
+    folder?: string | null,
+  ): HandlerResponse<{
+    folder: string;
+    ozone: string | null;
+    arcropolis: string | null;
+  }> => {
+    try {
+      const searchFolder = folder || app.getPath('downloads');
+      const zips = fs
+        .readdirSync(searchFolder, { withFileTypes: true })
+        .filter((entry) => entry.isFile() && /\.zip$/i.test(entry.name))
+        .map((entry) => {
+          const zipPath = path.join(searchFolder, entry.name);
+          return { zipPath, modifiedAt: fs.statSync(zipPath).mtimeMs };
+        })
+        .sort((a, b) => b.modifiedAt - a.modifiedAt)
+        .slice(0, 40);
+      const found = { ozone: null as string | null, arcropolis: null as string | null };
+      for (const zip of zips) {
+        if (found.ozone && found.arcropolis) break;
+        const kind = await getLoaderZipKind(zip.zipPath, zip.modifiedAt);
+        if (kind && !found[kind]) found[kind] = zip.zipPath;
+      }
+      return { success: true, folder: searchFolder, ...found };
+    } catch (error) {
+      handleError(error, 'find-manual-loader-zips');
       return createErrorResponse(ErrorCodes.UNKNOWN_ERROR, error.message);
     }
   },

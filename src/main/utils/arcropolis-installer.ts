@@ -124,7 +124,7 @@ async function getGitHubRelease(
 }
 
 export async function getLatestArcropolisRelease() {
-  return getGitHubRelease('Raytwo/ARCropolis', 'v4.1.1');
+  return getGitHubRelease('Raytwo/ARCropolis');
 }
 
 export async function getArcropolisRelease(tag: string) {
