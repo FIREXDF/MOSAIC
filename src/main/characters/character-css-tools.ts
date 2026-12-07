@@ -163,6 +163,7 @@ export function runParamXml(inputXmlPath: string) {
     (resolve, reject) => {
       const child = spawn(executablePath, ['-a', inputXmlPath], {
         cwd: workingDirectory,
+        env: { ...process.env, DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: '1' },
         windowsHide: true,
       });
 
@@ -176,19 +177,32 @@ export function runParamXml(inputXmlPath: string) {
         stderr += String(chunk);
       });
       child.on('error', reject);
-      child.on('close', (exitCode) => {
-        if (exitCode !== 0) {
+      child.on('close', (exitCode, signal) => {
+        const failure =
+          exitCode !== 0
+            ? `ParamXML exited with code ${exitCode}${signal ? ` (${signal})` : ''}.${stderr ? ` ${stderr.trim()}` : ''}`
+            : !fs.existsSync(outputPath)
+              ? `ParamXML completed but did not generate ${path.basename(outputPath)}.`
+              : null;
+        if (failure) {
+          const lastOutput = (stderr || stdout)
+            .trim()
+            .split(/\r?\n/)
+            .slice(-3)
+            .join(' ');
+          const logPath = writeParamXmlFailureLog({
+            failure,
+            executablePath,
+            inputXmlPath,
+            outputPath,
+            exitCode,
+            signal,
+            stdout,
+            stderr,
+          });
           reject(
             new Error(
-              `ParamXML exited with code ${exitCode}.${stderr ? ` ${stderr.trim()}` : ''}`,
-            ),
-          );
-          return;
-        }
-        if (!fs.existsSync(outputPath)) {
-          reject(
-            new Error(
-              `ParamXML completed but did not generate ${path.basename(outputPath)}`,
+              `${failure}${lastOutput ? ` ${lastOutput}` : ''}${logPath ? ` Details: ${logPath}` : ''}`,
             ),
           );
           return;
@@ -197,6 +211,70 @@ export function runParamXml(inputXmlPath: string) {
       });
     },
   );
+}
+
+function describeFile(filePath: string) {
+  try {
+    const stats = fs.statSync(filePath);
+    return `${stats.size} bytes, mode ${(stats.mode & 0o777).toString(8)}`;
+  } catch (error) {
+    return `unavailable (${(error as Error).message})`;
+  }
+}
+
+function writeParamXmlFailureLog(details: {
+  failure: string;
+  executablePath: string;
+  inputXmlPath: string;
+  outputPath: string;
+  exitCode: number | null;
+  signal: NodeJS.Signals | null;
+  stdout: string;
+  stderr: string;
+}) {
+  const workingDirectory = path.dirname(details.inputXmlPath);
+  const logPath = path.join(
+    workingDirectory,
+    `${path.basename(details.outputPath, '.prc')}-paramxml-error.log`,
+  );
+  let directoryListing: string;
+  try {
+    directoryListing = fs
+      .readdirSync(workingDirectory)
+      .map(
+        (name) =>
+          `  ${name}: ${describeFile(path.join(workingDirectory, name))}`,
+      )
+      .join('\n');
+  } catch (error) {
+    directoryListing = `  unavailable (${(error as Error).message})`;
+  }
+
+  const report = [
+    `Date: ${new Date().toISOString()}`,
+    `App version: ${app.getVersion()}`,
+    `Platform: ${process.platform} ${process.arch} (OS ${process.getSystemVersion()})`,
+    `Locale: ${app.getLocale()} / system ${app.getSystemLocale()} / LANG=${process.env.LANG ?? ''} LC_ALL=${process.env.LC_ALL ?? ''}`,
+    `Failure: ${details.failure}`,
+    `Exit code: ${details.exitCode} Signal: ${details.signal ?? 'none'}`,
+    `Executable: ${details.executablePath} (${describeFile(details.executablePath)})`,
+    `Command: ${details.executablePath} -a ${details.inputXmlPath}`,
+    `Working directory: ${workingDirectory}`,
+    `Input: ${details.inputXmlPath} (${describeFile(details.inputXmlPath)})`,
+    `Expected output: ${details.outputPath}`,
+    `Working directory content:\n${directoryListing}`,
+    `--- stdout ---\n${details.stdout}`,
+    `--- stderr ---\n${details.stderr}`,
+  ].join('\n');
+
+  console.error(`[ParamXML] ${report}`);
+  try {
+    fs.writeFileSync(logPath, report, 'utf8');
+    return logPath;
+  } catch (error) {
+    console.error('[ParamXML] Failed to write error log:', error);
+    return null;
+  }
 }
 
 export function runParamXmlDisassemble(
@@ -220,6 +298,7 @@ export function runParamXmlDisassemble(
     (resolve, reject) => {
       const child = spawn(executablePath, args, {
         cwd: workingDirectory,
+        env: { ...process.env, DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: '1' },
         windowsHide: true,
       });
 
