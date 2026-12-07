@@ -35,9 +35,7 @@ const buildDebugReport = async () => {
     configuration: {
       runMode: store.get('appRunMode') || 'emulator',
       ssbuVersion:
-        selectedSsbuVersion === '13.0.4' || selectedSsbuVersion === '13.0.5'
-          ? selectedSsbuVersion
-          : null,
+        selectedSsbuVersion === '13.0.5' ? selectedSsbuVersion : null,
       hardwareLibraryMode: store.get('hardwareLibraryMode') || null,
       emulatorType: store.get('emulatorType') || null,
       modsPath,

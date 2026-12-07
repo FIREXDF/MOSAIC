@@ -110,37 +110,57 @@ document.addEventListener('DOMContentLoaded', () => {
     statusDiv: HTMLElement,
     dataRoot: string,
     extraDirs: string[][],
+    manualZips?: { ozone: string; arcropolis: string },
   ) => {
-    renderInstallProgress(statusDiv, 'Fetching latest releases...', 10);
-    const ozoneRelease = await apiWrapper.getOzoneRelease();
-    if (!ozoneRelease.success)
-      throw createTutorialIpcError('Failed to get Ozone release', ozoneRelease);
-    const arcropolisRelease =
-      await window.tutorialAPI.getGithubRelease('Raytwo/ARCropolis');
-    if (!arcropolisRelease.success)
-      throw createTutorialIpcError(
-        'Failed to get ARCropolis release',
-        arcropolisRelease,
+    let ozone = { path: manualZips?.ozone ?? '' };
+    let arcropolis = { path: manualZips?.arcropolis ?? '' };
+    let ozoneRelease: any = {};
+    let arcropolisRelease: any = {};
+    if (!manualZips) {
+      renderInstallProgress(statusDiv, 'Fetching latest releases...', 10);
+      ozoneRelease = await apiWrapper.getOzoneRelease();
+      if (!ozoneRelease.success)
+        throw createTutorialIpcError(
+          'Failed to get Ozone release',
+          ozoneRelease,
+        );
+      arcropolisRelease =
+        await window.tutorialAPI.getGithubRelease('Raytwo/ARCropolis');
+      if (!arcropolisRelease.success)
+        throw createTutorialIpcError(
+          'Failed to get ARCropolis release',
+          arcropolisRelease,
+        );
+
+      renderInstallProgress(
+        statusDiv,
+        `Downloading Ozone ${ozoneRelease.version} (exefs)...`,
+        20,
       );
+      const ozoneDownload = await downloadToTemp(
+        ozoneRelease.downloadUrl,
+        'ozone',
+      );
+      if (!ozoneDownload.success)
+        throw createTutorialIpcError('Ozone download failed', ozoneDownload);
+      ozone = ozoneDownload;
 
-    renderInstallProgress(
-      statusDiv,
-      `Downloading Ozone ${ozoneRelease.version} (exefs)...`,
-      20,
-    );
-    const ozone = await downloadToTemp(ozoneRelease.downloadUrl, 'ozone');
-    if (!ozone.success) throw new Error('Ozone download failed');
-
-    renderInstallProgress(
-      statusDiv,
-      `Downloading ARCropolis ${arcropolisRelease.version} (romfs)...`,
-      40,
-    );
-    const arcropolis = await downloadToTemp(
-      arcropolisRelease.downloadUrl,
-      'arcropolis',
-    );
-    if (!arcropolis.success) throw new Error('ARCropolis download failed');
+      renderInstallProgress(
+        statusDiv,
+        `Downloading ARCropolis ${arcropolisRelease.version} (romfs)...`,
+        40,
+      );
+      const arcropolisDownload = await downloadToTemp(
+        arcropolisRelease.downloadUrl,
+        'arcropolis',
+      );
+      if (!arcropolisDownload.success)
+        throw createTutorialIpcError(
+          'ARCropolis download failed',
+          arcropolisDownload,
+        );
+      arcropolis = arcropolisDownload;
+    }
 
     renderInstallProgress(statusDiv, 'Installing Ozone (exefs)...', 60);
     const contentsDir = await joinTutorialPath(
@@ -152,12 +172,14 @@ document.addEventListener('DOMContentLoaded', () => {
       ozone.path,
       contentsDir,
     );
-    if (!ozoneExtract.success) throw new Error('Ozone extraction failed');
+    if (!ozoneExtract.success)
+      throw createTutorialIpcError('Ozone extraction failed', ozoneExtract);
     await window.tutorialAPI.store.set('pluginLoader', 'ozone');
-    await window.tutorialAPI.store.set(
-      'pluginLoaderVersion',
-      ozoneRelease.version,
-    );
+    if (ozoneRelease.version)
+      await window.tutorialAPI.store.set(
+        'pluginLoaderVersion',
+        ozoneRelease.version,
+      );
 
     renderInstallProgress(statusDiv, 'Installing ARCropolis (romfs)...', 80);
     const arcropolisExtract = await window.tutorialAPI.extractArcropolis(
@@ -165,11 +187,15 @@ document.addEventListener('DOMContentLoaded', () => {
       contentsDir,
     );
     if (!arcropolisExtract.success)
-      throw new Error('ARCropolis extraction failed');
-    await window.tutorialAPI.store.set(
-      'arcropolisVersion',
-      arcropolisRelease.version,
-    );
+      throw createTutorialIpcError(
+        'ARCropolis extraction failed',
+        arcropolisExtract,
+      );
+    if (arcropolisRelease.version)
+      await window.tutorialAPI.store.set(
+        'arcropolisVersion',
+        arcropolisRelease.version,
+      );
 
     for (const dir of extraDirs) {
       await window.tutorialAPI.createDirectory(
@@ -183,7 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         <i class="bi bi-check-circle-fill tutorial-icon-success"></i>
                         <div>
                             <strong class="tutorial-label">Installation complete!</strong>
-                            <span class="tutorial-text-muted-sm">Ozone ${ozoneRelease.version} (exefs) + ARCropolis ${arcropolisRelease.version} (romfs)</span>
+                            <span class="tutorial-text-muted-sm">${manualZips ? 'Ozone + ARCropolis installed from your downloaded files' : `Ozone ${ozoneRelease.version} (exefs) + ARCropolis ${arcropolisRelease.version} (romfs)`}</span>
                         </div>
                     </div>
                 </div>
@@ -229,7 +255,107 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (error) {
       console.error('Installation error:', error);
       renderTutorialInstallationError(statusDiv, error);
+      watchManualLoaderZips(statusDiv, options, nextBtn);
     }
+  };
+
+  const MANUAL_FOLDER_KEY = 'tutorial.manualDownloadFolder';
+
+  const watchManualLoaderZips = (
+    statusDiv: HTMLElement,
+    options: Parameters<typeof runArcropolisInstallStep>[0],
+    nextBtn: HTMLElement | null,
+  ) => {
+    const errorBox = statusDiv.querySelector<HTMLElement>(
+      '.tutorial-box-error',
+    );
+    if (!errorBox) return;
+    errorBox.insertAdjacentHTML(
+      'afterend',
+      `
+      <div class="tutorial-box" data-manual-install>
+        <strong class="tutorial-label">Install it manually</strong>
+        <p class="tutorial-text-muted-sm">
+          Download the <strong class="tutorial-text-white">.zip</strong> of the latest
+          <a class="tutorial-link" href="https://github.com/WuBoytH/ozone/releases/latest" target="_blank">Ozone</a> and
+          <a class="tutorial-link" href="https://github.com/Raytwo/ARCropolis/releases/latest" target="_blank">ARCropolis</a>
+          releases. Don't extract them: MOSAIC finds them in the folder below and installs them by itself.
+        </p>
+        <p class="tutorial-text-muted-sm">Super Smash Bros. Ultimate 13.0.5 is the only version compatible with modding.</p>
+        <p class="tutorial-text-muted-sm">Watching: <span class="tutorial-mono" data-manual-folder>…</span></p>
+        <p class="tutorial-text-muted-sm" data-manual-status>Ozone: waiting · ARCropolis: waiting</p>
+        <div class="tutorial-error-actions">
+          <button type="button" class="tutorial-error-details-btn" data-manual-change-folder><i class="bi bi-folder2-open"></i> Change folder</button>
+        </div>
+      </div>
+    `,
+    );
+    setupExternalLinks(statusDiv, 'a[href*="github.com"]');
+
+    const folderLabel = statusDiv.querySelector<HTMLElement>(
+      '[data-manual-folder]',
+    )!;
+    const statusLabel = statusDiv.querySelector<HTMLElement>(
+      '[data-manual-status]',
+    )!;
+    let folder: string | null = null;
+    let polling = false;
+
+    statusDiv
+      .querySelector<HTMLButtonElement>('[data-manual-change-folder]')
+      ?.addEventListener('click', async () => {
+        const selected = await window.tutorialAPI.selectFolder();
+        if (!selected) return;
+        folder = selected;
+        await window.tutorialAPI.store.set(MANUAL_FOLDER_KEY, selected);
+        void poll();
+      });
+
+    const poll = async () => {
+      if (polling || !document.body.contains(folderLabel)) return;
+      polling = true;
+      try {
+        if (folder === null)
+          folder = (await apiWrapper.storeGet(MANUAL_FOLDER_KEY)) || '';
+        const result = await window.tutorialAPI.findManualLoaderZips(
+          folder || null,
+        );
+        if (!document.body.contains(folderLabel)) return;
+        if (!result.success) {
+          statusLabel.textContent = `Can't read this folder: ${result.error}`;
+          return;
+        }
+        folderLabel.textContent = result.folder;
+        statusLabel.textContent = `Ozone: ${result.ozone ? 'found' : 'waiting'} · ARCropolis: ${result.arcropolis ? 'found' : 'waiting'}`;
+        if (!result.ozone || !result.arcropolis) return;
+
+        const basePath = (await apiWrapper.storeGet(options.pathKey)) as string;
+        const dataRoot = options.dataFolder
+          ? await joinTutorialPath(basePath, options.dataFolder)
+          : basePath;
+        try {
+          await installArcropolis(statusDiv, dataRoot, options.extraDirs, {
+            ozone: result.ozone,
+            arcropolis: result.arcropolis,
+          });
+          if (nextBtn) {
+            nextBtn.style.opacity = '1';
+            nextBtn.style.pointerEvents = 'auto';
+          }
+        } catch (error) {
+          console.error('Manual installation error:', error);
+          renderTutorialInstallationError(statusDiv, error);
+        }
+      } finally {
+        polling = false;
+      }
+    };
+
+    const loop = () => {
+      if (!document.body.contains(folderLabel)) return;
+      void poll().finally(() => setTimeout(loop, 3000));
+    };
+    loop();
   };
 
   try {

@@ -1633,8 +1633,8 @@ body.no-animations .character-css-slots-table td.is-conflict {
   width: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  align-items: center;
+  justify-content: safe center;
+  align-items: safe center;
   overflow: auto;
   gap: 4px;
   padding: 22px 18px 34px;
