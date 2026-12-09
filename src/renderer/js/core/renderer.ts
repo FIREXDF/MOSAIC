@@ -195,27 +195,12 @@ window.addEventListener('DOMContentLoaded', async () => {
   }, 5000);
 });
 
-document.addEventListener('keydown', async (e) => {
+document.addEventListener('keydown', (e) => {
   const isCtrlOrCmd = e.ctrlKey || e.metaKey;
   if (isCtrlOrCmd && e.altKey && (e.key === 'r' || e.key === 'R')) {
     e.preventDefault();
-    try {
-      if (
-        window.electronAPI &&
-        window.electronAPI.store &&
-        window.electronAPI.store.clear
-      ) {
-        await window.electronAPI.store.clear();
-        if (window.toastManager) {
-          window.toastManager.success('toasts.electronStoreReset');
-        }
-      }
-    } catch (err) {
-      console.error('Failed to reset store:', err);
-      if (window.toastManager) {
-        window.toastManager.error('toasts.failedToResetStore');
-      }
-    }
+    document.body.classList.add('reset-store-visible');
+    openSettingsTab('advanced', 'reset-store-section');
   }
 });
 
