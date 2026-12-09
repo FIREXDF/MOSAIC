@@ -11,7 +11,16 @@ import { CONFLICT_WHITELIST_PATTERNS, PATHS } from '../config';
 import sharedStore from '../store/store';
 import { prcXmlContentsConflict } from './prcxml-conflicts';
 import { SlotChanger } from './slot-changer';
-import { requestModWarning } from './mod-warnings';
+import {
+  ArchiveChoice,
+  requestArchiveChoice,
+  requestModWarning,
+} from './mod-warnings';
+import {
+  ArchiveItem,
+  analyzeArchive,
+  isArchiveMetadataName,
+} from './archive-layout';
 import {
   FIGHTER_SLOT_PATTERN,
   UI_CHARA_DB_PRCXML,
@@ -31,7 +40,7 @@ interface ModInstallOptions {
   deleteSource?: boolean;
 }
 
-interface ModInfo {
+export interface ModInfo {
   display_name: string;
   description: string;
   s_name?: string;
@@ -112,36 +121,6 @@ interface BatchModMove {
 
 export default class ModUtils {
   private static readonly batchDuplicateMarker = '.fpp-batch-duplicate-';
-  private static readonly arcropolisRootDirectoryNames = new Set([
-    'append',
-    'assist',
-    'boss',
-    'camera',
-    'campaign',
-    'common',
-    'effect',
-    'enemy',
-    'fighter',
-    'finalsmash',
-    'item',
-    'miihat',
-    'param',
-    'pokemon',
-    'prebuilt;',
-    'render',
-    'snapshot',
-    'sound',
-    'spirits',
-    'stage',
-    'standard',
-    'stream;',
-    'ui',
-  ]);
-
-  private static isArchiveMetadataName(name: string): boolean {
-    return name === '__MACOSX' || name === '.DS_Store' || name.startsWith('._');
-  }
-
   private static getDisplayModName(folderName: string) {
     const markerIndex = folderName.indexOf(this.batchDuplicateMarker);
 
@@ -301,127 +280,6 @@ export default class ModUtils {
         { sizeBytes: sizes[i], size: PluginUtils.formatFileSize(sizes[i]) },
       ]),
     );
-  }
-
-  private static _gatherDirsWithModFiles(rootDir: string): string[] {
-    if (this.isArchiveMetadataName(path.basename(rootDir))) {
-      return [];
-    }
-
-    const checkIfModDir = (dir: string): boolean => {
-      if (
-        fs.existsSync(path.join(dir, 'config.json')) ||
-        fs.existsSync(path.join(dir, 'plugin.nro'))
-      ) {
-        return true;
-      }
-
-      try {
-        return fs
-          .readdirSync(dir, { withFileTypes: true })
-          .some(
-            (entry) =>
-              entry.isDirectory() &&
-              this.arcropolisRootDirectoryNames.has(entry.name.toLowerCase()),
-          );
-      } catch {
-        return false;
-      }
-    };
-
-    const modDirs: string[] = [];
-
-    if (checkIfModDir(rootDir)) {
-      return [rootDir];
-    }
-
-    const items = fs
-      .readdirSync(rootDir)
-      .filter((item) => !this.isArchiveMetadataName(item));
-
-    for (const item of items) {
-      const itemPath = path.join(rootDir, item);
-      const stats = fs.statSync(itemPath);
-
-      if (stats.isDirectory()) {
-        if (checkIfModDir(itemPath)) {
-          modDirs.push(itemPath);
-        } else {
-          const nested = this._gatherDirsWithModFiles(itemPath);
-          modDirs.push(...nested);
-        }
-      }
-    }
-
-    return modDirs;
-  }
-
-  private static findArchiveUltimateRoot(
-    rootDir: string,
-  ): { ultimateDir: string; modsDir: string } | null {
-    const queue = [rootDir];
-
-    while (queue.length > 0) {
-      const currentDir = queue.shift()!;
-      const childDirs = fs
-        .readdirSync(currentDir, { withFileTypes: true })
-        .filter(
-          (entry) =>
-            entry.isDirectory() && !this.isArchiveMetadataName(entry.name),
-        );
-
-      const modsEntry = childDirs.find(
-        (entry) => entry.name.toLowerCase() === 'mods',
-      );
-      if (modsEntry) {
-        return {
-          ultimateDir: currentDir,
-          modsDir: path.join(currentDir, modsEntry.name),
-        };
-      }
-
-      queue.push(
-        ...childDirs.map((entry) => path.join(currentDir, entry.name)),
-      );
-    }
-
-    return null;
-  }
-
-  private static async installArchiveUltimateFolders(
-    archiveUltimateDir: string,
-    modsPath: string,
-    isCancelled?: () => boolean,
-  ) {
-    const siblingDirs = (
-      await fsPromises.readdir(archiveUltimateDir, { withFileTypes: true })
-    ).filter(
-      (entry) =>
-        entry.isDirectory() &&
-        !this.isArchiveMetadataName(entry.name) &&
-        !['mods', 'arcropolis'].includes(entry.name.toLowerCase()),
-    );
-
-    if (siblingDirs.length === 0) {
-      return;
-    }
-
-    if (path.basename(modsPath).toLowerCase() !== 'mods') {
-      console.warn(
-        '[installFromArchive] Mods folder is not named "mods", skipping ultimate folders:',
-        siblingDirs.map((entry) => entry.name),
-      );
-      return;
-    }
-
-    const userUltimateDir = path.dirname(modsPath);
-    for (const entry of siblingDirs) {
-      await this.copyRecursive(
-        path.join(archiveUltimateDir, entry.name),
-        path.join(userUltimateDir, entry.name),
-        isCancelled,
-      );
-    }
   }
 
   static getDisabledModsFolder(activeModsPath) {
@@ -1221,7 +1079,7 @@ export default class ModUtils {
       await fsPromises.mkdir(dest, { recursive: true });
 
       const children = (await fsPromises.readdir(src)).filter(
-        (childItemName) => !this.isArchiveMetadataName(childItemName),
+        (childItemName) => !isArchiveMetadataName(childItemName),
       );
       for (const childItemName of children) {
         if (isCancelled?.()) {
@@ -1419,160 +1277,31 @@ export default class ModUtils {
       throw new Error('Installation cancelled');
     }
 
-    const extractedItems = (await fsPromises.readdir(tempExtractDir)).filter(
-      (item) => !this.isArchiveMetadataName(item),
+    const archiveBaseName = path.basename(
+      sourceArchivePath,
+      path.extname(sourceArchivePath),
     );
-    let isSingleFolderExtract = false;
+    const isDownload = archiveBaseName.startsWith('mod-');
 
-    if (extractedItems.length === 1) {
-      const firstItemStat = await fsPromises.stat(
-        path.join(tempExtractDir, extractedItems[0]),
-      );
-      isSingleFolderExtract = firstItemStat.isDirectory();
-    }
-
-    const topLevelModDir = isSingleFolderExtract
-      ? path.join(tempExtractDir, extractedItems[0])
-      : tempExtractDir;
-
-    const resultingMods: {
-      modPath: string;
-      modName: string;
-    }[] = [];
-
-    const archiveUltimateRoot = this.findArchiveUltimateRoot(tempExtractDir);
-    let dirsWithModFiles: string[];
-
-    if (archiveUltimateRoot) {
-      await this.installArchiveUltimateFolders(
-        archiveUltimateRoot.ultimateDir,
+    let resultingMods: { modPath: string; modName: string }[];
+    try {
+      resultingMods = await this.installFromLayout(
+        tempExtractDir,
+        isDownload ? `mod-${Date.now()}` : archiveBaseName,
+        isDownload ? '' : path.basename(sourceArchivePath),
         modsPath,
         options.isCancelled,
       );
-
-      dirsWithModFiles = this._gatherDirsWithModFiles(
-        archiveUltimateRoot.modsDir,
-      );
-      if (!dirsWithModFiles.length) {
-        dirsWithModFiles = (
-          await fsPromises.readdir(archiveUltimateRoot.modsDir, {
-            withFileTypes: true,
-          })
-        )
-          .filter(
-            (entry) =>
-              entry.isDirectory() && !this.isArchiveMetadataName(entry.name),
-          )
-          .map((entry) => path.join(archiveUltimateRoot.modsDir, entry.name));
-      }
-    } else {
-      dirsWithModFiles = this._gatherDirsWithModFiles(tempExtractDir);
-    }
-
-    let declinedCount = 0;
-
-    async function _prepareModPath(modDirectory: string) {
-      if (options.isCancelled?.()) {
-        throw new Error('Installation cancelled');
-      }
-
-      const modName = path.basename(modDirectory);
-      const modPath = path.join(modsPath, modName);
-
-      if (
-        fs.existsSync(modPath) &&
-        !(await ModUtils.confirmReplaceMod(modName))
-      ) {
-        declinedCount++;
-        return null;
-      }
-
-      resultingMods.push({
-        modPath,
-        modName,
-      });
-
-      return modPath;
-    }
-
-    if (!dirsWithModFiles.length && !archiveUltimateRoot) {
-      const modPath = await _prepareModPath(tempExtractDir);
-      if (modPath) {
-        await this.writeModFolder(modPath, (stagingPath) =>
-          this.copyRecursive(tempExtractDir, stagingPath, options.isCancelled),
-        );
-      }
-    } else {
-      for (const dir of dirsWithModFiles) {
-        if (options.isCancelled?.()) {
-          throw new Error('Installation cancelled');
+    } finally {
+      if (tempExtractDir) {
+        try {
+          await fsPromises.rm(tempExtractDir, { recursive: true, force: true });
+        } catch (err) {
+          console.warn(
+            '[installFromArchive] Failed to cleanup temp directory:',
+            err.message,
+          );
         }
-
-        const finalModPath = await _prepareModPath(dir);
-        if (!finalModPath) continue;
-
-        await this.writeModFolder(finalModPath, async (modPath) => {
-          await this.copyRecursive(dir, modPath, options.isCancelled);
-
-          if (dir !== topLevelModDir) {
-            const infoTomlSource = path.join(topLevelModDir, 'info.toml');
-            const infoTomlDest = path.join(modPath, 'info.toml');
-
-            try {
-              await fsPromises.access(infoTomlSource);
-              try {
-                await fsPromises.access(infoTomlDest);
-              } catch {
-                await fsPromises.copyFile(infoTomlSource, infoTomlDest);
-              }
-            } catch {}
-
-            const topLevelTextFiles = (
-              await fsPromises.readdir(topLevelModDir, { withFileTypes: true })
-            ).filter(
-              (entry) =>
-                entry.isFile() &&
-                path.extname(entry.name).toLowerCase() === '.txt',
-            );
-
-            for (const textFile of topLevelTextFiles) {
-              const textFileSource = path.join(topLevelModDir, textFile.name);
-              const textFileDest = path.join(modPath, textFile.name);
-
-              try {
-                await fsPromises.access(textFileDest);
-              } catch {
-                await fsPromises.copyFile(textFileSource, textFileDest);
-              }
-            }
-
-            for (const extension of ['webp', 'jpg', 'jpeg', 'png']) {
-              const previewName = `preview.${extension}`;
-              const previewSource = path.join(topLevelModDir, previewName);
-              const previewDest = path.join(modPath, previewName);
-              try {
-                await fsPromises.access(previewSource);
-                await fsPromises.copyFile(
-                  previewSource,
-                  previewDest,
-                  fs.constants.COPYFILE_EXCL,
-                );
-                break;
-              } catch {}
-            }
-          }
-        });
-      }
-    }
-
-    if (tempExtractDir) {
-      try {
-        await fsPromises.rm(tempExtractDir, { recursive: true, force: true });
-      } catch (err) {
-        console.warn(
-          '[installFromArchive] Failed to cleanup temp directory:',
-          err.message,
-        );
       }
     }
 
@@ -1587,6 +1316,214 @@ export default class ModUtils {
       }
     }
 
+    return resultingMods;
+  }
+
+  private static findArchiveFile(
+    item: ArchiveItem,
+    matches: (name: string) => boolean,
+    maxSize: number,
+  ): string | undefined {
+    if (item.kind === 'sd' || item.kind === 'ultimate') return;
+    const local = fs.readdirSync(item.path).find(matches);
+    const file = local
+      ? path.join(item.path, local)
+      : item.extraFiles.find((extra) => matches(path.basename(extra)));
+    if (file && fs.statSync(file).size <= maxSize) return file;
+  }
+
+  private static readArchiveInfo(item: ArchiveItem): ModInfo | undefined {
+    const file = this.findArchiveFile(
+      item,
+      (name) => name === 'info.toml',
+      64 * 1024,
+    );
+    return (file && this.readModInfo(path.dirname(file))) || undefined;
+  }
+
+  private static readArchivePreview(item: ArchiveItem): string | undefined {
+    const file = this.findArchiveFile(
+      item,
+      (name) => /^preview\.(webp|png|jpe?g)$/i.test(name),
+      5 * 1024 * 1024,
+    );
+    if (!file) return;
+    const ext = path
+      .extname(file)
+      .slice(1)
+      .toLowerCase()
+      .replace('jpg', 'jpeg');
+    return `data:image/${ext};base64,${fs.readFileSync(file).toString('base64')}`;
+  }
+
+  private static async installFromLayout(
+    rootDir: string,
+    fallbackName: string,
+    displayName: string,
+    modsPath: string,
+    isCancelled?: () => boolean,
+  ) {
+    const layout = analyzeArchive(rootDir, fallbackName);
+
+    const userUltimateDir =
+      path.basename(modsPath).toLowerCase() === 'mods'
+        ? path.dirname(modsPath)
+        : null;
+    const userSdRoot =
+      userUltimateDir &&
+      path.basename(userUltimateDir).toLowerCase() === 'ultimate'
+        ? path.dirname(userUltimateDir)
+        : null;
+
+    const items = layout.items.filter((item) => {
+      const target =
+        item.kind === 'sd'
+          ? userSdRoot
+          : item.kind === 'ultimate'
+            ? userUltimateDir
+            : modsPath;
+      if (target) return true;
+      layout.unplaced.push(
+        path.relative(rootDir, item.path).replace(/\\/g, '/'),
+      );
+      return false;
+    });
+
+    if (!items.length && !layout.unplaced.length) {
+      throw new Error('No mod files found');
+    }
+
+    const isSimpleMod =
+      items.length === 1 &&
+      items[0].kind === 'mod' &&
+      !items[0].options.length &&
+      !layout.ignoredFiles.length &&
+      !layout.unplaced.length;
+
+    let choice: ArchiveChoice;
+    const defaultChoice = items
+      .filter((item) => item.kind !== 'unknown')
+      .map((item) => ({ id: item.id, option: -1 }));
+
+    if (isSimpleMod) {
+      choice = defaultChoice;
+    } else {
+      const pending = requestArchiveChoice({
+        archiveName: displayName,
+        items: items.map((item) => ({
+          id: item.id,
+          kind: item.kind,
+          name: item.name,
+          group: item.group,
+          options: item.options.map((option) => option.name),
+          preview: this.readArchivePreview(item),
+          info: this.readArchiveInfo(item),
+        })),
+        ignoredFiles: layout.ignoredFiles,
+        unplaced: layout.unplaced,
+      });
+      if (pending) {
+        choice = await pending;
+      } else {
+        console.warn(
+          '[installFromArchive] No window, installing recognized items only:',
+          {
+            skipped: items
+              .filter((item) => item.kind === 'unknown')
+              .map((item) => item.name),
+            ignoredFiles: layout.ignoredFiles,
+            unplaced: layout.unplaced,
+          },
+        );
+        choice = defaultChoice;
+      }
+    }
+
+    if (!choice?.length || isCancelled?.()) {
+      throw new Error('Installation cancelled');
+    }
+
+    const resultingMods: {
+      modPath: string;
+      modName: string;
+    }[] = [];
+    let declinedCount = 0;
+
+    const chosen = choice
+      .map(({ id, option }) => ({
+        item: items.find((item) => item.id === id),
+        option,
+      }))
+      .filter(
+        (entry): entry is { item: (typeof items)[number]; option: number } =>
+          entry.item !== undefined,
+      );
+
+    const modNames = chosen
+      .filter(({ item }) => item.kind === 'mod' || item.kind === 'unknown')
+      .map(({ item }) => item.name);
+
+    for (const { item, option } of chosen) {
+      if (isCancelled?.()) {
+        throw new Error('Installation cancelled');
+      }
+
+      if (item.kind === 'sd' || item.kind === 'ultimate') {
+        const targetRoot = item.kind === 'sd' ? userSdRoot! : userUltimateDir!;
+        await this.copyRecursive(
+          item.path,
+          path.join(targetRoot, item.name),
+          isCancelled,
+        );
+        continue;
+      }
+
+      const modName =
+        modNames.filter((name) => name === item.name).length > 1 &&
+        item.group.length
+          ? [...item.group, item.name].join(' - ')
+          : item.name;
+      const modPath = path.join(modsPath, modName);
+
+      if (fs.existsSync(modPath) && !(await this.confirmReplaceMod(modName))) {
+        declinedCount++;
+        continue;
+      }
+
+      const optionDirs = new Set(item.options.map((opt) => opt.name));
+      const chosenOption = item.options[option];
+
+      await this.writeModFolder(modPath, async (stagingPath) => {
+        await fsPromises.mkdir(stagingPath, { recursive: true });
+        for (const entry of await fsPromises.readdir(item.path)) {
+          if (isArchiveMetadataName(entry) || optionDirs.has(entry)) continue;
+          await this.copyRecursive(
+            path.join(item.path, entry),
+            path.join(stagingPath, entry),
+            isCancelled,
+          );
+        }
+
+        if (chosenOption) {
+          await this.copyRecursive(chosenOption.path, stagingPath, isCancelled);
+        }
+
+        for (const extraFile of item.extraFiles) {
+          await fsPromises
+            .copyFile(
+              extraFile,
+              path.join(stagingPath, path.basename(extraFile)),
+              fs.constants.COPYFILE_EXCL,
+            )
+            .catch((err) => {
+              if (err.code !== 'EEXIST') throw err;
+            });
+        }
+      });
+
+      resultingMods.push({ modPath, modName });
+    }
+
     if (!resultingMods.length && declinedCount > 0) {
       throw new Error('Installation cancelled');
     }
@@ -1596,22 +1533,13 @@ export default class ModUtils {
 
   static async installFromDirectory(sourceDirPath: string, modsPath: string) {
     modsPath = resolveVirtualPath(modsPath);
-    const modName = path.basename(sourceDirPath);
-    const modPath = path.join(modsPath, modName);
+    const name = path.basename(sourceDirPath);
 
-    if (path.resolve(sourceDirPath) === path.resolve(modPath)) {
+    if (path.resolve(sourceDirPath) === path.resolve(modsPath, name)) {
       throw new Error('This folder is already in the mods folder');
     }
 
-    if (fs.existsSync(modPath) && !(await this.confirmReplaceMod(modName))) {
-      throw new Error('Installation cancelled');
-    }
-
-    await this.writeModFolder(modPath, (stagingPath) =>
-      this.copyRecursive(sourceDirPath, stagingPath),
-    );
-
-    return { modPath, modName };
+    return this.installFromLayout(sourceDirPath, name, name, modsPath);
   }
 
   static async installModFromPath(
@@ -1649,7 +1577,7 @@ export default class ModUtils {
           options,
         );
       } else if (isDirectory) {
-        resultingMods = [await this.installFromDirectory(sourcePath, modsPath)];
+        resultingMods = await this.installFromDirectory(sourcePath, modsPath);
       } else {
         throw new Error(
           'Source path must be an archive file (.zip, .rar, .7z, etc.) or a directory',

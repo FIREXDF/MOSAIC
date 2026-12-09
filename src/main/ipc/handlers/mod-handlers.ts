@@ -21,7 +21,11 @@ import {
 } from '../../mod-utils/mod-scanner';
 import { ConfigMode, SlotChanger } from '../../mod-utils/slot-changer';
 import { SoundAssigner } from '../../mod-utils/sound-assigner';
-import { resolveModWarning } from '../../mod-utils/mod-warnings';
+import {
+  ArchiveChoice,
+  resolveArchiveChoice,
+  resolveModWarning,
+} from '../../mod-utils/mod-warnings';
 import { PATHS } from '../../config';
 import { moveToTrash } from '../../utils/trash';
 import PluginUpdateChecker, {
@@ -617,6 +621,15 @@ const ModHandlers = {
     accepted: boolean,
   ): HandlerResponse => {
     resolveModWarning(requestId, accepted === true);
+    return { success: true };
+  },
+
+  ['respond-mod-archive-choice']: async (
+    common: BaseHandlerArg,
+    requestId: string,
+    choice: ArchiveChoice,
+  ): HandlerResponse => {
+    resolveArchiveChoice(requestId, Array.isArray(choice) ? choice : null);
     return { success: true };
   },
 

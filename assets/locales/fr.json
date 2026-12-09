@@ -1111,6 +1111,20 @@
       "reinstallArcropolisHint": "Tes réglages ARCropolis dans ultimate/arcropolis seront remplacés par ceux par défaut.",
       "reinstallArcropolisConfirm": "Tout réinstaller"
     },
+    "archiveChoice": {
+      "title": "Choisir quoi installer",
+      "intro": "« {{name}} » contient plusieurs choses. Choisis ce qu’il faut installer.",
+      "introUnnamed": "Ce téléchargement contient plusieurs choses. Choisis ce qu’il faut installer.",
+      "kindUnknown": "Pas reconnu comme un mod",
+      "kindSd": "Va à la racine de la carte SD",
+      "kindUltimate": "Va dans le dossier ultimate",
+      "baseOption": "Version par défaut",
+      "showInfo": "Voir info.toml",
+      "hideInfo": "Masquer info.toml",
+      "ignoredTitle": "Ces fichiers ne seront pas installés :",
+      "unplacedTitle": "MOSAIC ne sait pas où les mettre, ils ne seront pas installés :",
+      "install": "Installer"
+    },
     "deletePlugin": {
       "title": "Supprimer le Plugin",
       "warning": "Êtes-vous sûr de vouloir supprimer",

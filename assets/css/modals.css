@@ -1187,3 +1187,124 @@ body.no-animations .context-menu {
   font-size: 13px;
   line-height: 1.5;
 }
+
+.archive-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+  max-height: 50vh;
+  overflow: auto;
+  padding: 4px;
+}
+
+.archive-choice-list > * {
+  flex-shrink: 0;
+}
+
+.archive-choice-group {
+  margin-top: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.archive-choice-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 9px 10px;
+  background: var(--bg-transparent-03);
+  border: 1px solid var(--bg-transparent-10);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.archive-choice-item input,
+.archive-choice-options input {
+  flex: 0 0 auto;
+  accent-color: var(--accent-color);
+}
+
+.archive-choice-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.archive-choice-note {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.archive-choice-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: -2px 0 4px 32px;
+}
+
+.archive-choice-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.archive-choice-files {
+  margin: 0 0 12px 0;
+  padding-left: 20px;
+  max-height: 120px;
+  overflow: auto;
+  color: var(--text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.archive-choice-info-btn {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  background: var(--bg-transparent-10);
+  border: 1px solid var(--bg-transparent-10);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.archive-choice-name + .archive-choice-info-btn {
+  margin-left: auto;
+}
+
+.archive-choice-info-btn:hover {
+  color: var(--text-primary);
+}
+
+.archive-choice-info {
+  margin: -2px 0 4px 32px;
+  padding: 12px 14px;
+  max-height: 260px;
+  overflow: auto;
+  background: var(--bg-transparent-03);
+  border: 1px solid var(--bg-transparent-10);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.archive-choice-info .mod-info-item:last-child {
+  margin-bottom: 0;
+}
+
+.archive-choice-preview {
+  flex: 0 0 auto;
+  width: 96px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--bg-transparent-10);
+}

@@ -1,4 +1,8 @@
 import { PathData } from '../../../main/mod-utils/mod-scanner';
+import type {
+  ArchiveChoice,
+  ArchiveChoiceRequest,
+} from '../../../main/mod-utils/mod-warnings';
 
 type SlotAssignments = Map<string, string>;
 
@@ -316,6 +320,206 @@ class ModalManager {
     });
   }
 
+  chooseArchiveContents(request: ArchiveChoiceRequest): Promise<ArchiveChoice> {
+    const t = (key: string, params = {}) =>
+      window.i18n?.t?.(`modals.archiveChoice.${key}`, params) || key;
+
+    const body = document.createElement('div');
+    body.className = 'archive-choice';
+    const intro = document.createElement('p');
+    intro.className = 'modal-hint';
+    intro.textContent = request.archiveName
+      ? t('intro', { name: request.archiveName })
+      : t('introUnnamed');
+    body.appendChild(intro);
+
+    const list = document.createElement('div');
+    list.className = 'archive-choice-list';
+    const rows: {
+      id: string;
+      checkbox: HTMLInputElement;
+      radios: HTMLInputElement[];
+    }[] = [];
+    let lastGroup = '';
+
+    for (const item of request.items) {
+      const group = item.group.join(' / ');
+      if (group && group !== lastGroup) {
+        const heading = document.createElement('div');
+        heading.className = 'archive-choice-group';
+        heading.textContent = group;
+        list.appendChild(heading);
+      }
+      lastGroup = group;
+
+      const row = document.createElement('label');
+      row.className = 'archive-choice-item';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = item.kind !== 'unknown';
+      const name = document.createElement('span');
+      name.className = 'archive-choice-name';
+      name.textContent = item.name;
+      row.appendChild(checkbox);
+      if (item.preview) {
+        const preview = document.createElement('img');
+        preview.className = 'archive-choice-preview';
+        preview.src = item.preview;
+        preview.alt = '';
+        row.appendChild(preview);
+      }
+      row.appendChild(name);
+
+      const note =
+        item.kind === 'unknown'
+          ? t('kindUnknown')
+          : item.kind === 'sd'
+            ? t('kindSd')
+            : item.kind === 'ultimate'
+              ? t('kindUltimate')
+              : '';
+      if (note) {
+        const noteEl = document.createElement('span');
+        noteEl.className = 'archive-choice-note';
+        noteEl.textContent = note;
+        row.appendChild(noteEl);
+      }
+      list.appendChild(row);
+
+      const info = item.info;
+      if (info) {
+        const infoBtn = document.createElement('button');
+        infoBtn.type = 'button';
+        infoBtn.className = 'archive-choice-info-btn';
+        infoBtn.textContent = t('showInfo');
+        infoBtn.setAttribute('aria-expanded', 'false');
+        const infoText = document.createElement('div');
+        infoText.className = 'archive-choice-info';
+        infoText.hidden = true;
+        for (const [key, label] of [
+          ['display_name', 'name'],
+          ['authors', 'authors'],
+          ['version', 'version'],
+          ['category', 'category'],
+          ['description', 'description'],
+          ['url', 'url'],
+        ] as const) {
+          const value = info[key]?.trim();
+          if (!value) continue;
+          const field = document.createElement('div');
+          field.className = 'mod-info-item';
+          const fieldLabel = document.createElement('div');
+          fieldLabel.className = 'mod-info-label';
+          fieldLabel.textContent =
+            window.i18n?.t?.(`tools.modInfo.${label}`) || label;
+          const fieldValue = document.createElement(
+            key === 'url' ? 'a' : 'div',
+          );
+          fieldValue.className =
+            key === 'url'
+              ? 'mod-info-value mod-info-link'
+              : key === 'description'
+                ? 'mod-info-value mod-info-description'
+                : 'mod-info-value';
+          fieldValue.textContent = value;
+          if (key === 'url') {
+            (fieldValue as HTMLAnchorElement).href = '#';
+            fieldValue.addEventListener('click', (event) => {
+              event.preventDefault();
+              window.electronAPI.openUrl(value);
+            });
+          }
+          field.append(fieldLabel, fieldValue);
+          infoText.appendChild(field);
+        }
+        infoBtn.addEventListener('click', (event) => {
+          event.preventDefault();
+          infoText.hidden = !infoText.hidden;
+          infoBtn.textContent = t(infoText.hidden ? 'showInfo' : 'hideInfo');
+          infoBtn.setAttribute('aria-expanded', String(!infoText.hidden));
+        });
+        row.appendChild(infoBtn);
+        list.appendChild(infoText);
+      }
+
+      const radios: HTMLInputElement[] = [];
+      if (item.options.length) {
+        const optionsEl = document.createElement('div');
+        optionsEl.className = 'archive-choice-options';
+        [t('baseOption'), ...item.options].forEach((label, index) => {
+          const optionRow = document.createElement('label');
+          const radio = document.createElement('input');
+          radio.type = 'radio';
+          radio.name = `archive-choice-${request.requestId}-${item.id}`;
+          radio.value = String(index - 1);
+          radio.checked = index === 0;
+          const text = document.createElement('span');
+          text.textContent = label;
+          optionRow.append(radio, text);
+          optionsEl.appendChild(optionRow);
+          radios.push(radio);
+        });
+        checkbox.addEventListener('change', () => {
+          radios.forEach((radio) => (radio.disabled = !checkbox.checked));
+        });
+        list.appendChild(optionsEl);
+      }
+
+      rows.push({ id: item.id, checkbox, radios });
+    }
+    body.appendChild(list);
+
+    for (const [key, entries] of [
+      ['ignoredTitle', request.ignoredFiles],
+      ['unplacedTitle', request.unplaced],
+    ] as const) {
+      if (!entries.length) continue;
+      const title = document.createElement('p');
+      title.className = 'modal-warning';
+      title.textContent = t(key);
+      const files = document.createElement('ul');
+      files.className = 'archive-choice-files';
+      for (const entry of entries) {
+        const li = document.createElement('li');
+        li.textContent = entry;
+        files.appendChild(li);
+      }
+      body.append(title, files);
+    }
+
+    return new Promise((resolve) => {
+      let choice: ArchiveChoice = null;
+
+      this.showCustomModal({
+        title: t('title'),
+        body,
+        size: 'large',
+        clickOverlayToClose: false,
+        buttons: [
+          {
+            text: window.i18n?.t?.('common.cancel') || 'Cancel',
+            type: 'cancel',
+          },
+          {
+            text: t('install'),
+            type: 'primary',
+            onClick: () => {
+              choice = rows
+                .filter((row) => row.checkbox.checked)
+                .map((row) => ({
+                  id: row.id,
+                  option: Number(
+                    row.radios.find((radio) => radio.checked)?.value ?? -1,
+                  ),
+                }));
+            },
+          },
+        ],
+        onClose: () => resolve(choice),
+      });
+    });
+  }
+
   openDeletePluginModal(_plugin, _callback) {}
   closeDeletePluginModal() {}
   confirmDeletePlugin() {}
@@ -512,6 +716,11 @@ if (typeof window !== 'undefined') {
       request.modName,
     );
     window.electronAPI.respondModWarning(request.requestId, accepted);
+  });
+
+  window.electronAPI?.onModArchiveChoiceRequest?.(async (request) => {
+    const choice = await modalManager.chooseArchiveContents(request);
+    window.electronAPI.respondModArchiveChoice(request.requestId, choice);
   });
 
   document.addEventListener('DOMContentLoaded', () => {
