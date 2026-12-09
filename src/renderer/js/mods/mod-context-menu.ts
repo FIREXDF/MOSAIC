@@ -51,6 +51,12 @@ class ModContextMenuHandler {
             case 'rename':
               await this.modManager.operations.renameMod(mod);
               break;
+            case 'edit-info':
+              window.modInfoEditor?.openEditor(
+                mod.path,
+                await window.electronAPI.getModInfo(mod.path),
+              );
+              break;
             case 'change-slot':
               await this.modManager.operations.startChangeSlotsFlow(mod);
               break;

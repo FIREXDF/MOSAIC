@@ -372,6 +372,7 @@
   "tools": {
     "search": "Search mods...",
     "refreshMods": "Refresh Mods",
+    "toggleView": "Switch between list and grid",
     "primaryLibrary": "Primary",
     "secondaryLibrary": "Secondary",
     "directSwitchLibrary": "Switch SD",
@@ -406,7 +407,15 @@
     "actionImport": "Import",
     "actionOpenFolder": "Open Folder",
     "actionPlay": "Play",
+    "status": {
+      "active": "Active",
+      "disabled": "Disabled",
+      "conflict": "Conflict"
+    },
     "modInfo": {
+      "size": "Size",
+      "hash": "Hash",
+      "zoom": "Click to enlarge",
       "name": "Name",
       "authors": "Authors",
       "version": "Version",
@@ -1339,6 +1348,7 @@
   },
   "contextMenu": {
     "rename": "Rename",
+    "editInfo": "Edit Info",
     "changeSlot": "Change Slot",
     "editSlotCounts": "Slot count (PRCXML)",
     "toggle": "Toggle",
@@ -2024,9 +2034,9 @@
     "search_and_filters": "Search and filters",
     "use_this_top_bar_to_search_mods_refresh_the_list_run_smart_rename_swit": "Use this top bar to search mods, refresh the list, run Smart Rename, switch profiles, sort, and filter by category.",
     "mod_list": "Mod list",
-    "installed_mods_appear_here_select_a_mod_to_see_its_preview_and_details": "Installed mods appear here. Select a mod to see its preview and details. Right-click a mod for actions like rename, slot change, folder open, or uninstall.",
-    "details_and_actions": "Details and actions",
-    "the_right_panel_shows_selected_mod_details_bottom_buttons_add_a_mod_cr": "The right panel shows selected mod details. Bottom buttons add a mod, create an FPP pack, open the mods folder, or launch the emulator.",
+    "installed_mods_appear_here_with_their_preview_and_details_the_button_n": "Installed mods appear here with their preview and details. The button next to the search bar switches between grid and list. Right-click a mod for actions like edit info, rename, slot change, folder open, or uninstall.",
+    "actions": "Actions",
+    "these_buttons_add_a_mod_create_an_fpp_pack_open_the_mods_folder_or_lau": "These buttons add a mod, create an FPP pack, open the mods folder, or launch the emulator. In list view, the right panel also shows the selected mod details.",
     "plugins_tab": "Plugins tab",
     "click_this_tab_plugins_are_managed_separately_from_normal_mods_includi": "Click this tab. Plugins are managed separately from normal mods, including Skyline plugin files and plugin updates.",
     "this_is_the_plugins_tab_use_it_for_skyline_plugin_files_plugin_updates": "This is the Plugins tab. Use it for Skyline plugin files, plugin updates, and plugin-specific management.",

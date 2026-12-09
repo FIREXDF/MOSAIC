@@ -372,6 +372,7 @@
   "tools": {
     "search": "Rechercher des mods...",
     "refreshMods": "Actualiser les Mods",
+    "toggleView": "Basculer entre liste et grille",
     "primaryLibrary": "Principale",
     "secondaryLibrary": "Secondaire",
     "directSwitchLibrary": "Carte SD Switch",
@@ -405,7 +406,15 @@
       "lastModified": "Modification récente",
       "fileSize": "Taille du fichier"
     },
+    "status": {
+      "active": "Activé",
+      "disabled": "Désactivé",
+      "conflict": "En conflit"
+    },
     "modInfo": {
+      "size": "Taille",
+      "hash": "Hash",
+      "zoom": "Cliquer pour agrandir",
       "name": "Nom",
       "authors": "Auteurs",
       "version": "Version",
@@ -1339,6 +1348,7 @@
   },
   "contextMenu": {
     "rename": "Renommer",
+    "editInfo": "Modifier les infos",
     "changeSlot": "Changer le Slot",
     "editSlotCounts": "Nombre de slots (PRCXML)",
     "toggle": "Basculer",
@@ -2024,9 +2034,9 @@
     "search_and_filters": "Recherche et filtres",
     "use_this_top_bar_to_search_mods_refresh_the_list_run_smart_rename_swit": "Cette barre sert à chercher des mods, rafraîchir la liste, lancer Smart Rename, changer de profil, trier et filtrer par catégorie.",
     "mod_list": "Liste des mods",
-    "installed_mods_appear_here_select_a_mod_to_see_its_preview_and_details": "Les mods installés apparaissent ici. Sélectionne un mod pour voir sa preview et ses détails. Clic droit pour renommer, changer de slot, ouvrir le dossier ou désinstaller.",
-    "details_and_actions": "Détails et actions",
-    "the_right_panel_shows_selected_mod_details_bottom_buttons_add_a_mod_cr": "Le panneau de droite affiche les détails du mod sélectionné. Les boutons du bas ajoutent un mod, créent un pack FPP, ouvrent le dossier mods ou lancent l'émulateur.",
+    "installed_mods_appear_here_with_their_preview_and_details_the_button_n": "Les mods installés apparaissent ici avec leur preview et leurs détails. Le bouton à côté de la recherche bascule entre grille et liste. Clic droit pour modifier les infos, renommer, changer de slot, ouvrir le dossier ou désinstaller.",
+    "actions": "Actions",
+    "these_buttons_add_a_mod_create_an_fpp_pack_open_the_mods_folder_or_lau": "Ces boutons ajoutent un mod, créent un pack FPP, ouvrent le dossier mods ou lancent l'émulateur. En vue liste, le panneau de droite affiche aussi les détails du mod sélectionné.",
     "plugins_tab": "Onglet Plugins",
     "click_this_tab_plugins_are_managed_separately_from_normal_mods_includi": "Clique cet onglet. Les plugins sont gérés séparément des mods, avec les fichiers Skyline et les mises à jour.",
     "this_is_the_plugins_tab_use_it_for_skyline_plugin_files_plugin_updates": "Voici l'onglet Plugins. Utilise-le pour les fichiers Skyline, les mises à jour et la gestion spécifique des plugins.",

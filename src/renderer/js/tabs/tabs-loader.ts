@@ -168,6 +168,25 @@ function initializeTabFeatures(tabName) {
       });
     }
 
+    const viewToggleBtn = document.querySelector<HTMLElement>(
+      '#mods-view-toggle-btn',
+    );
+    if (viewToggleBtn) {
+      const syncViewToggleIcon = () => {
+        viewToggleBtn.querySelector('i')!.className =
+          window.modManager?.viewMode === 'grid'
+            ? 'bi bi-list-ul'
+            : 'bi bi-grid';
+      };
+      syncViewToggleIcon();
+      viewToggleBtn.onclick = () => {
+        window.modManager?.setViewMode(
+          window.modManager.viewMode === 'grid' ? 'list' : 'grid',
+        );
+        syncViewToggleIcon();
+      };
+    }
+
     window.settingsManager?.librarySettings.initializeModsLibrarySwitcher();
 
     const smartRenameBtn =

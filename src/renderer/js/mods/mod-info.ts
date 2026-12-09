@@ -21,6 +21,34 @@ class ModInfoManager {
     return document.querySelector<HTMLElement>('#mod-info-content');
   }
 
+  getCategoryLabel(category: string) {
+    const t = (key) => {
+      return window.i18n && window.i18n.t ? window.i18n.t(key) : key;
+    };
+    const labelKeys = {
+      fighter: 'fighter',
+      fighters: 'fighter',
+      skin: 'fighter',
+      skins: 'fighter',
+      moveset: 'movesets',
+      movesets: 'movesets',
+      stage: 'stages',
+      stages: 'stages',
+      effect: 'effects',
+      effects: 'effects',
+      'final smash': 'finalSmash',
+      finalsmash: 'finalSmash',
+      ui: 'ui',
+      param: 'param',
+      audio: 'audio',
+      other: 'other',
+      misc: 'other',
+      'other/misc': 'other',
+    };
+    const labelKey = labelKeys[category.toLowerCase()];
+    return labelKey ? t(`tools.categories.${labelKey}`) : category;
+  }
+
   displayModInfo(modData: ModInfo, modPath: string | null = null) {
     this.currentModData = modData;
     this.currentModPath = modPath;
@@ -67,30 +95,7 @@ class ModInfoManager {
     }
 
     if (modData.category) {
-      const labelKeys = {
-        fighter: 'fighter',
-        fighters: 'fighter',
-        skin: 'fighter',
-        skins: 'fighter',
-        moveset: 'movesets',
-        movesets: 'movesets',
-        stage: 'stages',
-        stages: 'stages',
-        effect: 'effects',
-        effects: 'effects',
-        'final smash': 'finalSmash',
-        finalsmash: 'finalSmash',
-        ui: 'ui',
-        param: 'param',
-        audio: 'audio',
-        other: 'other',
-        misc: 'other',
-        'other/misc': 'other',
-      };
-      const labelKey = labelKeys[modData.category.toLowerCase()];
-      const categoryLabel = labelKey
-        ? t(`tools.categories.${labelKey}`)
-        : modData.category;
+      const categoryLabel = this.getCategoryLabel(modData.category);
       html += `
 <div class="mod-info-item">
 <div class="mod-info-label">${t('tools.modInfo.category')}</div>

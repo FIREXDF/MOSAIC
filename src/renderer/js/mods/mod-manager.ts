@@ -68,6 +68,7 @@ class ModManager {
   characterFilter = '';
   loadingCharacterFilter = false;
   sortOrder: ModSortOrder;
+  viewMode: 'list' | 'grid';
   renderedModIds: Set<string>;
   selectionAnchorId: string | null;
   selectionUpdateToken: number;
@@ -100,6 +101,8 @@ class ModManager {
     this.searchQuery = '';
     this.categoryFilter = '';
     this.sortOrder = 'name-asc';
+    this.viewMode =
+      localStorage.getItem('modsViewMode') === 'list' ? 'list' : 'grid';
     this.renderedModIds = new Set();
     this.selectionAnchorId = null;
     this.selectionUpdateToken = 0;
@@ -312,6 +315,12 @@ class ModManager {
     this.renderModList(true);
   }
 
+  setViewMode(mode: 'list' | 'grid') {
+    this.viewMode = mode;
+    localStorage.setItem('modsViewMode', mode);
+    this.renderModList(true);
+  }
+
   async loadModSizes() {
     const missing = this.mods.filter((mod) => mod.sizeBytes === undefined);
     if (this.loadingModSizes || missing.length === 0) return;
@@ -388,6 +397,7 @@ class ModManager {
       this.categoryFilter,
       this.getCharacterModPaths(),
     );
+    this.listRenderer.syncGridDetail();
 
     if (!success) {
       this.renderModList(true);
@@ -836,6 +846,22 @@ class ModManager {
       return;
     }
 
+    const gridMode = this.viewMode === 'grid';
+    this.modListContainer.classList.toggle('mods-grid', gridMode);
+    const rightPanel = document.querySelector('#right-panel');
+    rightPanel?.classList.toggle('mods-grid-mode', gridMode);
+    document
+      .querySelector('#resize-handle')
+      ?.classList.toggle('mods-grid-mode', gridMode);
+    const topBar = document.querySelector('#search-mods-input')?.parentElement;
+    const actionButtons = document.querySelector(
+      '#right-panel .action-buttons, .top-inputs .action-buttons',
+    );
+    const actionsTarget = gridMode ? topBar : rightPanel;
+    if (actionButtons && actionsTarget) {
+      actionsTarget.appendChild(actionButtons);
+    }
+
     if (!this.listRenderer) {
       console.warn('List renderer not initialized, reinitializing...');
       this.initContainer();
@@ -1068,6 +1094,8 @@ class ModManager {
         delete item.dataset.selectionIndex;
       }
     });
+
+    this.listRenderer?.syncGridDetail();
   }
 
   clearSelection() {
@@ -1324,6 +1352,12 @@ class ModManager {
   }
 
   async refreshSelectedModInfo(modPath: string) {
+    const card = this.modListContainer?.querySelector<HTMLElement>(
+      `.mod-card[data-mod-path="${CSS.escape(modPath)}"]`,
+    );
+    if (card) void this.listRenderer?.loadCardDetails(card);
+    this.listRenderer?.syncGridDetail(true);
+
     const selectedMods = this.getCurrentSelectedMods();
     if (selectedMods.length !== 1 || selectedMods[0].path !== modPath) {
       return;

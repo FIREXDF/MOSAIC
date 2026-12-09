@@ -95,18 +95,18 @@ class TutorialManager {
         kind: 'spotlight',
         title: 'Mod list',
         description:
-          'Installed mods appear here. Select a mod to see its preview and details. Right-click a mod for actions like rename, slot change, folder open, or uninstall.',
+          'Installed mods appear here with their preview and details. The button next to the search bar switches between grid and list. Right-click a mod for actions like edit info, rename, slot change, folder open, or uninstall.',
         requiredTab: 'tools',
         target: '#mod-list',
         placement: 'right',
       },
       {
         kind: 'spotlight',
-        title: 'Details and actions',
+        title: 'Actions',
         description:
-          'The right panel shows selected mod details. Bottom buttons add a mod, create an FPP pack, open the mods folder, or launch the emulator.',
+          'These buttons add a mod, create an FPP pack, open the mods folder, or launch the emulator. In list view, the right panel also shows the selected mod details.',
         requiredTab: 'tools',
-        target: '#right-panel',
+        target: '.action-buttons:has(#create-fpp-btn)',
         placement: 'left',
       },
       {

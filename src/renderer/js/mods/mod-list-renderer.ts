@@ -3,6 +3,10 @@ import type { ModManager } from './mod-manager';
 class ModListRenderer {
   modManager: ModManager;
   intersectionObserver: IntersectionObserver | null;
+  cardObserver: IntersectionObserver | null = null;
+  gridDetail: HTMLElement | null = null;
+  gridDetailObserver: ResizeObserver | null = null;
+  gridDetailWidth = 0;
 
   constructor(modManager: ModManager) {
     this.modManager = modManager;
@@ -44,6 +48,96 @@ class ModListRenderer {
         rootMargin: '100px',
       },
     );
+
+    this.cardObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const card = entry.target as HTMLElement;
+          this.cardObserver!.unobserve(card);
+          void this.loadCardDetails(card);
+        });
+      },
+      { root: null, rootMargin: '200px' },
+    );
+  }
+
+  async loadCardDetails(card: HTMLElement) {
+    const modPath = card.dataset.modPath;
+    if (!modPath) return;
+
+    const [previewPath, modInfo] = await Promise.all([
+      window.electronAPI.getPreviewImage(modPath).catch(() => null),
+      window.electronAPI.getModInfo(modPath).catch(() => null),
+    ]);
+
+    const thumb = card.querySelector<HTMLElement>('.mod-card-thumb');
+    if (previewPath && thumb) {
+      const img = document.createElement('img');
+      img.src = previewPath;
+      img.alt = '';
+      const zoomBtn = document.createElement('button');
+      zoomBtn.type = 'button';
+      zoomBtn.className = 'mod-card-zoom';
+      zoomBtn.innerHTML = '<i class="bi bi-arrows-fullscreen"></i>';
+      zoomBtn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        this.modManager.openPreviewZoom(previewPath);
+      });
+      thumb
+        .querySelectorAll(':scope > img, .mod-card-zoom, :scope > .bi-image')
+        .forEach((el) => el.remove());
+      thumb.prepend(img);
+      thumb.appendChild(zoomBtn);
+    }
+
+    const meta = card.querySelector<HTMLElement>('.mod-card-meta');
+    if (meta) {
+      meta.replaceChildren();
+      if (modInfo?.category) {
+        const category = document.createElement('span');
+        category.className = 'mod-card-category';
+        category.textContent =
+          window.modInfoManager?.getCategoryLabel(modInfo.category) ??
+          modInfo.category;
+        meta.appendChild(category);
+      }
+      const details = [
+        modInfo?.authors,
+        modInfo?.version && `v${modInfo.version}`,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      if (details) {
+        const detailsEl = document.createElement('span');
+        detailsEl.className = 'mod-card-details';
+        detailsEl.textContent = details;
+        detailsEl.title = details;
+        meta.appendChild(detailsEl);
+      }
+      if (modInfo?.url) {
+        const link = document.createElement('button');
+        link.type = 'button';
+        link.className = 'mod-card-link';
+        link.title = modInfo.url;
+        link.innerHTML = '<i class="bi bi-box-arrow-up-right"></i>';
+        link.addEventListener('click', (event) => {
+          event.stopPropagation();
+          window.electronAPI.openUrl(modInfo.url!);
+        });
+        meta.appendChild(link);
+      }
+    }
+
+    const description = card.querySelector<HTMLElement>(
+      '.mod-card-description',
+    );
+    if (description) {
+      description.textContent =
+        modInfo?.description ||
+        this.t('tools.modInfo.noDescription', 'No description available');
+      description.title = modInfo?.description || '';
+    }
   }
 
   showNonVisibleInstantly() {
@@ -64,6 +158,205 @@ class ModListRenderer {
         }
       }
     });
+  }
+
+  syncGridDetail(force = false) {
+    const container = this.modManager.modListContainer;
+    const selected = this.modManager.getCurrentSelectedMods();
+    const mod = selected.length === 1 ? selected[0] : null;
+    const card =
+      container && mod && this.modManager.viewMode === 'grid'
+        ? container.querySelector<HTMLElement>(
+            `.mod-card[data-mod-id="${CSS.escape(mod.id)}"]`,
+          )
+        : null;
+
+    if (!container || !mod || !card || card.style.display === 'none') {
+      this.gridDetail?.remove();
+      return;
+    }
+
+    if (!this.gridDetailObserver) {
+      this.gridDetailObserver = new ResizeObserver(([entry]) => {
+        if (entry.contentRect.width === this.gridDetailWidth) return;
+        this.gridDetailWidth = entry.contentRect.width;
+        this.syncGridDetail();
+      });
+    }
+    this.gridDetailObserver.disconnect();
+    this.gridDetailObserver.observe(container);
+
+    const cards = Array.from(
+      container.querySelectorAll<HTMLElement>('.mod-card'),
+    ).filter((item) => item.style.display !== 'none');
+    const columns = Math.max(
+      1,
+      getComputedStyle(container).gridTemplateColumns.split(' ').length,
+    );
+    const index = cards.indexOf(card);
+    const rowEnd =
+      cards[
+        Math.min(index - (index % columns) + columns - 1, cards.length - 1)
+      ];
+
+    if (!this.gridDetail) {
+      this.gridDetail = document.createElement('section');
+      this.gridDetail.className = 'mod-grid-detail';
+    }
+    const detail = this.gridDetail;
+    const moved = rowEnd.nextElementSibling !== detail;
+    if (moved) rowEnd.after(detail);
+
+    const cardRect = card.getBoundingClientRect();
+    const detailRect = detail.getBoundingClientRect();
+    detail.style.setProperty(
+      '--caret-x',
+      `${cardRect.left + cardRect.width / 2 - detailRect.left}px`,
+    );
+
+    if (force || detail.dataset.modPath !== mod.path) {
+      detail.dataset.modPath = mod.path;
+      void this.fillGridDetail(detail, mod);
+    }
+
+    if (moved) detail.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  async fillGridDetail(detail: HTMLElement, mod) {
+    const [previewPath, modInfo] = await Promise.all([
+      window.electronAPI.getPreviewImage(mod.path).catch(() => null),
+      window.electronAPI.getModInfo(mod.path).catch(() => null),
+    ]);
+    if (detail.dataset.modPath !== mod.path) return;
+
+    const el = (tag: string, className = '', text = '') => {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text) node.textContent = text;
+      return node;
+    };
+
+    const media = el('div', 'mod-grid-detail-media');
+    if (previewPath) {
+      const img = el('img') as HTMLImageElement;
+      img.src = previewPath;
+      img.alt = mod.name;
+      media.appendChild(img);
+      media.classList.add('has-image');
+      media.title = this.t('tools.modInfo.zoom', 'Click to enlarge');
+      media.addEventListener('click', () =>
+        this.modManager.openPreviewZoom(previewPath),
+      );
+    } else {
+      media.innerHTML = '<i class="bi bi-image" aria-hidden="true"></i>';
+    }
+
+    const body = el('div', 'mod-grid-detail-body');
+
+    const header = el('header', 'mod-grid-detail-header');
+    const status = mod.status || 'active';
+    header.append(
+      el('h3', 'mod-grid-detail-title', modInfo?.display_name || mod.name),
+      el(
+        'span',
+        `mod-grid-detail-status is-${status}`,
+        this.t(`tools.status.${status}`, status),
+      ),
+    );
+    const closeBtn = el('button', 'mod-grid-detail-close') as HTMLButtonElement;
+    closeBtn.type = 'button';
+    closeBtn.title = this.t('common.close', 'Close');
+    closeBtn.setAttribute('aria-label', closeBtn.title);
+    closeBtn.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
+    closeBtn.addEventListener('click', () => this.modManager.clearSelection());
+    header.appendChild(closeBtn);
+
+    const facts = el('dl', 'mod-grid-detail-facts');
+    const addFact = (
+      labelKey: string,
+      fallback: string,
+      value: Node | string,
+    ) => {
+      const dd = el('dd');
+      dd.append(value);
+      facts.append(el('dt', '', this.t(labelKey, fallback)), dd);
+    };
+    if (modInfo?.authors) {
+      addFact('tools.modInfo.authors', 'Authors', modInfo.authors);
+    }
+    if (modInfo?.version) {
+      addFact('tools.modInfo.version', 'Version', modInfo.version);
+    }
+    if (modInfo?.category) {
+      addFact(
+        'tools.modInfo.category',
+        'Category',
+        el(
+          'span',
+          'mod-card-category',
+          window.modInfoManager?.getCategoryLabel(modInfo.category) ??
+            modInfo.category,
+        ),
+      );
+    }
+    if (mod.size) addFact('tools.modInfo.size', 'Size', mod.size);
+    if (modInfo?.url) {
+      const link = el(
+        'a',
+        'mod-grid-detail-link',
+        modInfo.url,
+      ) as HTMLAnchorElement;
+      link.href = '#';
+      link.addEventListener('click', (event) => {
+        event.preventDefault();
+        window.electronAPI.openUrl(modInfo.url!);
+      });
+      addFact('tools.modInfo.url', 'URL', link);
+    }
+    if (mod.hash && window.settingsManager?.settings?.devShowModHash) {
+      addFact('tools.modInfo.hash', 'Hash', `#${mod.hash}`);
+    }
+
+    const description = el(
+      'p',
+      'mod-grid-detail-description',
+      modInfo?.description ||
+        this.t('tools.modInfo.noDescription', 'No description available'),
+    );
+    if (!modInfo?.description) description.classList.add('is-empty');
+
+    const actions = el('div', 'mod-grid-detail-actions');
+    const addAction = (icon: string, label: string, onClick: () => void) => {
+      const btn = el('button', 'input-btn') as HTMLButtonElement;
+      btn.type = 'button';
+      btn.innerHTML = `<i class="bi ${icon}" aria-hidden="true"></i>`;
+      btn.appendChild(el('span', '', label));
+      btn.addEventListener('click', onClick);
+      actions.appendChild(btn);
+    };
+    const operations = this.modManager.operations;
+    addAction(
+      mod.status === 'disabled' ? 'bi-toggle-off' : 'bi-toggle-on',
+      mod.status === 'disabled'
+        ? this.t('contextMenu.enable', 'Enable')
+        : this.t('contextMenu.disable', 'Disable'),
+      () => void operations?.toggleModStatus(mod),
+    );
+    addAction(
+      'bi-pencil-square',
+      this.t('contextMenu.editInfo', 'Edit Info'),
+      () => window.modInfoEditor?.openEditor(mod.path, modInfo),
+    );
+    addAction(
+      'bi-folder2-open',
+      this.t('contextMenu.openFolder', 'Open Folder'),
+      () => void operations?.openModFolder(mod),
+    );
+
+    body.append(header);
+    if (facts.childElementCount) body.append(facts);
+    body.append(description, actions);
+    detail.replaceChildren(media, body);
   }
 
   renderModItem(mod, index) {
@@ -161,7 +454,30 @@ class ModListRenderer {
       textContainer.appendChild(modHash);
     }
 
-    modItem.appendChild(statusIcon);
+    if (this.modManager.viewMode === 'grid') {
+      modItem.classList.add('mod-card');
+      textContainer.className = 'mod-card-body';
+      modItem.dataset.modPath = mod.path;
+
+      const thumb = document.createElement('div');
+      thumb.className = 'mod-card-thumb';
+      thumb.innerHTML = '<i class="bi bi-image" aria-hidden="true"></i>';
+      modItem.appendChild(thumb);
+
+      const meta = document.createElement('div');
+      meta.className = 'mod-card-meta';
+      textContainer.appendChild(meta);
+
+      const description = document.createElement('span');
+      description.className = 'mod-card-description';
+      textContainer.appendChild(description);
+
+      this.cardObserver?.observe(modItem);
+      thumb.appendChild(statusIcon);
+    } else {
+      modItem.appendChild(statusIcon);
+    }
+
     modItem.appendChild(textContainer);
 
     modItem.addEventListener('selectstart', (event: Event) => {
@@ -264,6 +580,7 @@ class ModListRenderer {
     if (this.intersectionObserver) {
       this.intersectionObserver.disconnect();
     }
+    this.cardObserver?.disconnect();
     this.setupIntersectionObserver();
 
     filteredMods.forEach((mod, index) => {
