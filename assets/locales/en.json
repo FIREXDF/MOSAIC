@@ -1021,6 +1021,7 @@
     "testError": "Error",
     "testWarning": "Warning",
     "testInfo": "Info",
+    "testProgress": "Progress",
     "spamToasts": "Spam Toasts",
     "spamToastsDesc": "Send 5 toasts rapidly to test stacking",
     "seeConfigJson": "See config.json",

@@ -1020,6 +1020,7 @@
     "testError": "Erreur",
     "testWarning": "Avertissement",
     "testInfo": "Info",
+    "testProgress": "Progression",
     "spamToasts": "Spam Toasts",
     "spamToastsDesc": "Envoyer 5 toasts rapidement pour tester le stacking",
     "seeConfigJson": "Voir config.json",

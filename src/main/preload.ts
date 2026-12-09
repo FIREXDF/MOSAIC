@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import type { IpcRendererEvent } from 'electron';
 
 import { FileHandlers } from './ipc/handlers/file-handlers';
 import { ModHandlers } from './ipc/handlers/mod-handlers';
@@ -207,6 +208,17 @@ const electronAPI = {
   selectCustomFile: invokeFileHandler('select-custom-file'),
   readCustomFile: invokeFileHandler('read-custom-file'),
   clearTempFiles: invokeSystemHandler('clear-temp-files'),
+  onClearTempFilesProgress: (
+    callback: (progress: { done: number; total: number }) => void,
+  ) => {
+    const listener = (
+      event: IpcRendererEvent,
+      progress: { done: number; total: number },
+    ) => callback(progress);
+    ipcRenderer.on('clear-temp-files-progress', listener);
+    return () =>
+      ipcRenderer.removeListener('clear-temp-files-progress', listener);
+  },
   confirmProtocolInstall: invokeProtocolHandler('confirm-protocol-install'),
   cancelProtocolInstall: invokeProtocolHandler('cancel-protocol-install'),
   fetchGameBananaPreview: invokeProtocolHandler('fetch-gamebanana-preview'),

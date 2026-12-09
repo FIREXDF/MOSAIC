@@ -2937,6 +2937,37 @@
             <i class="bi bi-info-circle" style="color: var(--accent-color)"></i>
             <span data-i18n="settings.testInfo">Info</span>
           </button>
+          <button
+            class="settings-btn"
+            id="toast-test-progress-btn"
+            style="flex: 1; min-width: 100px"
+            onclick="
+              if (window.toastManager) {
+                const toast = window.toastManager.show(
+                  'info',
+                  'toasts.clearingTempFiles',
+                  0,
+                  {},
+                  { progress: true },
+                );
+                let done = 0;
+                const timer = setInterval(() => {
+                  done += 1;
+                  window.toastManager.setProgress(toast, done / 40);
+                  if (done >= 40) {
+                    clearInterval(timer);
+                    setTimeout(() => window.toastManager.hide(toast), 400);
+                  }
+                }, 75);
+              }
+            "
+          >
+            <i
+              class="bi bi-hourglass-split"
+              style="color: var(--accent-color)"
+            ></i>
+            <span data-i18n="settings.testProgress">Progress</span>
+          </button>
         </div>
         <div class="settings-input-group" style="margin-top: 10px">
           <button
