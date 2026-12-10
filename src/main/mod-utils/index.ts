@@ -234,18 +234,22 @@ export default class ModUtils {
     const charaUiMatch = fileName.match(
       /^chara_\d+_([a-z_]+?)_(\d{2,3})(?:\.[^.]+)$/i,
     );
+    const soundMatch = fileName.match(
+      /^(?:se|vc)_([a-z0-9_]+?)_(c\d{2,3})\.[^.]+$/i,
+    );
     const fighterIndex = pathParts.indexOf('fighter');
-    const fighter =
-      fighterIndex !== -1 && pathParts.length > fighterIndex + 1
-        ? pathParts[fighterIndex + 1]
-        : charaUiMatch?.[1] || 'unknown';
-    const pathSlot =
-      fighterIndex !== -1
-        ? pathParts
-            .slice(fighterIndex + 2)
-            .find((part) => /^c\d{2,3}$/i.test(part))
-        : pathParts.find((part) => /^c\d{2,3}$/i.test(part));
-    const slot = pathSlot || (charaUiMatch ? `c${charaUiMatch[2]}` : null);
+    const hasFighterDir =
+      fighterIndex !== -1 && fighterIndex < pathParts.length - 2;
+    const fighter = hasFighterDir
+      ? pathParts[fighterIndex + 1]
+      : charaUiMatch?.[1] || soundMatch?.[1] || 'unknown';
+    const pathSlot = pathParts
+      .slice(hasFighterDir ? fighterIndex + 2 : 0, -1)
+      .find((part) => /^c\d{2,3}$/i.test(part));
+    const slot =
+      pathSlot ||
+      (charaUiMatch ? `c${charaUiMatch[2]}` : null) ||
+      soundMatch?.[2];
 
     return {
       fighter,
