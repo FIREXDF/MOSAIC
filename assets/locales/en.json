@@ -1207,7 +1207,7 @@
       "badge": "{{count}} files in conflicts",
       "changeSlot": "Change Slot",
       "autoChangeSlot": "Change Slots Automatically",
-      "disableMod": "Disable Mod",
+      "disableMod": "Disable",
       "modFileCount": "{{count}} file{{plural}}",
       "summary": "The following conflicts were found between mods:",
       "fileHeader": "File",

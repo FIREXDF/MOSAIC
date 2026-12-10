@@ -1183,9 +1183,9 @@
     "conflict": {
       "title": "Conflits de Mods Détectés",
       "badge": "{{count}} fichiers en conflit",
-      "changeSlot": "Changer le Slot - {{characterName}}",
+      "changeSlot": "Changer de slot",
       "autoChangeSlot": "Changer les Slots Automatiquement",
-      "disableMod": "Désactiver un mod",
+      "disableMod": "Désactiver",
       "modFileCount": "{{count}} fichier{{plural}}",
       "summary": "Les conflits suivants ont été trouvés entre les mods :",
       "fileHeader": "Fichier",
