@@ -1218,6 +1218,22 @@ class SettingsManager {
       '#language-type-select',
     );
     if (languageTypeSelect && !languageTypeSelect.dataset.listenerAttached) {
+      const dropdown = languageTypeSelect.querySelector<HTMLElement>(
+        '.custom-select-dropdown',
+      );
+      if (dropdown && window.i18n) {
+        dropdown.replaceChildren(
+          ...window.i18n.getAvailableLocales().map((locale) => {
+            const option = document.createElement('div');
+            option.className = 'custom-select-option';
+            option.dataset.value = locale;
+            const label = document.createElement('span');
+            label.textContent = window.i18n.getLocaleName(locale);
+            option.appendChild(label);
+            return option;
+          }),
+        );
+      }
       const trigger = languageTypeSelect.querySelector<HTMLElement>(
         '.custom-select-trigger',
       );
