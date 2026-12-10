@@ -163,12 +163,6 @@
   }
 }
 
-#conflict-slot-modal .modal-body {
-  overflow-y: auto;
-  height: auto;
-  max-height: 60vh;
-}
-
 #conflict-auto-slot-modal .modal-body {
   overflow-y: auto;
   height: auto;
