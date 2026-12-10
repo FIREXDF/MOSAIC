@@ -207,6 +207,7 @@ const electronAPI = {
   scanGameBananaReadme: invokeProtocolHandler('scan-gamebanana-readme'),
   launchEmulator: invokeSystemHandler('launch-emulator'),
   loadLocale: invokeSystemHandler('load-locale'),
+  listLocales: invokeSystemHandler('list-locales'),
   getAvailableDrives: invokeSystemHandler('get-available-drives'),
   checkPathAccessible: invokeSystemHandler('check-path-accessible'),
   saveFileDialog: invokeFileHandler('save-file-dialog'),
@@ -368,6 +369,7 @@ const electronAPI = {
 const tutorialAPI = {
   getAppVersion: invokeAppHandler('get-app-version'),
   loadLocale: invokeSystemHandler('load-locale'),
+  listLocales: invokeSystemHandler('list-locales'),
 
   selectFolder: invokeFileHandler('select-folder'),
   saveSetting: invokeStoreHandler('store-set'),

@@ -482,6 +482,20 @@ const SystemHandlers = {
     }
   },
 
+  ['list-locales']: async (common: BaseHandlerArg) => {
+    try {
+      const locales = fs
+        .readdirSync(PATHS.localesDir())
+        .filter((file) => file.endsWith('.json'))
+        .map((file) => file.slice(0, -'.json'.length))
+        .sort();
+      return { success: true, locales };
+    } catch (error) {
+      handleError(error, 'list-locales');
+      return createErrorResponse(ErrorCodes.LOCALE_LOAD_ERROR, error.message);
+    }
+  },
+
   ['get-available-drives']: async (common: BaseHandlerArg) => {
     try {
       const { detectDrives } = require('../../utils/drive-detector');

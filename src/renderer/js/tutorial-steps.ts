@@ -627,10 +627,7 @@ document.addEventListener('DOMContentLoaded', () => {
         : /^mosaic$/i.test(rawAppName)
           ? 'MOSAIC'
           : rawAppName || 'MOSAIC';
-      const locale =
-        typeof savedLocale === 'string' && ['en', 'fr'].includes(savedLocale)
-          ? savedLocale
-          : 'en';
+      const locale = savedLocale || 'en';
       const result = await window.tutorialAPI.loadLocale(locale);
       const translations = result?.success
         ? (result.translations as Record<string, any>)

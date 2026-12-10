@@ -10,6 +10,10 @@ class I18nClient {
   }
 
   async init(locale = 'en') {
+    const listed = await window.electronAPI?.listLocales?.();
+    if (listed?.success && listed.locales.length > 0) {
+      this.availableLocales = listed.locales;
+    }
     this.currentLocale = locale;
     await this.loadTranslations(locale);
     this.updateDOM();
@@ -186,6 +190,19 @@ class I18nClient {
 
   getAvailableLocales() {
     return this.availableLocales;
+  }
+
+  getLocaleName(locale: string) {
+    try {
+      const name = new Intl.DisplayNames([locale], { type: 'language' }).of(
+        locale,
+      );
+      return name
+        ? name.charAt(0).toLocaleUpperCase(locale) + name.slice(1)
+        : locale;
+    } catch {
+      return locale;
+    }
   }
 
   getCurrentLocale() {

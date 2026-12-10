@@ -331,8 +331,8 @@ class TutorialManager {
           this.installMethod = progress.installMethod;
         }
         if (
-          progress?.selectedLocale === 'en' ||
-          progress?.selectedLocale === 'fr'
+          progress?.selectedLocale &&
+          window.i18n?.getAvailableLocales().includes(progress.selectedLocale)
         ) {
           this.selectedLocale = progress.selectedLocale;
         }
@@ -396,8 +396,12 @@ class TutorialManager {
   <h2 id="tutorial-title"></h2>
   <p id="tutorial-description"></p>
   <div class="tutorial-guide-language" id="tutorial-language" style="display: none;">
-    <button class="tutorial-language-choice" data-locale="en">English</button>
-    <button class="tutorial-language-choice" data-locale="fr">Français</button>
+    ${(window.i18n?.getAvailableLocales() ?? ['en'])
+      .map(
+        (locale) =>
+          `<button class="tutorial-language-choice" data-locale="${locale}">${window.i18n?.getLocaleName(locale) ?? locale}</button>`,
+      )
+      .join('')}
   </div>
   <div class="tutorial-install-choice" id="tutorial-install-choice" style="display: none;">
     <button class="tutorial-choice-btn" data-install-method="gamebanana">
