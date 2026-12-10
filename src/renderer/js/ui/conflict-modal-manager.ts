@@ -1,25 +1,16 @@
 import { SimpleMod } from '../mods/mod-manager';
 
-interface DisableModCandidate extends SimpleMod {
-  conflictCount: number;
-  conflictsWith: Array<{ name: string; path: string }>;
-}
-
 interface SelectedConflictFile {
   mod: { name: string; path: string };
   filePath: string;
 }
 
 export class ConflictModalManager {
-  currentConflictFile: string | null;
-  currentConflictingMods: Array<{ name: string; path: string }>;
   autoSlotChangeMods: Array<SimpleMod>;
   selectedConflictFiles: Map<string, SelectedConflictFile>;
   ignoreTooltip: HTMLDivElement | null = null;
 
   constructor() {
-    this.currentConflictFile = null;
-    this.currentConflictingMods = [];
     this.autoSlotChangeMods = [];
     this.selectedConflictFiles = new Map();
   }
@@ -297,86 +288,6 @@ export class ConflictModalManager {
     return result;
   }
 
-  async deleteConflictFile(
-    mod: { name: string; path: string },
-    filePath: string,
-  ) {
-    if (!window.electronAPI?.deleteConflictFile || !window.modManager) {
-      window.toastManager?.error('toasts.failedToDeleteConflictFile', 5000, {
-        error: 'API not available',
-      });
-      return;
-    }
-
-    const confirmed = await this.confirmConflictFileDeletion(mod, filePath);
-
-    if (!confirmed) return;
-    const trashState: { permanent?: boolean } = {};
-
-    const result = await this.trashConflictFile(mod.path, filePath, trashState);
-
-    if (!result.success) {
-      window.toastManager?.error('toasts.failedToDeleteConflictFile', 5000, {
-        error: result.error || 'Unknown error',
-      });
-      return;
-    }
-
-    await this.refreshConflictsAfterConflictFileDeletion();
-  }
-
-  async deleteConflictFiles(
-    mods: Array<{ name: string; path: string }>,
-    filePath: string,
-  ) {
-    if (!window.electronAPI?.deleteConflictFile || !window.modManager) {
-      window.toastManager?.error('toasts.failedToDeleteConflictFile', 5000, {
-        error: 'API not available',
-      });
-      return;
-    }
-
-    const uniqueMods = Array.from(
-      new Map(mods.map((mod) => [mod.path, mod])).values(),
-    );
-
-    if (uniqueMods.length === 0) return;
-
-    if (uniqueMods.length === 1) {
-      await this.deleteConflictFile(uniqueMods[0], filePath);
-      return;
-    }
-
-    const confirmed = await this.confirmConflictFilesDeletion(
-      uniqueMods,
-      filePath,
-    );
-
-    if (!confirmed) return;
-    const trashState: { permanent?: boolean } = {};
-
-    for (const mod of uniqueMods) {
-      const result = await this.trashConflictFile(
-        mod.path,
-        filePath,
-        trashState,
-      );
-
-      if (!result.success) {
-        window.toastManager?.error('toasts.failedToDeleteConflictFile', 5000, {
-          error: result.error || 'Unknown error',
-        });
-        return;
-      }
-    }
-
-    window.toastManager?.success('toasts.conflictFilesDeleted', 3000, {
-      count: uniqueMods.length,
-    });
-
-    await this.refreshConflictsAfterConflictFileDeletion(false);
-  }
-
   getSelectedConflictFileKey(
     mod: { name: string; path: string },
     filePath: string,
@@ -409,7 +320,7 @@ export class ConflictModalManager {
 
     if (!button || !label) return;
 
-    button.disabled = selectedCount === 0;
+    button.hidden = selectedCount === 0;
     label.textContent =
       selectedCount === 0
         ? this.t('modals.conflict.deleteSelectedFiles')
@@ -588,13 +499,96 @@ export class ConflictModalManager {
         document.createTextNode(` ${fighterName} - ${slotName}`),
       );
 
-      const groupBadge = document.createElement('span');
-      groupBadge.className = 'conflict-group-badge';
-      groupBadge.textContent = `${group.conflicts.length} ${t('modals.conflict.conflictsLabel') || 'conflicts'}`;
-
       groupHeader.appendChild(groupTitle);
-      groupHeader.appendChild(groupBadge);
       container.appendChild(groupHeader);
+
+      const groupMods = new Map<string, { name: string; path: string }>();
+      const fileCounts = new Map<string, number>();
+      group.conflicts.forEach((conflict) => {
+        conflict.mods.forEach((mod) => {
+          groupMods.set(mod.path, mod);
+          fileCounts.set(mod.path, (fileCounts.get(mod.path) || 0) + 1);
+        });
+      });
+
+      const modActions = document.createElement('div');
+      modActions.className = 'conflict-group-mods';
+
+      groupMods.forEach((mod) => {
+        const modRow = document.createElement('div');
+        modRow.className = 'conflict-group-mod';
+
+        const name = document.createElement('span');
+        name.className = 'conflict-group-mod-name';
+        name.textContent = mod.name;
+        name.title = mod.name;
+
+        const fileCount = fileCounts.get(mod.path) || 0;
+        const count = document.createElement('span');
+        count.className = 'conflict-group-mod-count';
+        count.textContent = t('modals.conflict.modFileCount', {
+          count: fileCount,
+          plural: fileCount > 1 ? 's' : '',
+        });
+
+        const slotButton = document.createElement('button');
+        slotButton.type = 'button';
+        slotButton.className = 'conflict-group-mod-btn';
+        const slotIcon = document.createElement('i');
+        slotIcon.className = 'bi bi-arrow-repeat';
+        const slotLabel = document.createElement('span');
+        slotLabel.textContent = t('modals.conflict.changeSlot');
+        slotButton.append(slotIcon, slotLabel);
+        slotButton.addEventListener('click', () =>
+          this.selectModForSlotChange(mod),
+        );
+
+        const disableButton = document.createElement('button');
+        disableButton.type = 'button';
+        disableButton.className = 'conflict-group-mod-btn';
+        const disableIcon = document.createElement('i');
+        disableIcon.className = 'bi bi-toggle-off';
+        const disableLabel = document.createElement('span');
+        disableLabel.textContent = t('modals.conflict.disableMod');
+        disableButton.append(disableIcon, disableLabel);
+        disableButton.addEventListener('click', () =>
+          this.selectModForDisable(mod),
+        );
+
+        const uninstallButton = document.createElement('button');
+        uninstallButton.type = 'button';
+        uninstallButton.className =
+          'conflict-group-mod-btn conflict-group-mod-btn-danger';
+        const uninstallIcon = document.createElement('i');
+        uninstallIcon.className = 'bi bi-trash3';
+        const uninstallLabel = document.createElement('span');
+        uninstallLabel.textContent = t('common.uninstall');
+        uninstallButton.append(uninstallIcon, uninstallLabel);
+        uninstallButton.addEventListener('click', () =>
+          this.selectModForUninstall(mod),
+        );
+
+        modRow.append(name, count, slotButton, disableButton, uninstallButton);
+        modActions.appendChild(modRow);
+      });
+
+      container.appendChild(modActions);
+
+      const filesDetails = document.createElement('details');
+      filesDetails.className = 'conflict-files';
+      filesDetails.open = true;
+
+      const filesSummary = document.createElement('summary');
+      filesSummary.className = 'conflict-files-summary';
+      const chevron = document.createElement('i');
+      chevron.className = 'bi bi-chevron-right';
+      filesSummary.append(
+        chevron,
+        document.createTextNode(
+          ` ${group.conflicts.length} ${t('modals.conflict.conflictsLabel') || 'conflicts'}`,
+        ),
+      );
+      filesDetails.appendChild(filesSummary);
 
       const table = document.createElement('table');
       table.className = 'conflict-table';
@@ -715,24 +709,9 @@ export class ConflictModalManager {
           modWarningIcon.className = 'bi bi-exclamation-circle-fill';
           const modName = document.createElement('span');
           modName.textContent = mod.name;
-          const deleteButton = document.createElement('button');
-          deleteButton.type = 'button';
-          deleteButton.className = 'conflict-delete-file-btn';
-          deleteButton.title = this.t('modals.conflict.deleteFileFromMod', {
-            modName: mod.name,
-          });
-          deleteButton.setAttribute('aria-label', deleteButton.title);
-          deleteButton.addEventListener('click', (event) => {
-            event.stopPropagation();
-            this.deleteConflictFile(mod, conflict.filePath);
-          });
-          const deleteIcon = document.createElement('i');
-          deleteIcon.className = 'bi bi-trash3';
-          deleteButton.appendChild(deleteIcon);
           modItem.appendChild(selectLabel);
           modItem.appendChild(modWarningIcon);
           modItem.appendChild(modName);
-          modItem.appendChild(deleteButton);
           modsList.appendChild(modItem);
         });
         tdMods.appendChild(modsList);
@@ -747,7 +726,8 @@ export class ConflictModalManager {
       const listWrapper = document.createElement('div');
       listWrapper.className = 'conflict-list';
       listWrapper.appendChild(table);
-      container.appendChild(listWrapper);
+      filesDetails.appendChild(listWrapper);
+      container.appendChild(filesDetails);
     });
 
     modal.classList.remove('closing');
@@ -783,49 +763,35 @@ export class ConflictModalManager {
     }
   }
 
-  closeSlotChangeModal() {
-    const modal = document.querySelector<HTMLElement>('#conflict-slot-modal');
-    if (modal) {
-      modal.classList.add('closing');
-      setTimeout(() => {
-        modal.style.display = 'none';
-        modal.classList.remove('closing');
-      }, 300);
-    }
-    if (window.modalManager) {
-      window.modalManager.hideOverlay();
-    }
-    this.currentConflictFile = null;
-    this.currentConflictingMods = [];
-  }
+  async selectModForSlotChange(selectedMod: SimpleMod) {
+    this.closeConflictModal();
 
-  closeDisableModModal() {
-    const modal = document.querySelector<HTMLElement>(
-      '#conflict-disable-mod-modal',
+    const fullMod = window.modManager?.mods.find(
+      (mod) => mod.path === selectedMod.path,
     );
-    if (modal) {
-      modal.classList.add('closing');
-      setTimeout(() => {
-        modal.style.display = 'none';
-        modal.classList.remove('closing');
-      }, 300);
-    }
-    if (window.modalManager) {
-      window.modalManager.hideOverlay();
-    }
-  }
 
-  async selectModForSlotChange(selectedMod) {
-    this.closeSlotChangeModal();
-
-    if (!window.modManager || !window.modManager.operations) {
+    if (!window.modManager?.operations || !fullMod) {
       if (window.toastManager) {
         window.toastManager.error('toasts.cannotChangeSlot');
       }
       return;
     }
 
-    await window.modManager.operations.startChangeSlotsFlow(selectedMod);
+    await window.modManager.operations.startChangeSlotsFlow(fullMod);
+  }
+
+  async selectModForUninstall(selectedMod: SimpleMod) {
+    const fullMod = window.modManager?.mods.find(
+      (mod) => mod.path === selectedMod.path,
+    );
+
+    if (!window.modManager?.operations || !fullMod) {
+      window.toastManager?.error('toasts.cannotUninstallMod');
+      return;
+    }
+
+    this.closeConflictModal();
+    await window.modManager.operations.uninstallMod(fullMod);
   }
 
   _getModsMap() {
@@ -852,69 +818,7 @@ export class ConflictModalManager {
     return modsMap;
   }
 
-  _getDisableModCandidates(): DisableModCandidate[] {
-    const modsMap: Map<
-      string,
-      SimpleMod & {
-        conflictCount: number;
-        conflictsWith: Map<string, { name: string; path: string }>;
-      }
-    > = new Map();
-
-    window.modManager.conflictGroups.forEach((group) => {
-      group.conflicts.forEach((conflict) => {
-        conflict.mods.forEach((mod) => {
-          const fullMod = window.modManager.mods.find(
-            (candidate) => candidate.path === mod.path,
-          );
-
-          if (fullMod?.status === 'disabled') {
-            return;
-          }
-
-          let candidate = modsMap.get(mod.path);
-
-          if (!candidate) {
-            candidate = {
-              name: mod.name,
-              path: mod.path,
-              category: fullMod ? fullMod.category : null,
-              conflictCount: 0,
-              conflictsWith: new Map(),
-            };
-            modsMap.set(mod.path, candidate);
-          }
-
-          candidate.conflictCount += 1;
-
-          conflict.mods.forEach((otherMod) => {
-            if (otherMod.path === mod.path) {
-              return;
-            }
-
-            candidate.conflictsWith.set(otherMod.path, {
-              name: otherMod.name,
-              path: otherMod.path,
-            });
-          });
-        });
-      });
-    });
-
-    return Array.from(modsMap.values()).map((mod) => ({
-      name: mod.name,
-      path: mod.path,
-      category: mod.category,
-      conflictCount: mod.conflictCount,
-      conflictsWith: Array.from(mod.conflictsWith.values()).sort((a, b) =>
-        a.name.localeCompare(b.name),
-      ),
-    }));
-  }
-
   async selectModForDisable(selectedMod: SimpleMod) {
-    this.closeDisableModModal();
-
     if (!window.electronAPI?.toggleMod || !window.modManager?.modsPath) {
       window.toastManager?.error('toasts.cannotToggleModStatus');
       return;
@@ -969,162 +873,6 @@ export class ConflictModalManager {
       this.closeConflictModal();
       window.toastManager?.success('toasts.noConflictsDetected', 3000);
     }
-  }
-
-  openGlobalSlotChange() {
-    if (
-      !window.modManager ||
-      !window.modManager.conflictGroups ||
-      window.modManager.conflictGroups.length === 0
-    ) {
-      if (window.toastManager) {
-        window.toastManager.error('toasts.noConflictsDetected');
-      }
-      return;
-    }
-
-    const modal = document.querySelector<HTMLElement>('#conflict-slot-modal');
-    const container = document.querySelector<HTMLElement>(
-      '#conflict-mod-select-container',
-    );
-
-    if (!modal || !container) return;
-
-    const modsMap = this._getModsMap();
-    const uniqueMods = Array.from(modsMap.values());
-
-    if (uniqueMods.length === 0) {
-      if (window.toastManager) {
-        window.toastManager.error('toasts.noModsFoundInConflicts');
-      }
-      return;
-    }
-
-    container.replaceChildren();
-
-    uniqueMods.forEach((mod) => {
-      const selectItem = document.createElement('div');
-      selectItem.className = 'conflict-mod-select-item';
-      selectItem.addEventListener('click', () => {
-        this.selectModForSlotChange(mod);
-      });
-
-      const icon = document.createElement('i');
-      icon.className = 'bi bi-folder-fill';
-
-      const name = document.createElement('div');
-      name.className = 'conflict-mod-select-item-name';
-      name.textContent = mod.name;
-
-      selectItem.appendChild(icon);
-      selectItem.appendChild(name);
-      container.appendChild(selectItem);
-    });
-
-    this.closeConflictModal(true);
-
-    if (window.modalManager) {
-      window.modalManager.showOverlay();
-    }
-
-    setTimeout(() => {
-      modal.classList.remove('closing');
-      modal.style.display = 'block';
-
-      if (window.i18n && window.i18n.updateDOM) {
-        window.i18n.updateDOM();
-      }
-    }, 100);
-  }
-
-  openDisableModModal() {
-    if (
-      !window.modManager ||
-      !window.modManager.conflictGroups ||
-      window.modManager.conflictGroups.length === 0
-    ) {
-      if (window.toastManager) {
-        window.toastManager.error('toasts.noConflictsDetected');
-      }
-      return;
-    }
-
-    const modal = document.querySelector<HTMLElement>(
-      '#conflict-disable-mod-modal',
-    );
-    const container = document.querySelector<HTMLElement>(
-      '#conflict-disable-mod-select-container',
-    );
-
-    if (!modal || !container) return;
-
-    const uniqueMods = this._getDisableModCandidates();
-
-    if (uniqueMods.length === 0) {
-      if (window.toastManager) {
-        window.toastManager.error('toasts.noModsFoundInConflicts');
-      }
-      return;
-    }
-
-    container.replaceChildren();
-
-    uniqueMods.forEach((mod) => {
-      const selectItem = document.createElement('div');
-      selectItem.className = 'conflict-mod-select-item';
-      selectItem.addEventListener('click', () => {
-        this.selectModForDisable(mod);
-      });
-
-      const icon = document.createElement('i');
-      icon.className = 'bi bi-toggle-off';
-
-      const details = document.createElement('div');
-      details.className = 'conflict-mod-select-item-content';
-
-      const name = document.createElement('div');
-      name.className = 'conflict-mod-select-item-name';
-      name.textContent = mod.name;
-
-      const conflictsWithNames = mod.conflictsWith
-        .map((conflictingMod) => conflictingMod.name)
-        .join(', ');
-
-      const meta = document.createElement('div');
-      meta.className = 'conflict-mod-select-item-meta';
-      meta.textContent = [
-        this.t('modals.conflictDisable.conflictFiles', {
-          count: mod.conflictCount,
-          plural: mod.conflictCount > 1 ? 's' : '',
-        }),
-        this.t('modals.conflictDisable.conflictsWith', {
-          mods: conflictsWithNames,
-        }),
-      ].join(' • ');
-      meta.title = conflictsWithNames;
-
-      details.appendChild(name);
-      details.appendChild(meta);
-
-      selectItem.appendChild(icon);
-      selectItem.appendChild(details);
-      container.appendChild(selectItem);
-    });
-
-    this.closeConflictModal(true);
-
-    if (window.modalManager) {
-      window.modalManager.showOverlay();
-    }
-
-    setTimeout(() => {
-      modal.classList.remove('closing');
-      modal.style.display = 'block';
-
-      if (window.i18n && window.i18n.updateDOM) {
-        window.i18n.updateDOM();
-      }
-    }, 100);
   }
 
   openAutoSlotChangeModal() {
