@@ -626,19 +626,12 @@
           id="conflict-delete-selected-footer-btn"
           class="modal-btn conflict-delete-selected-footer-btn"
           onclick="window.conflictModalManager.deleteSelectedConflictFiles()"
-          disabled
+          hidden
         >
           <i class="bi bi-trash3"></i>
           <span data-i18n="modals.conflict.deleteSelectedFiles"
             >Delete selected</span
           >
-        </button>
-        <button
-          class="modal-btn conflict-change-slot-footer-btn"
-          onclick="window.conflictModalManager.openGlobalSlotChange()"
-        >
-          <i class="bi bi-arrow-repeat"></i>
-          <span data-i18n="modals.conflict.changeSlot">Change Slot</span>
         </button>
         <button
           class="modal-btn conflict-auto-slot-footer-btn"
@@ -650,98 +643,11 @@
           >
         </button>
         <button
-          class="modal-btn conflict-disable-mod-footer-btn"
-          onclick="window.conflictModalManager.openDisableModModal()"
-        >
-          <i class="bi bi-toggle-off"></i>
-          <span data-i18n="modals.conflict.disableMod">Disable Mod</span>
-        </button>
-        <button
           class="modal-btn modal-btn-cancel"
           onclick="window.conflictModalManager.closeConflictModal()"
         >
           <i class="bi bi-x-lg"></i>
           <span data-i18n="modals.close">Close</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Conflict Disable Mod Modal -->
-    <div
-      id="conflict-disable-mod-modal"
-      class="modal modal-conflict"
-      style="display: none"
-    >
-      <div class="modal-header conflict-modal-header">
-        <div class="conflict-header-left">
-          <i class="bi bi-toggle-off"></i>
-          <h3 data-i18n="modals.conflictDisable.title">
-            Disable Conflicting Mod
-          </h3>
-        </div>
-        <button
-          class="modal-close"
-          onclick="window.conflictModalManager.closeDisableModModal()"
-        >
-          <i class="bi bi-x-lg"></i>
-        </button>
-      </div>
-      <div class="modal-body">
-        <p class="modal-hint" data-i18n="modals.conflictDisable.hint">
-          Select a mod to disable:
-        </p>
-        <div
-          id="conflict-disable-mod-select-container"
-          class="conflict-mod-select"
-        ></div>
-      </div>
-      <div class="modal-footer">
-        <button
-          class="modal-btn modal-btn-cancel"
-          onclick="window.conflictModalManager.closeDisableModModal()"
-        >
-          <i class="bi bi-x-lg"></i>
-          <span data-i18n="common.cancel">Cancel</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Conflict Slot Change Modal -->
-    <div
-      id="conflict-slot-modal"
-      class="modal modal-large"
-      style="display: none"
-    >
-      <div class="modal-header">
-        <h3>
-          <i class="bi bi-grid-3x3-gap"></i>
-          <span data-i18n="modals.conflictSlot.title"
-            >Change Slot for Conflicting Mod</span
-          >
-        </h3>
-        <button
-          class="modal-close"
-          onclick="window.conflictModalManager.closeSlotChangeModal()"
-        >
-          <i class="bi bi-x-lg"></i>
-        </button>
-      </div>
-      <div class="modal-body">
-        <p class="modal-hint" data-i18n="modals.conflictSlot.hint">
-          Select a mod to change its slot:
-        </p>
-        <div
-          id="conflict-mod-select-container"
-          class="conflict-mod-select"
-        ></div>
-      </div>
-      <div class="modal-footer">
-        <button
-          class="modal-btn modal-btn-cancel"
-          onclick="window.conflictModalManager.closeSlotChangeModal()"
-          data-i18n="common.cancel"
-        >
-          Cancel
         </button>
       </div>
     </div>
