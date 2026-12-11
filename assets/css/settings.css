@@ -1800,3 +1800,7 @@ body.no-animations .mod-status-indicator.mod-active {
 #secondary-mods-folder-section[hidden] {
   display: none;
 }
+
+body:not(.reset-store-visible) #reset-store-section {
+  display: none;
+}

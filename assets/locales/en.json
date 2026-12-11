@@ -1021,6 +1021,7 @@
     "testError": "Error",
     "testWarning": "Warning",
     "testInfo": "Info",
+    "testProgress": "Progress",
     "spamToasts": "Spam Toasts",
     "spamToastsDesc": "Send 5 toasts rapidly to test stacking",
     "seeConfigJson": "See config.json",
@@ -1133,6 +1134,20 @@
       "reinstallArcropolisMessage": "Reinstall every ARCropolis file, not just the plugin?",
       "reinstallArcropolisHint": "Your ARCropolis settings in ultimate/arcropolis will be replaced by the default ones.",
       "reinstallArcropolisConfirm": "Reinstall all"
+    },
+    "archiveChoice": {
+      "title": "Choose what to install",
+      "intro": "“{{name}}” contains more than one thing. Pick what to install.",
+      "introUnnamed": "This download contains more than one thing. Pick what to install.",
+      "kindUnknown": "Not recognized as a mod",
+      "kindSd": "Goes to the root of the SD card",
+      "kindUltimate": "Goes to the ultimate folder",
+      "baseOption": "Default version",
+      "showInfo": "View info.toml",
+      "hideInfo": "Hide info.toml",
+      "ignoredTitle": "These files will not be installed:",
+      "unplacedTitle": "MOSAIC does not know where these go, so they will not be installed:",
+      "install": "Install"
     },
     "deletePlugin": {
       "title": "Delete Plugin",

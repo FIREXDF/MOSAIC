@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import type { IpcRendererEvent } from 'electron';
 
 import { FileHandlers } from './ipc/handlers/file-handlers';
 import { ModHandlers } from './ipc/handlers/mod-handlers';
@@ -25,7 +26,10 @@ import { WindowHandlers } from './ipc/handlers/window-handlers';
 import { DiscordHandlers } from './ipc/handlers/discord-handlers';
 import { AnalyticsHandlers } from './ipc/handlers/analytics-handlers';
 import { ProtocolHandlerEvents } from './protocol/protocol-handler';
-import type { ModWarningRequest } from './mod-utils/mod-warnings';
+import type {
+  ArchiveChoiceRequest,
+  ModWarningRequest,
+} from './mod-utils/mod-warnings';
 import { MainEvents } from './main';
 import { AnimationEvents } from './animations/animation-handler';
 import { UpdateEvents } from './auto-updater';
@@ -126,6 +130,11 @@ const electronAPI = {
   respondModWarning: invokeModHandler('respond-mod-warning'),
   onModWarningRequest: (callback: (data: ModWarningRequest) => void) =>
     ipcRenderer.on('mod-warning-request', (event, data) => callback(data)),
+  respondModArchiveChoice: invokeModHandler('respond-mod-archive-choice'),
+  onModArchiveChoiceRequest: (callback: (data: ArchiveChoiceRequest) => void) =>
+    ipcRenderer.on('mod-archive-choice-request', (event, data) =>
+      callback(data),
+    ),
   toggleMod: invokeModHandler('toggle-mod'),
   applyModBatchState: invokeModHandler('apply-mod-batch-state'),
   ensureModsFolderAvailable: invokeModHandler('ensure-mods-folder-available'),
@@ -199,6 +208,17 @@ const electronAPI = {
   selectCustomFile: invokeFileHandler('select-custom-file'),
   readCustomFile: invokeFileHandler('read-custom-file'),
   clearTempFiles: invokeSystemHandler('clear-temp-files'),
+  onClearTempFilesProgress: (
+    callback: (progress: { done: number; total: number }) => void,
+  ) => {
+    const listener = (
+      event: IpcRendererEvent,
+      progress: { done: number; total: number },
+    ) => callback(progress);
+    ipcRenderer.on('clear-temp-files-progress', listener);
+    return () =>
+      ipcRenderer.removeListener('clear-temp-files-progress', listener);
+  },
   confirmProtocolInstall: invokeProtocolHandler('confirm-protocol-install'),
   cancelProtocolInstall: invokeProtocolHandler('cancel-protocol-install'),
   fetchGameBananaPreview: invokeProtocolHandler('fetch-gamebanana-preview'),

@@ -294,11 +294,19 @@ class SettingsMaintenanceSection {
       btn.style.opacity = '0.6';
     }
 
-    try {
-      if (window.toastManager) {
-        window.toastManager.info('toasts.clearingTempFiles');
-      }
+    const progressToast = window.toastManager?.show(
+      'info',
+      'toasts.clearingTempFiles',
+      0,
+      {},
+      { progress: true },
+    );
+    const stopProgress = window.electronAPI.onClearTempFilesProgress(
+      ({ done, total }) =>
+        window.toastManager?.setProgress(progressToast, done / total),
+    );
 
+    try {
       const result = await window.electronAPI.clearTempFiles();
 
       if (result.success) {
@@ -319,6 +327,8 @@ class SettingsMaintenanceSection {
         });
       }
     } finally {
+      stopProgress();
+      window.toastManager?.hide(progressToast);
       if (btn) {
         btn.disabled = false;
         btn.style.opacity = '1';

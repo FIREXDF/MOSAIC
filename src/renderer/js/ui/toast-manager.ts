@@ -85,8 +85,11 @@ class ToastManager {
     message,
     duration = 3000,
     params = {},
-    options: { actionButton?: { text: string; onClick?: () => void } } = {},
-  ) {
+    options: {
+      actionButton?: { text: string; onClick?: () => void };
+      progress?: boolean;
+    } = {},
+  ): HTMLElement | undefined {
     if (!this.container) {
       this.setupContainer();
       if (!this.container) {
@@ -128,6 +131,7 @@ class ToastManager {
 
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}`;
+    if (options.progress) toast.classList.add('toast-progress');
     toast.style.setProperty('--toast-duration', `${duration}ms`);
 
     let icon = '';
@@ -168,6 +172,23 @@ ${actionButtonHtml}
     }
     this.toasts.unshift(toast);
 
+    if (options.progress) {
+      const message = toast.querySelector<HTMLElement>('.toast-message')!;
+      const percent = document.createElement('span');
+      percent.className = 'toast-progress-percent';
+      percent.textContent = '0%';
+      const track = document.createElement('span');
+      track.className = 'toast-progress-track';
+      track.setAttribute('role', 'progressbar');
+      track.setAttribute('aria-valuemin', '0');
+      track.setAttribute('aria-valuemax', '100');
+      track.setAttribute('aria-valuenow', '0');
+      const fill = document.createElement('span');
+      fill.className = 'toast-progress-fill';
+      track.appendChild(fill);
+      message.append(percent, track);
+    }
+
     const closeBtn = toast.querySelector<HTMLElement>('.toast-close');
     closeBtn!.addEventListener('click', () => this.hide(toast));
 
@@ -189,6 +210,7 @@ ${actionButtonHtml}
     let pauseStart = 0;
 
     const startAutoHide = () => {
+      if (options.progress) return;
       autoHideTimeout = setTimeout(() => {
         this.hide(toast);
       }, remainingTime);
@@ -221,6 +243,19 @@ ${actionButtonHtml}
     });
 
     startAutoHide();
+    return toast;
+  }
+
+  setProgress(toast: HTMLElement | undefined, ratio: number) {
+    if (!toast) return;
+    const clamped = Math.min(Math.max(ratio, 0), 1);
+    const percent = String(Math.round(clamped * 100));
+    toast.style.setProperty('--toast-progress', String(clamped));
+    const label = toast.querySelector('.toast-progress-percent');
+    if (label) label.textContent = `${percent}%`;
+    toast
+      .querySelector('.toast-progress-track')
+      ?.setAttribute('aria-valuenow', percent);
   }
 
   hide(toast) {

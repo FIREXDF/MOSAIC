@@ -296,54 +296,91 @@ const SystemHandlers = {
     totalSize: string;
   }> => {
     try {
-      const tempPath = PATHS.tempDir();
-      const foldersToClean = TEMP_FOLDERS;
+      const roots = TEMP_FOLDERS.map((name) =>
+        path.join(PATHS.tempDir(), name),
+      ).filter((folderPath) => fs.existsSync(folderPath));
 
-      let deletedFiles = 0;
+      const files: string[] = [];
       let deletedFolders = 0;
       let totalSize = 0;
 
-      for (const folderName of foldersToClean) {
-        const folderPath = path.join(tempPath, folderName);
+      const inParallel = async (
+        items: string[],
+        run: (item: string) => Promise<void>,
+      ) => {
+        let next = 0;
+        await Promise.all(
+          Array.from({ length: 32 }, async () => {
+            while (next < items.length) await run(items[next++]);
+          }),
+        );
+      };
 
-        if (fs.existsSync(folderPath)) {
-          const calculateSize = (dirPath) => {
-            let size = 0;
-            try {
-              const items = fs.readdirSync(dirPath);
-              for (const item of items) {
-                const itemPath = path.join(dirPath, item);
-                const stats = fs.statSync(itemPath);
-                if (stats.isDirectory()) {
-                  size += calculateSize(itemPath);
-                  deletedFolders++;
-                } else {
-                  size += stats.size;
-                  deletedFiles++;
-                }
-              }
-            } catch (err) {
-              console.warn('Error calculating size:', err);
+      const pendingDirs = [...roots];
+      while (pendingDirs.length) {
+        const dirPath = pendingDirs.pop()!;
+        try {
+          for (const entry of await fs.promises.readdir(dirPath, {
+            withFileTypes: true,
+          })) {
+            const entryPath = path.join(dirPath, entry.name);
+            if (entry.isDirectory()) {
+              deletedFolders++;
+              pendingDirs.push(entryPath);
+            } else {
+              files.push(entryPath);
             }
-            return size;
-          };
-
-          totalSize += calculateSize(folderPath);
-
-          try {
-            fs.rmSync(folderPath, { recursive: true, force: true });
-            console.log(`Cleaned temporary folder: ${folderPath}`);
-          } catch (err) {
-            console.warn(`Failed to delete ${folderPath}:`, err.message);
           }
+        } catch (err) {
+          console.warn('Error calculating size:', err);
         }
+      }
+
+      await inParallel(files, async (file) => {
+        totalSize += await fs.promises
+          .lstat(file)
+          .then((stats) => stats.size)
+          .catch(() => 0);
+      });
+
+      const sender = common.event.sender;
+      const total = files.length + roots.length;
+      let done = 0;
+      let lastSent = 0;
+      const step = () => {
+        done++;
+        const now = Date.now();
+        if ((now - lastSent < 50 && done < total) || sender.isDestroyed()) {
+          return;
+        }
+        lastSent = now;
+        sender.send('clear-temp-files-progress', { done, total });
+      };
+
+      await inParallel(files, async (file) => {
+        await fs.promises
+          .rm(file, { force: true })
+          .catch((err) =>
+            console.warn(`Failed to delete ${file}:`, err.message),
+          );
+        step();
+      });
+
+      for (const folderPath of roots) {
+        try {
+          await fs.promises.rm(folderPath, { recursive: true, force: true });
+          console.log(`Cleaned temporary folder: ${folderPath}`);
+        } catch (err) {
+          console.warn(`Failed to delete ${folderPath}:`, err.message);
+        }
+        step();
       }
 
       const sizeMB = (totalSize / (1024 * 1024)).toFixed(2);
 
       return {
         success: true,
-        deletedFiles,
+        deletedFiles: files.length,
         deletedFolders,
         totalSize: sizeMB,
       };
