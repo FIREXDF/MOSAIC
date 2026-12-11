@@ -30,6 +30,14 @@ window.addEventListener('unhandledrejection', (event) => {
 });
 
 document
+  .querySelector<HTMLElement>('.titlebar')!
+  .classList.toggle(
+    'titlebar-mac',
+    window.electronAPI?.platform === 'darwin' ||
+      localStorage.getItem('devMacTitlebar') === '1',
+  );
+
+document
   .querySelector<HTMLElement>('.minimize')!
   .addEventListener('click', () => {
     if (window.electronAPI) {

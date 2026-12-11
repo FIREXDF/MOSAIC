@@ -155,6 +155,7 @@ const electronAPI = {
   installOneSlotEffects: invokePluginHandler('install-one-slot-effects'),
   getPluginRepoMapping: invokePluginHandler('get-plugin-repo-mapping'),
   setPluginRepoMapping: invokePluginHandler('set-plugin-repo-mapping'),
+  platform: process.platform,
   getAppVersion: invokeAppHandler('get-app-version'),
   exportDebugReport: invokeAppHandler('export-debug-report'),
   relaunchApp: invokeAppHandler('relaunch-app'),
