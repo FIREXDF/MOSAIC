@@ -125,6 +125,8 @@ export class SlotChanger {
     const colorNums = new Map<number, number>();
     const prcxmlParams = new Map<number, Map<string, string>>();
     const msgNameEntries: string[] = [];
+    const touchedIndexes = new Set<number>();
+    const touchedFighters = new Set<string>();
     let fighterIndexes: Map<string, number> | undefined;
     let handledSupportFiles = false;
 
@@ -136,6 +138,21 @@ export class SlotChanger {
       const fighterAssignments = slotAssignments.get(fighterName);
 
       if (!fighterAssignments) continue;
+
+      const fighterNames: Record<string, CustomData> = {};
+      if (!isItem && generateSupportFiles) {
+        const existingNames = await this.readExistingCustomNames(
+          modPath,
+          fighterName,
+          Array.from(fighterAssignments.keys()),
+        );
+        for (const [sourceSlot, targetSlot] of fighterAssignments) {
+          if (existingNames[sourceSlot]) {
+            fighterNames[targetSlot] = existingNames[sourceSlot];
+          }
+        }
+      }
+      Object.assign(fighterNames, slotCustomNames);
 
       const finalSlots = Array.from(fighterAssignments.values());
 
@@ -311,72 +328,74 @@ export class SlotChanger {
         -1,
         ...numberedSlots.map((slot) => parseInt(slot.replace('c', ''))),
       );
-      const hasCustomNames = Object.keys(slotCustomNames).length > 0;
 
-      if (maxSlotNum > 7 || hasCustomNames) {
-        try {
-          fighterIndexes ??= await this.readFighterIndexes();
+      touchedFighters.add(fighterName);
 
-          const fighterIndex = fighterIndexes.get(
-            this.getPrcxmlName(fighterName),
+      try {
+        fighterIndexes ??= await this.readFighterIndexes();
+
+        const fighterIndex = fighterIndexes.get(
+          this.getPrcxmlName(fighterName),
+        );
+
+        if (fighterIndex === undefined) {
+          throw new Error(
+            `Fighter name "${fighterName}" not found in names.data`,
           );
-
-          if (fighterIndex === undefined) {
-            throw new Error(
-              `Fighter name "${fighterName}" not found in names.data`,
-            );
-          }
-
-          if (maxSlotNum > 7) {
-            for (const groupName of this.getPrcxmlGroup(fighterName)) {
-              const groupIndex = fighterIndexes.get(groupName);
-              if (groupIndex === undefined) continue;
-
-              colorNums.set(
-                groupIndex,
-                Math.max(colorNums.get(groupIndex) ?? 0, maxSlotNum + 1),
-              );
-            }
-          }
-
-          for (const slot of numberedSlots) {
-            const slotNum = parseInt(slot.replace('c', ''));
-            const customAnnouncer = slotCustomNames[slot]?.announcer || '';
-
-            if (slotNum <= 7 && !customAnnouncer) continue;
-
-            const nxyIndex = hasCustomNames ? slotNum + 8 : 0;
-            const params = prcxmlParams.get(fighterIndex) || new Map();
-
-            params.set(
-              `n${String(slotNum).padStart(2, '0')}_index`,
-              `<byte hash="n${String(slotNum).padStart(2, '0')}_index">${nxyIndex}</byte>`,
-            );
-
-            if (customAnnouncer) {
-              const label = `characall_label_c${String(nxyIndex).padStart(2, '0')}`;
-              params.set(
-                label,
-                `<hash40 hash="${label}">${customAnnouncer}</hash40>`,
-              );
-            }
-
-            prcxmlParams.set(fighterIndex, params);
-          }
-        } catch (error) {
-          console.error('Error editing ui_chara_db.prcxml:', error);
-          throw new Error(`Error editing ui_chara_db.prcxml: ${error.message}`);
         }
 
-        msgNameEntries.push(
-          ...SlotChanger.buildMsgNameEntries(
-            fighterName,
-            numberedSlots,
-            slotCustomNames,
-            defaultCustomNames,
-          ),
-        );
+        touchedIndexes.add(fighterIndex);
+        for (const groupName of this.getPrcxmlGroup(fighterName)) {
+          const groupIndex = fighterIndexes.get(groupName);
+          if (groupIndex === undefined) continue;
+
+          touchedIndexes.add(groupIndex);
+          if (maxSlotNum > 7) {
+            colorNums.set(
+              groupIndex,
+              Math.max(colorNums.get(groupIndex) ?? 0, maxSlotNum + 1),
+            );
+          }
+        }
+
+        for (const slot of numberedSlots) {
+          const slotNum = parseInt(slot.replace('c', ''));
+          const customAnnouncer = fighterNames[slot]?.announcer || '';
+          const hasCustomName = this.hasCustomName(fighterNames[slot]);
+
+          if (slotNum <= 7 && !hasCustomName) continue;
+
+          const nxyIndex = hasCustomName ? slotNum + 8 : 0;
+          const params = prcxmlParams.get(fighterIndex) || new Map();
+
+          params.set(
+            `n${String(slotNum).padStart(2, '0')}_index`,
+            `<byte hash="n${String(slotNum).padStart(2, '0')}_index">${nxyIndex}</byte>`,
+          );
+
+          if (customAnnouncer) {
+            const label = `characall_label_c${String(nxyIndex).padStart(2, '0')}`;
+            params.set(
+              label,
+              `<hash40 hash="${label}">${customAnnouncer}</hash40>`,
+            );
+          }
+
+          prcxmlParams.set(fighterIndex, params);
+        }
+      } catch (error) {
+        console.error('Error editing ui_chara_db.prcxml:', error);
+        throw new Error(`Error editing ui_chara_db.prcxml: ${error.message}`);
       }
+
+      msgNameEntries.push(
+        ...SlotChanger.buildMsgNameEntries(
+          fighterName,
+          numberedSlots,
+          fighterNames,
+          defaultCustomNames,
+        ),
+      );
 
       // UI assets can use a shared character id whose gameplay data is split
       // across multiple vanilla fighter roots (ice_climber => popo + nana).
@@ -398,11 +417,13 @@ export class SlotChanger {
     }
 
     if (handledSupportFiles) {
-      await this.writeUiCharaDb(modPath, colorNums, prcxmlParams);
-
-      if (msgNameEntries.length > 0) {
-        await this.writeMsgName(modPath, msgNameEntries);
-      }
+      await this.writeUiCharaDb(
+        modPath,
+        touchedIndexes,
+        colorNums,
+        prcxmlParams,
+      );
+      await this.writeMsgName(modPath, touchedFighters, msgNameEntries);
     }
 
     let hasGeneratedConfig = false;
@@ -471,68 +492,131 @@ export class SlotChanger {
     return indexes;
   }
 
-  private static async writeUiCharaDb(
-    modPath: string,
-    colorNums: Map<number, number>,
-    prcxmlParams: Map<number, Map<string, string>>,
-  ) {
-    const indexes = new Set([...colorNums.keys(), ...prcxmlParams.keys()]);
+  private static hasCustomName(names?: CustomData): boolean {
+    return Boolean(
+      names?.cspName || names?.vsName || names?.boxingRing || names?.announcer,
+    );
+  }
 
-    if (indexes.size === 0) {
-      console.log(
-        'Deleting ui_chara_db.prcxml as no slots above c07 and no custom names provided',
-      );
-      await ModFileOperations.deleteModFile(
-        modPath,
-        'ui/param/database/ui_chara_db.prcxml',
-      );
+  private static async readModFileIfExists(
+    filePath: string,
+  ): Promise<string | null> {
+    if (!(await ModFileOperations.fileExists(filePath))) return null;
+    return (await ModFileOperations.readModFile(filePath))
+      .replace(/^﻿/, '')
+      .replace(/encoding="utf-16"/i, 'encoding="utf-16"');
+  }
+
+  private static async writeOrDeleteModFile(
+    modPath: string,
+    relativePath: string,
+    content: string | null,
+  ) {
+    if (content === null) {
+      if (await ModFileOperations.fileExists(`${modPath}/${relativePath}`)) {
+        await ModFileOperations.deleteModFile(modPath, relativePath);
+      }
       return;
     }
 
-    let prcXmlContent = await ModFileOperations.readModFile(
+    const outputDir = path.dirname(`${modPath}/${relativePath}`);
+    if (!(await ModFileOperations.fileExists(outputDir))) {
+      await ModFileOperations.createDirectory(outputDir);
+    }
+    await ModFileOperations.writeModFile(`${modPath}/${relativePath}`, content);
+  }
+
+  private static async writeUiCharaDb(
+    modPath: string,
+    touchedIndexes: Set<number>,
+    colorNums: Map<number, number>,
+    prcxmlParams: Map<number, Map<string, string>>,
+  ) {
+    const relativePath = 'ui/param/database/ui_chara_db.prcxml';
+    const entryPattern = (index: number) =>
+      new RegExp(
+        `<struct index="${index}">[\\s\\S]*?</struct>|<hash40 index="${index}">\\s*dummy\\s*</hash40>`,
+      );
+    const template = await ModFileOperations.readModFile(
       path.join(PATHS.dataDir(), 'ui_chara_db.prcxml'),
     );
+    const existing = await this.readModFileIfExists(
+      `${modPath}/${relativePath}`,
+    );
+    let content =
+      existing &&
+      [...touchedIndexes].every((index) => entryPattern(index).test(existing))
+        ? existing
+        : template;
 
-    for (const index of indexes) {
+    for (const index of touchedIndexes) {
       const colorNum = colorNums.get(index);
+      const keptParams = (
+        content.match(
+          new RegExp(`<struct index="${index}">([\\s\\S]*?)</struct>`),
+        )?.[1] ?? ''
+      )
+        .replace(
+          /<byte hash="(?:color_num|n\d+_index)">[^<]*<\/byte>|<hash40 hash="characall_label_c(?:0?[89]|[1-9]\d+)">[^<]*<\/hash40>/g,
+          '',
+        )
+        .trim();
       const structParams = [
+        ...(keptParams ? [keptParams] : []),
         ...(colorNum ? [`<byte hash="color_num">${colorNum}</byte>`] : []),
         ...(prcxmlParams.get(index)?.values() || []),
       ];
 
-      prcXmlContent = prcXmlContent.replace(
-        new RegExp(`<hash40 index="${index}">dummy<\\/hash40>`, 'g'),
-        `<struct index="${index}">${structParams.join('')}</struct>`,
+      content = content.replace(
+        entryPattern(index),
+        structParams.length > 0
+          ? `<struct index="${index}">${structParams.join('')}</struct>`
+          : `<hash40 index="${index}">dummy</hash40>`,
       );
     }
 
-    const outputDir = `${modPath}/ui/param/database`;
-    if (!(await ModFileOperations.fileExists(outputDir))) {
-      await ModFileOperations.createDirectory(outputDir);
-    }
-
-    await ModFileOperations.writeModFile(
-      `${outputDir}/ui_chara_db.prcxml`,
-      prcXmlContent,
+    await this.writeOrDeleteModFile(
+      modPath,
+      relativePath,
+      /<struct index=/.test(content) ? content : null,
     );
   }
 
-  private static async writeMsgName(modPath: string, xmlEntries: string[]) {
-    const xmlContent = [
-      '<?xml version="1.0" encoding="utf-8"?>',
-      '<xmsbt>',
-      ...xmlEntries,
-      '</xmsbt>',
-    ].join('\n');
+  private static async writeMsgName(
+    modPath: string,
+    touchedFighters: Set<string>,
+    xmlEntries: string[],
+  ) {
+    const relativePath = 'ui/message/msg_name.xmsbt';
+    const existing = await this.readModFileIfExists(
+      `${modPath}/${relativePath}`,
+    );
+    let content =
+      existing?.includes('</xmsbt>') === true
+        ? existing
+        : '<?xml version="1.0" encoding="utf-8"?>\n<xmsbt>\n</xmsbt>';
 
-    const outputDir = `${modPath}/ui/message`;
-    if (!(await ModFileOperations.fileExists(outputDir))) {
-      await ModFileOperations.createDirectory(outputDir);
+    for (const fighterName of touchedFighters) {
+      content = content.replace(
+        new RegExp(
+          `\\s*<entry label="nam_(?:chr[012]|stage_name)_(?:0?[89]|[1-9]\\d+)_${fighterName}">[\\s\\S]*?</entry>`,
+          'g',
+        ),
+        '',
+      );
     }
 
-    await ModFileOperations.writeModFile(
-      `${outputDir}/msg_name.xmsbt`,
-      xmlContent,
+    if (xmlEntries.length > 0) {
+      content = content.replace(
+        '</xmsbt>',
+        `${xmlEntries.join('\n')}\n</xmsbt>`,
+      );
+    }
+
+    await this.writeOrDeleteModFile(
+      modPath,
+      relativePath,
+      /<entry\b/.test(content) ? content : null,
     );
   }
 
@@ -737,37 +821,19 @@ export class SlotChanger {
     for (const slot of slots) {
       const slotNum = parseInt(slot.replace('c', ''));
 
-      if (
-        (slotNum <= 7 && !slotCustomNames[slot]) ||
-        (!slotCustomNames[slot]?.cspName &&
-          !slotCustomNames[slot]?.vsName &&
-          !slotCustomNames[slot]?.boxingRing)
-      ) {
+      const custom = slotCustomNames[slot];
+
+      if (!this.hasCustomName(custom)) {
         continue;
       }
 
       const names = {
-        cspName:
-          (slotCustomNames &&
-            slotCustomNames[slot] &&
-            slotCustomNames[slot].cspName) ||
-          (defaultCustomNames &&
-            defaultCustomNames[slot] &&
-            defaultCustomNames[slot].cspName),
+        cspName: custom.cspName || defaultCustomNames?.cspName,
         vsName:
-          (slotCustomNames &&
-            slotCustomNames[slot] &&
-            slotCustomNames[slot].vsName) ||
-          (defaultCustomNames &&
-            defaultCustomNames[slot] &&
-            defaultCustomNames[slot].vsName),
-        boxingRing:
-          (slotCustomNames &&
-            slotCustomNames[slot] &&
-            slotCustomNames[slot].boxingRing) ||
-          (defaultCustomNames &&
-            defaultCustomNames[slot] &&
-            defaultCustomNames[slot].boxingRing),
+          custom.vsName ||
+          custom.cspName?.toUpperCase() ||
+          defaultCustomNames?.vsName,
+        boxingRing: custom.boxingRing || defaultCustomNames?.boxingRing,
       };
 
       // Calculate the label index to match ui_chara_db.prcxml nXY_index value
@@ -822,8 +888,7 @@ export class SlotChanger {
     modPath: string,
     fighterName: string,
     slots: string[],
-  ) {
-    const customNames = {};
+  ): Promise<Record<string, CustomData>> {
     const parser = new XMLParser({
       ignoreAttributes: false,
       attributeNamePrefix: '@_',
@@ -831,188 +896,74 @@ export class SlotChanger {
       parseAttributeValue: true,
       trimValues: true,
     });
+    const asArray = (value: unknown): any[] =>
+      value === undefined ? [] : Array.isArray(value) ? value : [value];
+    const parseModFile = async (relativePath: string) => {
+      try {
+        const content = await this.readModFileIfExists(
+          `${modPath}/${relativePath}`,
+        );
+        return content === null ? null : parser.parse(content);
+      } catch (error) {
+        console.error(`[readExistingCustomNames] ${relativePath}:`, error);
+        return null;
+      }
+    };
 
-    try {
-      const slotToLabelIndex = {};
-      const prcxmlPath = `${modPath}/ui/param/database/ui_chara_db.prcxml`;
+    const fighterIndex = (await this.readFighterIndexes()).get(
+      this.getPrcxmlName(fighterName),
+    );
+    const prcxml = await parseModFile('ui/param/database/ui_chara_db.prcxml');
+    const fighterStruct = asArray(prcxml?.struct?.list?.struct).find(
+      (struct) => struct?.['@_index'] === fighterIndex,
+    );
+    const prcValue = (tag: string, hash: string) =>
+      asArray(fighterStruct?.[tag]).find(
+        (entry) => entry?.['@_hash'] === hash,
+      )?.['#text'];
 
-      if (await ModFileOperations.fileExists(prcxmlPath)) {
-        const prcxmlContent = await ModFileOperations.readModFile(prcxmlPath);
-
-        try {
-          const prcxmlData = parser.parse(prcxmlContent);
-
-          const structs = prcxmlData?.struct || [];
-          const structArray = Array.isArray(structs) ? structs : [structs];
-
-          for (const slot of slots) {
-            const slotNum = parseInt(slot.replace('c', ''));
-
-            let nxyIndexValue: number | null = null;
-
-            for (const struct of structArray) {
-              if (!struct || !struct.byte) continue;
-
-              const bytes = Array.isArray(struct.byte)
-                ? struct.byte
-                : [struct.byte];
-
-              let nxyByte = bytes.find(
-                (b) => b?.['@_hash'] === `n${slotNum}_index`,
-              );
-
-              if (!nxyByte) {
-                nxyByte = bytes.find(
-                  (b) =>
-                    b?.['@_hash'] ===
-                    `n${String(slotNum).padStart(2, '0')}_index`,
-                );
-              }
-
-              if (nxyByte && nxyByte['#text'] !== undefined) {
-                nxyIndexValue = parseInt(nxyByte['#text']);
-                break;
-              }
-            }
-
-            if (nxyIndexValue !== null) {
-              slotToLabelIndex[slot] = nxyIndexValue;
-            } else {
-              slotToLabelIndex[slot] = slotNum + 8;
-            }
-          }
-        } catch (parseError) {
-          console.error(
-            '[readExistingCustomNames] Error parsing prcxml:',
-            parseError,
-          );
-          for (const slot of slots) {
-            const slotNum = parseInt(slot.replace('c', ''));
-            slotToLabelIndex[slot] = slotNum + 8;
-          }
-        }
-      } else {
-        for (const slot of slots) {
-          const slotNum = parseInt(slot.replace('c', ''));
-          slotToLabelIndex[slot] = slotNum + 8;
+    const msgName = await parseModFile('ui/message/msg_name.xmsbt');
+    const entries = asArray(msgName?.xmsbt?.entry);
+    const msgText = (kind: string, labelIndex: number) => {
+      for (const index of [String(labelIndex).padStart(2, '0'), labelIndex]) {
+        const entry = entries.find(
+          (e) => e?.['@_label'] === `nam_${kind}_${index}_${fighterName}`,
+        );
+        if (entry?.text !== undefined && entry.text !== '') {
+          return String(entry.text).replace(/\n/g, '\\n');
         }
       }
+      return '';
+    };
 
-      const msgNamePath = `${modPath}/ui/message/msg_name.xmsbt`;
+    const customNames: Record<string, CustomData> = {};
+    for (const slot of slots) {
+      if (!SLOT_PATTERN.test(slot)) continue;
 
-      if (await ModFileOperations.fileExists(msgNamePath)) {
-        const msgContent = await ModFileOperations.readModFile(msgNamePath);
+      const slotNum = parseInt(slot.slice(1));
+      const padded = String(slotNum).padStart(2, '0');
+      const nxyIndex =
+        prcValue('byte', `n${padded}_index`) ??
+        prcValue('byte', `n${slotNum}_index`);
+      const labelIndex =
+        nxyIndex !== undefined ? Number(nxyIndex) : slotNum + 8;
+      if (!(labelIndex >= 8)) continue;
 
-        try {
-          const msgData = parser.parse(msgContent);
+      const names: CustomData = {
+        cspName: msgText('chr1', labelIndex),
+        vsName: msgText('chr2', labelIndex),
+        boxingRing: msgText('stage_name', labelIndex),
+        announcer: String(
+          prcValue(
+            'hash40',
+            `characall_label_c${String(labelIndex).padStart(2, '0')}`,
+          ) ?? '',
+        ),
+      };
 
-          const entries = msgData?.xmsbt?.entry || [];
-          const entryArray = Array.isArray(entries) ? entries : [entries];
-
-          for (const slot of slots) {
-            const labelIndexRaw = slotToLabelIndex[slot];
-            const labelIndexPadded = String(labelIndexRaw).padStart(2, '0');
-            const labelIndexUnpadded = String(labelIndexRaw);
-
-            const cspEntry = entryArray.find(
-              (e) =>
-                e?.['@_label'] ===
-                  `nam_chr1_${labelIndexPadded}_${fighterName}` ||
-                e?.['@_label'] ===
-                  `nam_chr1_${labelIndexUnpadded}_${fighterName}`,
-            );
-
-            const vsEntry = entryArray.find(
-              (e) =>
-                e?.['@_label'] ===
-                  `nam_chr2_${labelIndexPadded}_${fighterName}` ||
-                e?.['@_label'] ===
-                  `nam_chr2_${labelIndexUnpadded}_${fighterName}`,
-            );
-
-            const boxingEntry = entryArray.find(
-              (e) =>
-                e?.['@_label'] ===
-                  `nam_stage_name_${labelIndexPadded}_${fighterName}` ||
-                e?.['@_label'] ===
-                  `nam_stage_name_${labelIndexUnpadded}_${fighterName}`,
-            );
-
-            const cspText = (cspEntry?.text || '').replace(/\n/g, '\\n');
-            const vsText = (vsEntry?.text || '').replace(/\n/g, '\\n');
-            const boxingText = (boxingEntry?.text || '').replace(/\n/g, '\\n');
-
-            if (cspText || vsText || boxingText) {
-              customNames[slot] = {
-                cspName: cspText,
-                vsName: vsText,
-                boxingRing: boxingText,
-                announcer: '',
-              };
-            }
-          }
-        } catch (parseError) {
-          console.error(
-            '[readExistingCustomNames] Error parsing msg_name.xmsbt:',
-            parseError,
-          );
-        }
+      if (this.hasCustomName(names)) {
+        customNames[slot] = names;
       }
-
-      if (await ModFileOperations.fileExists(prcxmlPath)) {
-        const prcxmlContent = await ModFileOperations.readModFile(prcxmlPath);
-
-        try {
-          const prcxmlData = parser.parse(prcxmlContent);
-
-          const structs = prcxmlData?.struct || [];
-          const structArray = Array.isArray(structs) ? structs : [structs];
-
-          for (const slot of slots) {
-            const labelIndex = slotToLabelIndex[slot];
-            const labelPadded = String(labelIndex).padStart(2, '0');
-
-            let announcerText = '';
-
-            for (const struct of structArray) {
-              if (!struct || !struct.hash40) continue;
-
-              const hash40s = Array.isArray(struct.hash40)
-                ? struct.hash40
-                : [struct.hash40];
-
-              const announcerElement = hash40s.find(
-                (h) => h?.['@_hash'] === `characall_label_c${labelPadded}`,
-              );
-
-              if (announcerElement && announcerElement['#text']) {
-                announcerText = announcerElement['#text'];
-                break;
-              }
-            }
-
-            if (announcerText) {
-              if (!customNames[slot]) {
-                customNames[slot] = {
-                  cspName: '',
-                  vsName: '',
-                  boxingRing: '',
-                  announcer: '',
-                };
-              }
-
-              customNames[slot].announcer = announcerText;
-            }
-          }
-        } catch (parseError) {
-          console.error(
-            '[readExistingCustomNames] Error parsing prcxml for announcer:',
-            parseError,
-          );
-        }
-      }
-    } catch (error) {
-      console.error('[readExistingCustomNames] Error:', error);
     }
 
     return customNames;
