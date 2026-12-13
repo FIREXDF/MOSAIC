@@ -589,6 +589,8 @@
     "developer": "Developer Options",
     "showModHashs": "Show Mod Hashs",
     "showModHashsHint": "Show the mod's hash below its name.",
+    "macTitlebar": "macOS title bar",
+    "macTitlebarHint": "Preview the macOS title bar on this computer.",
     "fakeVersion": "Fake App Version",
     "fakeVersionPlaceholder": "e.g. 3.0.0",
     "fakeVersionHint": "Override the current app version to test the update system. LEAVE EMPTY to use real version.",

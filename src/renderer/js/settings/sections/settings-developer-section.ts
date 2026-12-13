@@ -51,6 +51,22 @@ class SettingsDeveloperSection {
       });
     }
 
+    const macTitlebarToggle = document.querySelector<HTMLInputElement>(
+      '#developer-mac-titlebar',
+    );
+    if (macTitlebarToggle) {
+      const titlebar = document.querySelector<HTMLElement>('.titlebar')!;
+      macTitlebarToggle.checked = titlebar.classList.contains('titlebar-mac');
+      macTitlebarToggle.disabled = window.electronAPI?.platform === 'darwin';
+      macTitlebarToggle.addEventListener('change', () => {
+        localStorage.setItem(
+          'devMacTitlebar',
+          macTitlebarToggle.checked ? '1' : '0',
+        );
+        titlebar.classList.toggle('titlebar-mac', macTitlebarToggle.checked);
+      });
+    }
+
     const fakeVersionInput = document.querySelector<HTMLInputElement>(
       '#fake-version-input',
     );
