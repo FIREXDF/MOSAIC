@@ -57,6 +57,23 @@ export function initPosthog(): void {
   }
 }
 
+export function identifyUser(): void {
+  if (!posthogClient || !isAnalyticsEnabled()) return;
+
+  try {
+    posthogClient.identify({
+      distinctId,
+      properties: {
+        app_name: 'MOSAIC',
+        app_version: app.getVersion(),
+        platform: process.platform,
+      },
+    });
+  } catch (error) {
+    console.error('[PostHog] Identify failed:', error);
+  }
+}
+
 export interface HardwareReport {
   app_version: string;
   os: string;
