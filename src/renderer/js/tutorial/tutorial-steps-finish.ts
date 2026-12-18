@@ -68,36 +68,12 @@ function createTutorialFinishSteps(ctx: TutorialStepContext): TutorialStep[] {
         let hasPluginsPath = false;
         let pathsSetByMosaic = false;
 
-        const confirmPathChange = (): Promise<boolean> =>
-          new Promise((resolve) => {
-            const overlay = document.createElement('div');
-            overlay.style.cssText =
-              'position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 10000;';
-            overlay.innerHTML = `
-<div class="tutorial-path-dialog">
-    <div class="tutorial-path-dialog-header">
-        <i class="bi bi-exclamation-triangle-fill tutorial-icon-warning"></i>
-        <strong class="tutorial-text-white-md">Change this path?</strong>
-    </div>
-    <p class="tutorial-path-dialog-text">
-        MOSAIC installed ARCropolis and already set these paths for you. If you change them, your mods and plugins may not load in game. Only change them if you know what you are doing.
-    </p>
-    <div class="tutorial-path-dialog-actions">
-        <button data-action="cancel" class="tutorial-path-dialog-keep">Keep current path</button>
-        <button data-action="confirm" class="tutorial-path-dialog-change">Change anyway</button>
-    </div>
-</div>`;
-            const close = (result: boolean) => {
-              overlay.remove();
-              resolve(result);
-            };
-            overlay.addEventListener('click', (e) => {
-              const action = (e.target as HTMLElement).dataset.action;
-              if (action === 'confirm') close(true);
-              else if (action === 'cancel' || e.target === overlay)
-                close(false);
-            });
-            document.body.appendChild(overlay);
+        const confirmPathChange = () =>
+          tutorialConfirm({
+            title: 'Change this path?',
+            text: 'MOSAIC installed ARCropolis and already set these paths for you. If you change them, your mods and plugins may not load in game. Only change them if you know what you are doing.',
+            cancel: 'Keep current path',
+            confirm: 'Change anyway',
           });
 
         const updateNextButton = () => {

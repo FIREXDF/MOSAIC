@@ -1,3 +1,44 @@
+function tutorialConfirm(texts: {
+  title: string;
+  text: string;
+  cancel: string;
+  confirm: string;
+}): Promise<boolean> {
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.style.cssText =
+      'position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 10000;';
+    overlay.innerHTML = `
+<div class="tutorial-path-dialog" role="dialog" aria-modal="true">
+    <div class="tutorial-path-dialog-header">
+        <i class="bi bi-exclamation-triangle-fill tutorial-icon-warning"></i>
+        <strong class="tutorial-text-white-md">${escapeHtml(texts.title)}</strong>
+    </div>
+    <p class="tutorial-path-dialog-text">${escapeHtml(texts.text)}</p>
+    <div class="tutorial-path-dialog-actions">
+        <button data-action="cancel" class="tutorial-path-dialog-keep">${escapeHtml(texts.cancel)}</button>
+        <button data-action="confirm" class="tutorial-path-dialog-change">${escapeHtml(texts.confirm)}</button>
+    </div>
+</div>`;
+    const close = (result: boolean) => {
+      document.removeEventListener('keydown', onKey);
+      overlay.remove();
+      resolve(result);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close(false);
+    };
+    overlay.addEventListener('click', (e) => {
+      const action = (e.target as HTMLElement).dataset.action;
+      if (action === 'confirm') close(true);
+      else if (action === 'cancel' || e.target === overlay) close(false);
+    });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(overlay);
+    overlay.querySelector<HTMLElement>('[data-action="cancel"]')?.focus();
+  });
+}
+
 function createTutorialIntroSteps(ctx: TutorialStepContext): TutorialStep[] {
   return [
     {

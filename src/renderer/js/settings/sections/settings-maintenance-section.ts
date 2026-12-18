@@ -49,11 +49,7 @@ class SettingsMaintenanceSection {
 
   showNsfwDebugReportWarning() {
     const message = this.manager.translate('settings.debugReportNsfwWarning');
-    if (!window.modalManager?.showCustomModal) {
-      window.alert(message);
-      return;
-    }
-    window.modalManager.showCustomModal({
+    window.modalManager?.showCustomModal?.({
       id: 'debug-report-nsfw-modal',
       title: this.manager.translate('settings.debugReportNsfwTitle'),
       body: `<p>${message}</p>`,

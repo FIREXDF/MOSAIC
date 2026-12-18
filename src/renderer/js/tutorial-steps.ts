@@ -1224,10 +1224,14 @@ ${step.content}
     }
   }
 
-  function skipTutorial() {
-    if (confirm('Are you sure you want to skip the tutorial?')) {
-      void closeTutorial('skip');
-    }
+  async function skipTutorial() {
+    const skip = await tutorialConfirm({
+      title: 'Skip the tutorial?',
+      text: 'MOSAIC may not find your mods and plugins until you set your paths in Settings.',
+      cancel: 'Keep going',
+      confirm: 'Skip',
+    });
+    if (skip) void closeTutorial('skip');
   }
 
   setTimeout(() => {
@@ -1293,7 +1297,7 @@ ${step.content}
         <div style="height:1px;background:#333;margin:4px 0;"></div>
         <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 0;">
           <span style="font-size:10px;color:#666;">Step <span id="dv-si">${currentStep}/${steps.length - 1}</span></span>
-          <span id="dv-go" style="font-size:10px;color:#ff3c3c;cursor:pointer;text-decoration:underline;">goto</span>
+          <select id="dv-go" style="${ss}">${steps.map((s, i) => `<option value="${i}"${i === currentStep ? ' selected' : ''}>${i}: ${escapeHtml(s.title)}</option>`).join('')}</select>
         </div>
         <div style="display:flex;align-items:center;justify-content:center;padding:6px 0 0 0;">
           <button id="dv-restart" style="width:100%;background:#ff3c3c22;border:1px solid #ff3c3c66;color:#fff;padding:4px;border-radius:4px;font-size:10px;font-family:monospace;cursor:pointer;transition:background 0.2s;">Restart Tutorial</button>
@@ -1348,19 +1352,12 @@ ${step.content}
     [hw, emu, arc, sd, fail, enf].forEach((el) =>
       el.addEventListener('change', upd),
     );
-    p.querySelector('#dv-go')!.addEventListener('click', () => {
-      const v = prompt(
-        `Step (0-${steps.length - 1}):\n${steps.map((s, i) => `${i}: ${s.title}`).join('\n')}`,
-      );
-      if (v !== null) {
-        const idx = parseInt(v);
-        if (!isNaN(idx) && idx >= 0 && idx < steps.length) {
-          currentStep = idx;
-          renderProgressDots().then(() => renderStep(currentStep));
-          const si = p.querySelector('#dv-si');
-          if (si) si.textContent = `${currentStep}/${steps.length - 1}`;
-        }
-      }
+    const goSelect = p.querySelector('#dv-go') as HTMLSelectElement;
+    goSelect.addEventListener('change', () => {
+      currentStep = Number(goSelect.value);
+      renderProgressDots().then(() => renderStep(currentStep));
+      const si = p.querySelector('#dv-si');
+      if (si) si.textContent = `${currentStep}/${steps.length - 1}`;
     });
     const restartBtn = p.querySelector('#dv-restart') as HTMLButtonElement;
     restartBtn.addEventListener(

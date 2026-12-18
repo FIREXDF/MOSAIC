@@ -431,11 +431,7 @@ ${
         this.refreshPlugins();
       } else if (result.error) {
         console.error('Error adding plugin:', result.error);
-        if (window.toastManager) {
-          window.toastManager.error(`Failed to add plugin: ${result.error}`);
-        } else if (typeof alert !== 'undefined') {
-          alert(`Error: ${result.error}`);
-        }
+        window.toastManager?.error(`Failed to add plugin: ${result.error}`);
       }
     } catch (error) {
       console.error('Error adding plugin:', error);
@@ -480,11 +476,7 @@ ${
         if (pluginElement) {
           pluginElement.classList.remove('plugin-toggling');
         }
-        if (window.toastManager) {
-          window.toastManager.error(`Failed to toggle plugin: ${result.error}`);
-        } else if (typeof alert !== 'undefined') {
-          alert(`Error: ${result.error}`);
-        }
+        window.toastManager?.error(`Failed to toggle plugin: ${result.error}`);
       }
     } catch (error) {
       console.error('Error toggling plugin:', error);
@@ -498,16 +490,9 @@ ${
     const plugin = this.plugins.find((p) => p.id === pluginId);
     if (!plugin) return;
 
-    if (window.modalManager) {
-      window.modalManager.openDeletePluginModal(plugin, async () => {
-        await this.executeDeletePlugin(plugin);
-      });
-    } else {
-      if (!confirm(`Are you sure you want to delete "${plugin.name}"?`)) {
-        return;
-      }
+    window.modalManager.openDeletePluginModal(plugin, async () => {
       await this.executeDeletePlugin(plugin);
-    }
+    });
   }
 
   async restorePlugin(pluginId: string) {
@@ -580,17 +565,7 @@ ${
         if (pluginElement) {
           pluginElement.classList.remove('plugin-deleting');
         }
-        if (window.toastManager) {
-          window.toastManager.error(`Failed to delete plugin: ${result.error}`);
-        } else if (window.modalManager) {
-          window.modalManager.showAlert(
-            'error',
-            'Error',
-            `Failed to delete plugin: ${result.error}`,
-          );
-        } else if (typeof alert !== 'undefined') {
-          alert(`Error: ${result.error}`);
-        }
+        window.toastManager?.error(`Failed to delete plugin: ${result.error}`);
       }
     } catch (error) {
       console.error('Error deleting plugin:', error);

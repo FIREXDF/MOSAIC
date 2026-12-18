@@ -1181,11 +1181,7 @@ ${subItemsHtml}
     }
 
     if (!window.electronAPI || !window.electronAPI.sendModsToSwitch) {
-      if (window.toastManager) {
-        window.toastManager.error('toasts.ftpNotAvailable');
-      } else {
-        alert('FTP functionality not available');
-      }
+      window.toastManager?.error('toasts.ftpNotAvailable');
       console.error('Electron API sendModsToSwitch not available');
       return;
     }
@@ -1277,13 +1273,9 @@ ${subItemsHtml}
           type: 'none',
         });
         window.statusBarManager?.refreshStandardStatus?.();
-        if (window.toastManager) {
-          window.toastManager.error('toasts.failedToSendMods', 3000, {
-            error: result.error || 'Unknown error',
-          });
-        } else {
-          alert(`Failed to send mods: ${result.error || 'Unknown error'}`);
-        }
+        window.toastManager?.error('toasts.failedToSendMods', 3000, {
+          error: result.error || 'Unknown error',
+        });
       }
     } catch (error) {
       console.error('Error sending mods to Switch:', error);
@@ -1299,13 +1291,9 @@ ${subItemsHtml}
       window.appSoundManager?.stop('loading');
       window.statusBarManager?.downloads.updateExtendedBar?.({ type: 'none' });
       window.statusBarManager?.refreshStandardStatus?.();
-      if (window.toastManager) {
-        window.toastManager.error('toasts.failedToSendMods', 3000, {
-          error: error.message,
-        });
-      } else {
-        alert(`Error: ${error.message}`);
-      }
+      window.toastManager?.error('toasts.failedToSendMods', 3000, {
+        error: error.message,
+      });
     }
 
     if (window.statusBarManager && this.switchTransfer) {
