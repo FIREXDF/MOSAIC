@@ -108,19 +108,19 @@ class ModOperations {
           const result = await window.electronAPI.renameMod(mod.path, newName);
 
           if (result.success) {
-            const oldName = mod.path!.split(/[\\/]/).pop()!;
+            const oldName = mod.path.split(/[\\/]/).pop()!;
             window.toastManager?.success(
               'toasts.modRenamed',
               6000,
               { name: newName },
               this.undoButton(async () => {
-                const undo = await window.electronAPI.renameMod(
+                const reverted = await window.electronAPI.renameMod(
                   result.newPath,
                   oldName,
                 );
-                if (!undo.success) {
+                if (!reverted.success) {
                   window.toastManager?.error('toasts.failedToRenameMod', 4000, {
-                    error: undo.error,
+                    error: reverted.error,
                   });
                 }
                 await this.modManager.fetchMods();
