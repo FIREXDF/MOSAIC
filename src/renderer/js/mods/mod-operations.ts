@@ -7,6 +7,30 @@ class ModOperations {
     this.modManager = modManager;
   }
 
+  undoButton(undo: () => Promise<void>) {
+    return {
+      actionButton: {
+        text: window.i18n?.t?.('common.undo') ?? 'Undo',
+        onClick: () => void undo(),
+      },
+    };
+  }
+
+  async revertToggle(paths: string[]) {
+    const modsPath = this.modManager.modsPath;
+    if (!modsPath) return;
+    const results = await Promise.all(
+      paths.map((modPath) => window.electronAPI.toggleMod(modPath, modsPath)),
+    );
+    const failed = results.find((result) => !result.success);
+    if (failed) {
+      window.toastManager?.error('toasts.failedToToggleMod', 4000, {
+        error: failed.error,
+      });
+    }
+    await this.modManager.fetchMods();
+  }
+
   getUniqueMods(mods: Mod[]) {
     return mods.filter(
       (mod, index, allMods) =>
@@ -84,11 +108,24 @@ class ModOperations {
           const result = await window.electronAPI.renameMod(mod.path, newName);
 
           if (result.success) {
-            if (window.toastManager) {
-              window.toastManager.success('toasts.modRenamed', 3000, {
-                name: newName,
-              });
-            }
+            const oldName = mod.path!.split(/[\\/]/).pop()!;
+            window.toastManager?.success(
+              'toasts.modRenamed',
+              6000,
+              { name: newName },
+              this.undoButton(async () => {
+                const undo = await window.electronAPI.renameMod(
+                  result.newPath,
+                  oldName,
+                );
+                if (!undo.success) {
+                  window.toastManager?.error('toasts.failedToRenameMod', 4000, {
+                    error: undo.error,
+                  });
+                }
+                await this.modManager.fetchMods();
+              }),
+            );
 
             this.modManager.fetchMods();
           } else {
@@ -122,11 +159,12 @@ class ModOperations {
       );
 
       if (result.success) {
-        if (window.toastManager) {
-          window.toastManager.success(
-            result.isNowActive ? 'toasts.modEnabled' : 'toasts.modDisabled',
-          );
-        }
+        window.toastManager?.success(
+          result.isNowActive ? 'toasts.modEnabled' : 'toasts.modDisabled',
+          6000,
+          {},
+          this.undoButton(() => this.revertToggle([result.newPath])),
+        );
 
         this.modManager.fetchMods();
       } else {
@@ -184,6 +222,7 @@ class ModOperations {
     }
 
     const failedMods: Array<{ mod: Mod; error: string }> = [];
+    const toggledPaths: string[] = [];
     let successCount = 0;
     let inUseCount = 0;
     const toggleConcurrency = Math.min(
@@ -199,6 +238,7 @@ class ModOperations {
 
         if (result.success) {
           successCount++;
+          toggledPaths.push(result.newPath);
         } else {
           if (result.code === 'MOD_IN_USE') {
             inUseCount++;
@@ -211,20 +251,27 @@ class ModOperations {
       },
     );
 
+    const undo = this.undoButton(() => this.revertToggle(toggledPaths));
     if (successCount > 0 && failedMods.length === 0) {
       window.toastManager?.success(
         nextStatus === 'active' ? 'toasts.modsEnabled' : 'toasts.modsDisabled',
-        3000,
+        6000,
         {
           count: uniqueMods.length,
           plural: uniqueMods.length > 1 ? 's' : '',
         },
+        undo,
       );
     } else if (successCount > 0) {
-      window.toastManager?.warning('toasts.modsToggledPartial', 4000, {
-        success: successCount,
-        error: failedMods.length,
-      });
+      window.toastManager?.warning(
+        'toasts.modsToggledPartial',
+        6000,
+        {
+          success: successCount,
+          error: failedMods.length,
+        },
+        undo,
+      );
     } else if (failedMods.length > 0) {
       const allInUse = inUseCount > 0 && inUseCount === failedMods.length;
       window.toastManager?.error(

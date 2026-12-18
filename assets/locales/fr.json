@@ -1384,6 +1384,7 @@
     "close": "Fermer"
   },
   "common": {
+    "undo": "Annuler",
     "experimental": "Expérimental",
     "yes": "Oui",
     "no": "Non",
