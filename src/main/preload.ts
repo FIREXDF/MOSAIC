@@ -412,6 +412,14 @@ const tutorialAPI = {
   selectDrive: invokeTutorialHandler('select-drive'),
   joinPath: invokeTutorialHandler('join-path'),
   getTempDir: invokeTutorialHandler('get-temp-dir'),
+  updatePlugin: invokePluginHandler('update-plugin'),
+  setPluginRepoMapping: invokePluginHandler('set-plugin-repo-mapping'),
+  installOneSlotEffects: invokePluginHandler('install-one-slot-effects'),
+  inspectCskCollectionArchive: invokePluginHandler(
+    'inspect-csk-collection-archive',
+  ),
+  installCskCollection: invokePluginHandler('install-csk-collection'),
+  fetchGameBananaFiles: invokeProtocolHandler('fetch-gamebanana-files'),
   exportDebugReport: invokeTutorialHandler('export-tutorial-debug-report'),
   openUrl: invokeSystemHandler('open-url'),
 
