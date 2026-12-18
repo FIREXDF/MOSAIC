@@ -36,10 +36,24 @@ class ToastManager {
     }
   }
 
-  translateMessage(message, params = {}) {
+  friendlyError(error) {
+    const code = String(error).match(
+      /\b(ENOENT|EACCES|EPERM|EBUSY|ENOSPC|EROFS|ETIMEDOUT|ECONNREFUSED|ECONNRESET|EHOSTUNREACH|ENOTFOUND)\b/,
+    )?.[1];
+    if (!code || !window.i18n?.t) return error;
+    const key = `toasts.systemErrors.${code}`;
+    const text = window.i18n.t(key);
+    return text === key ? error : text;
+  }
+
+  translateMessage(message, params: Record<string, any> = {}) {
     if (!message) return '';
 
-    if (message.startsWith('toasts.')) {
+    if (params?.error) {
+      params = { ...params, error: this.friendlyError(params.error) };
+    }
+
+    if (/^[a-z]\w*(\.\w+)+$/.test(message)) {
       if (window.i18n && window.i18n.t) {
         let translated = window.i18n.t(message, params);
         return translated || message;

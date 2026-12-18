@@ -1040,7 +1040,7 @@ ${
 
     try {
       if (window.toastManager) {
-        window.toastManager.info('Checking for plugin updates...');
+        window.toastManager.info('toasts.checkingForPluginUpdates');
       }
 
       const result = await window.electronAPI.checkPluginUpdates();
@@ -1061,27 +1061,30 @@ ${
               .map((u) => u.pluginName)
               .join(', ');
             if (window.toastManager) {
-              window.toastManager.info(
-                `${updatesAvailable.length} plugin(s) have updates available: ${pluginNames}`,
-              );
+              window.toastManager.info('toasts.pluginUpdatesAvailable', 3000, {
+                count: updatesAvailable.length,
+                pluginNames,
+              });
             }
           }
         } else {
           if (window.toastManager) {
-            window.toastManager.success('All plugins are up to date');
+            window.toastManager.success('toasts.allPluginsAreUpToDate');
           }
         }
       } else {
         if (window.toastManager) {
-          window.toastManager.error(
-            `Failed to check updates: ${result.error || 'Unknown error'}`,
-          );
+          window.toastManager.error('toasts.failedToCheckUpdates', 3000, {
+            error: result.error || 'Unknown error',
+          });
         }
       }
     } catch (error) {
       console.error('Error checking for updates:', error);
       if (window.toastManager) {
-        window.toastManager.error(`Error checking updates: ${error.message}`);
+        window.toastManager.error('toasts.errorCheckingUpdates', 3000, {
+          error: error.message,
+        });
       }
     } finally {
       if (checkBtn) {
@@ -1105,7 +1108,9 @@ ${
 
     try {
       if (window.toastManager) {
-        window.toastManager.info(`Updating ${pluginName}...`);
+        window.toastManager.info('toasts.pluginUpdating', 3000, {
+          name: pluginName,
+        });
       }
 
       const result = await window.electronAPI.updatePlugin(
@@ -1118,7 +1123,9 @@ ${
 
       if (result.success) {
         if (window.toastManager) {
-          window.toastManager.success(`${pluginName} updated`);
+          window.toastManager.success('toasts.pluginUpdated', 3000, {
+            name: pluginName,
+          });
         }
         setTimeout(() => {
           this.refreshPlugins();
@@ -1127,15 +1134,18 @@ ${
       }
 
       if (window.toastManager) {
-        window.toastManager.error(
-          `Failed to update ${pluginName}: ${result.error}`,
-        );
+        window.toastManager.error('toasts.failedToUpdatePlugin', 3000, {
+          name: pluginName,
+          error: result.error,
+        });
       }
       return false;
     } catch (error) {
       console.error('Error updating plugin:', error);
       if (window.toastManager) {
-        window.toastManager.error(`Error updating plugin: ${error.message}`);
+        window.toastManager.error('toasts.errorUpdatingPlugin', 3000, {
+          error: error.message,
+        });
       }
       return false;
     }
@@ -1179,7 +1189,7 @@ ${
                 }, 50);
 
                 if (window.toastManager) {
-                  window.toastManager.success('Automatic updates enabled');
+                  window.toastManager.success('toasts.automaticUpdatesEnabled');
                 }
                 return true; // Keep overlay open for marketplace
               },
@@ -1226,14 +1236,14 @@ ${
       contentsDir === pluginsPath ||
       !/01006a800016e000$/i.test(contentsDir)
     ) {
-      window.toastManager?.error(
-        'Plugins folder must be atmosphere/contents/01006A800016E000/romfs/skyline/plugins to switch the loader',
-      );
+      window.toastManager?.error('toasts.loaderNeedsAtmospherePluginsFolder');
       return false;
     }
 
     try {
-      window.toastManager?.info(`Installing ${targetName}...`);
+      window.toastManager?.info('toasts.pluginInstalling', 3000, {
+        name: targetName,
+      });
       const api = window.electronAPI;
       let release = selected;
       if (!release) {
@@ -1262,15 +1272,17 @@ ${
         throw new Error('error' in extract ? extract.error : 'Install failed');
       await api.store.set('pluginLoader', target);
       await api.store.set('pluginLoaderVersion', release.version);
-      window.toastManager?.success(
-        `${targetName} ${release.version} installed`,
-      );
+      window.toastManager?.success('toasts.pluginVersionInstalled', 3000, {
+        name: targetName,
+        version: release.version,
+      });
       return true;
     } catch (error) {
       console.error('[PluginManager] Loader switch failed:', error);
-      window.toastManager?.error(
-        `Failed to install ${targetName}: ${error.message}`,
-      );
+      window.toastManager?.error('toasts.failedToInstallPlugin', 3000, {
+        name: targetName,
+        error: error.message,
+      });
       return false;
     }
   }

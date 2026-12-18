@@ -449,7 +449,9 @@ class CustomizationManager {
     } catch (error) {
       console.error('Error loading custom CSS file:', error);
       if (window.toastManager) {
-        window.toastManager.error(`Failed to load CSS: ${error.message}`);
+        window.toastManager.error('toasts.failedToLoadCss', 3000, {
+          error: error.message,
+        });
       }
       throw error;
     }
@@ -497,7 +499,9 @@ class CustomizationManager {
         error,
       );
       if (window.toastManager) {
-        window.toastManager.error(`Failed to load JS: ${error.message}`);
+        window.toastManager.error('toasts.failedToLoadJs', 3000, {
+          error: error.message,
+        });
       }
       throw error;
     }
@@ -718,9 +722,9 @@ class CustomizationManager {
       console.error('Error loading custom CSS:', error);
 
       if (window.toastManager) {
-        window.toastManager.error(
-          `Failed to load custom CSS: ${error.message}`,
-        );
+        window.toastManager.error('toasts.customCssLoadFailed', 3000, {
+          error: error.message,
+        });
       }
 
       await window.electronAPI.store.delete('customCssPath');
@@ -859,9 +863,7 @@ class CustomizationManager {
 
   async reloadCustomJs() {
     if (window.toastManager) {
-      window.toastManager.info(
-        'Please restart the application to reload custom JavaScript',
-      );
+      window.toastManager.info('toasts.restartToReloadCustomJs');
     }
   }
 

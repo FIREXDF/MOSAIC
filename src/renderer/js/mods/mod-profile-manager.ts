@@ -200,7 +200,9 @@ class ModProfileManager {
     this.activeProfileId = profile.id;
     await this.saveProfiles();
     this.render();
-    window.toastManager?.success(`Profile "${profile.name}" created`);
+    window.toastManager?.success('toasts.profileCreated', 3000, {
+      name: profile.name,
+    });
     return profile;
   }
 
@@ -216,7 +218,9 @@ class ModProfileManager {
 
     await this.saveProfiles();
     this.render();
-    window.toastManager?.success(`Profile "${profile.name}" updated`);
+    window.toastManager?.success('toasts.profileUpdated', 3000, {
+      name: profile.name,
+    });
   }
 
   async deleteProfile(profile: ModProfile | null) {
@@ -233,7 +237,9 @@ class ModProfileManager {
     this.activeProfileId = null;
     await this.saveProfiles();
     this.render();
-    window.toastManager?.success(`Profile "${profile.name}" deleted`);
+    window.toastManager?.success('toasts.profileDeleted', 3000, {
+      name: profile.name,
+    });
   }
 
   async applyProfile(profile: ModProfile | null) {
@@ -259,12 +265,14 @@ class ModProfileManager {
 
       this.activeProfileId = profile.id;
       await this.saveProfiles();
-      window.toastManager?.success(`Profile "${profile.name}" applied`);
+      window.toastManager?.success('toasts.profileApplied', 3000, {
+        name: profile.name,
+      });
     } catch (error) {
       console.error('[ModProfileManager] Failed to apply profile:', error);
-      window.toastManager?.error(
-        `Failed to apply profile: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      window.toastManager?.error('toasts.failedToApplyProfile', 3000, {
+        error: error instanceof Error ? error.message : String(error),
+      });
     } finally {
       this.isApplying = false;
       this.render();

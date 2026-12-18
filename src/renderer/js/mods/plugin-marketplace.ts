@@ -150,7 +150,7 @@ class PluginMarketplace {
 
     if (!window.settingsManager) {
       if (window.toastManager) {
-        window.toastManager.error('Settings manager not available');
+        window.toastManager.error('toasts.settingsManagerNotAvailable');
       }
       return false;
     }
@@ -158,7 +158,7 @@ class PluginMarketplace {
     const pluginsPath = window.settingsManager.getPluginsPath();
     if (!pluginsPath) {
       if (window.toastManager) {
-        window.toastManager.error('Plugins folder not configured');
+        window.toastManager.error('toasts.pluginsFolderNotConfigured');
       }
       return false;
     }
@@ -179,7 +179,9 @@ class PluginMarketplace {
 
     try {
       if (window.toastManager) {
-        window.toastManager.info(`Downloading ${pluginName}...`);
+        window.toastManager.info('toasts.pluginDownloading', 3000, {
+          name: pluginName,
+        });
       }
 
       const result = await window.electronAPI.updatePlugin(
@@ -198,7 +200,9 @@ class PluginMarketplace {
 
         if (window.toastManager) {
           window.toastManager.success(
-            `${pluginName} installed and configured successfully`,
+            'toasts.pluginInstalledAndConfigured',
+            3000,
+            { name: pluginName },
           );
         }
 
@@ -211,15 +215,18 @@ class PluginMarketplace {
       }
 
       if (window.toastManager) {
-        window.toastManager.error(
-          `Failed to install ${pluginName}: ${result.error}`,
-        );
+        window.toastManager.error('toasts.failedToInstallPlugin', 3000, {
+          name: pluginName,
+          error: result.error,
+        });
       }
       return false;
     } catch (error) {
       console.error('Error installing plugin:', error);
       if (window.toastManager) {
-        window.toastManager.error(`Error installing plugin: ${error.message}`);
+        window.toastManager.error('toasts.errorInstallingPlugin', 3000, {
+          error: error.message,
+        });
       }
       return false;
     }

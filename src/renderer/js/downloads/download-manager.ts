@@ -823,7 +823,7 @@ ${subItemsHtml}
 
     if (!mod) {
       if (window.toastManager) {
-        window.toastManager.warning('Mod not found in your library');
+        window.toastManager.warning('toasts.modNotFoundInYourLibrary');
       }
       return;
     }
