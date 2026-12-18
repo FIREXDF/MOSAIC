@@ -66,6 +66,7 @@ class ModManager {
   searchQuery: string;
   categoryFilter: string;
   characterFilter = '';
+  pendingUninstallPaths = new Set<string>();
   loadingCharacterFilter = false;
   sortOrder: ModSortOrder;
   renderedModIds: Set<string>;
@@ -444,7 +445,7 @@ class ModManager {
       });
     }
 
-    return allMods;
+    return allMods.filter((mod) => !this.pendingUninstallPaths.has(mod.path));
   }
 
   async refreshModsFromState(
