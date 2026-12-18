@@ -431,7 +431,9 @@ ${
         this.refreshPlugins();
       } else if (result.error) {
         console.error('Error adding plugin:', result.error);
-        window.toastManager?.error(`Failed to add plugin: ${result.error}`);
+        window.toastManager?.error('toasts.failedToAddPlugin', 4000, {
+          error: result.error,
+        });
       }
     } catch (error) {
       console.error('Error adding plugin:', error);
@@ -464,7 +466,7 @@ ${
         const wasActive = plugin.status === 'active';
         if (window.toastManager) {
           window.toastManager.success(
-            wasActive ? 'Plugin disabled' : 'Plugin enabled',
+            wasActive ? 'toasts.pluginDisabled' : 'toasts.pluginEnabled',
           );
         }
 
@@ -476,7 +478,9 @@ ${
         if (pluginElement) {
           pluginElement.classList.remove('plugin-toggling');
         }
-        window.toastManager?.error(`Failed to toggle plugin: ${result.error}`);
+        window.toastManager?.error('toasts.failedToTogglePlugin', 4000, {
+          error: result.error,
+        });
       }
     } catch (error) {
       console.error('Error toggling plugin:', error);
@@ -554,9 +558,9 @@ ${
       if (result.success) {
         setTimeout(() => {
           if (window.toastManager) {
-            window.toastManager.success(
-              `Plugin "${plugin.name}" has been deleted`,
-            );
+            window.toastManager.success('toasts.pluginDeleted', 3000, {
+              name: plugin.name,
+            });
           }
           this.refreshPlugins();
         }, 300);
@@ -565,7 +569,9 @@ ${
         if (pluginElement) {
           pluginElement.classList.remove('plugin-deleting');
         }
-        window.toastManager?.error(`Failed to delete plugin: ${result.error}`);
+        window.toastManager?.error('toasts.failedToDeletePlugin', 4000, {
+          error: result.error,
+        });
       }
     } catch (error) {
       console.error('Error deleting plugin:', error);
