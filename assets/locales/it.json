@@ -1,23 +1,23 @@
 {
   "app": {
-    "title": "",
-    "version": "",
-    "ready": "",
-    "beta": "",
-    "alpha": ""
+    "title": "MOSAIC",
+    "version": "4.0.0",
+    "ready": "Pronto",
+    "beta": "Beta",
+    "alpha": "Alfa"
   },
   "titlebar": {
-    "minimize": "",
-    "maximize": "",
-    "close": ""
+    "minimize": "Riduci",
+    "maximize": "Massimizza",
+    "close": "Chiudi"
   },
   "sidebar": {
-    "tools": "",
-    "plugins": "",
-    "developer": "",
-    "characters": "",
-    "downloads": "",
-    "gamebanana": "",
+    "tools": "Mods",
+    "plugins": "Plugins",
+    "developer": "Sviluppatore",
+    "characters": "Personaggi",
+    "downloads": "Scaricamenti",
+    "gamebanana": "GameBanana",
     "settings": "",
     "fightplanner": "",
     "news": ""
