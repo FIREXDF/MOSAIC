@@ -7,6 +7,30 @@ class ModOperations {
     this.modManager = modManager;
   }
 
+  undoButton(undo: () => Promise<void>) {
+    return {
+      actionButton: {
+        text: window.i18n?.t?.('common.undo') ?? 'Undo',
+        onClick: () => void undo(),
+      },
+    };
+  }
+
+  async revertToggle(paths: string[]) {
+    const modsPath = this.modManager.modsPath;
+    if (!modsPath) return;
+    const results = await Promise.all(
+      paths.map((modPath) => window.electronAPI.toggleMod(modPath, modsPath)),
+    );
+    const failed = results.find((result) => !result.success);
+    if (failed) {
+      window.toastManager?.error('toasts.failedToToggleMod', 4000, {
+        error: failed.error,
+      });
+    }
+    await this.modManager.fetchMods();
+  }
+
   getUniqueMods(mods: Mod[]) {
     return mods.filter(
       (mod, index, allMods) =>
@@ -82,11 +106,24 @@ class ModOperations {
           const result = await window.electronAPI.renameMod(mod.path, newName);
 
           if (result.success) {
-            if (window.toastManager) {
-              window.toastManager.success('toasts.modRenamed', 3000, {
-                name: newName,
-              });
-            }
+            const oldName = mod.path.split(/[\\/]/).pop()!;
+            window.toastManager?.success(
+              'toasts.modRenamed',
+              6000,
+              { name: newName },
+              this.undoButton(async () => {
+                const reverted = await window.electronAPI.renameMod(
+                  result.newPath,
+                  oldName,
+                );
+                if (!reverted.success) {
+                  window.toastManager?.error('toasts.failedToRenameMod', 4000, {
+                    error: reverted.error,
+                  });
+                }
+                await this.modManager.fetchMods();
+              }),
+            );
 
             this.modManager.fetchMods();
           } else {
@@ -120,11 +157,12 @@ class ModOperations {
       );
 
       if (result.success) {
-        if (window.toastManager) {
-          window.toastManager.success(
-            result.isNowActive ? 'toasts.modEnabled' : 'toasts.modDisabled',
-          );
-        }
+        window.toastManager?.success(
+          result.isNowActive ? 'toasts.modEnabled' : 'toasts.modDisabled',
+          6000,
+          {},
+          this.undoButton(() => this.revertToggle([result.newPath])),
+        );
 
         this.modManager.fetchMods();
       } else {
@@ -182,6 +220,7 @@ class ModOperations {
     }
 
     const failedMods: Array<{ mod: Mod; error: string }> = [];
+    const toggledPaths: string[] = [];
     let successCount = 0;
     let inUseCount = 0;
     const toggleConcurrency = Math.min(
@@ -197,6 +236,7 @@ class ModOperations {
 
         if (result.success) {
           successCount++;
+          toggledPaths.push(result.newPath);
         } else {
           if (result.code === 'MOD_IN_USE') {
             inUseCount++;
@@ -209,20 +249,27 @@ class ModOperations {
       },
     );
 
+    const undo = this.undoButton(() => this.revertToggle(toggledPaths));
     if (successCount > 0 && failedMods.length === 0) {
       window.toastManager?.success(
         nextStatus === 'active' ? 'toasts.modsEnabled' : 'toasts.modsDisabled',
-        3000,
+        6000,
         {
           count: uniqueMods.length,
           plural: uniqueMods.length > 1 ? 's' : '',
         },
+        undo,
       );
     } else if (successCount > 0) {
-      window.toastManager?.warning('toasts.modsToggledPartial', 4000, {
-        success: successCount,
-        error: failedMods.length,
-      });
+      window.toastManager?.warning(
+        'toasts.modsToggledPartial',
+        6000,
+        {
+          success: successCount,
+          error: failedMods.length,
+        },
+        undo,
+      );
     } else if (failedMods.length > 0) {
       const allInUse = inUseCount > 0 && inUseCount === failedMods.length;
       window.toastManager?.error(
@@ -281,32 +328,13 @@ class ModOperations {
 
   async uninstallMod(mod: Mod) {
     if (!mod.path) {
-      if (window.toastManager) {
-        window.toastManager.error('toasts.cannotUninstallMod');
-      }
+      window.toastManager?.error('toasts.cannotUninstallMod');
       return;
     }
 
-    if (window.modalManager) {
-      window.modalManager.openUninstallModal(mod, async () => {
-        const { successCount, failedMods } = await this.deleteMods([mod]);
-
-        if (successCount > 0) {
-          if (window.toastManager) {
-            window.toastManager.success('toasts.modUninstalled');
-          }
-
-          await this.modManager.fetchMods();
-          return;
-        }
-
-        if (window.toastManager && failedMods.length > 0) {
-          window.toastManager.error('toasts.failedToUninstallMod', 3000, {
-            error: failedMods[0].error,
-          });
-        }
-      });
-    }
+    window.modalManager.openUninstallModal(mod, () =>
+      this.uninstallWithUndo([mod]),
+    );
   }
 
   async uninstallMods(mods: Mod[]) {
@@ -322,33 +350,58 @@ class ModOperations {
       return;
     }
 
-    if (!window.modalManager) {
-      return;
+    window.modalManager.openUninstallModal(uniqueMods, () =>
+      this.uninstallWithUndo(uniqueMods),
+    );
+  }
+
+  async uninstallWithUndo(mods: Mod[]) {
+    const pending = this.modManager.pendingUninstallPaths;
+    for (const mod of mods) {
+      pending.add(mod.path);
+      this.modManager.removeModFromSelection(mod.id);
     }
+    await this.modManager.fetchMods();
 
-    window.modalManager.openUninstallModal(uniqueMods, async () => {
-      const { successCount, failedMods } = await this.deleteMods(uniqueMods);
+    let undone = false;
+    const single = mods.length === 1;
+    window.toastManager?.success(
+      single ? 'toasts.modUninstalled' : 'toasts.modsUninstalled',
+      6000,
+      { count: mods.length, plural: single ? '' : 's' },
+      {
+        ...this.undoButton(async () => {
+          undone = true;
+          for (const mod of mods) pending.delete(mod.path);
+          await this.modManager.fetchMods();
+        }),
+        onHide: async () => {
+          if (undone) return;
+          const { successCount, failedMods } = await this.deleteMods(mods);
+          for (const mod of mods) pending.delete(mod.path);
 
-      if (successCount > 0 && failedMods.length === 0) {
-        window.toastManager?.success('toasts.modsUninstalled', 3000, {
-          count: successCount,
-          plural: successCount > 1 ? 's' : '',
-        });
-      } else if (successCount > 0) {
-        window.toastManager?.warning('toasts.modsUninstalledPartial', 4000, {
-          success: successCount,
-          error: failedMods.length,
-        });
-      } else if (failedMods.length > 0) {
-        window.toastManager?.error('toasts.failedToUninstallMods', 4000, {
-          error: failedMods[0].error,
-        });
-      }
-
-      if (successCount > 0) {
-        await this.modManager.fetchMods();
-      }
-    });
+          if (failedMods.length > 0 && single) {
+            window.toastManager?.error('toasts.failedToUninstallMod', 4000, {
+              error: failedMods[0].error,
+            });
+          } else if (failedMods.length > 0 && successCount > 0) {
+            window.toastManager?.warning(
+              'toasts.modsUninstalledPartial',
+              4000,
+              {
+                success: successCount,
+                error: failedMods.length,
+              },
+            );
+          } else if (failedMods.length > 0) {
+            window.toastManager?.error('toasts.failedToUninstallMods', 4000, {
+              error: failedMods[0].error,
+            });
+          }
+          await this.modManager.fetchMods();
+        },
+      },
+    );
   }
 
   async restoreSlotBackup(mod: Mod) {

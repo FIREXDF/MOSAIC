@@ -6,6 +6,7 @@ class ToastManager {
   groupedToasts: Map<string, any>;
   groupTimeout: number | null;
   maxVisible: number;
+  hideCallbacks = new WeakMap<HTMLElement, () => void>();
 
   constructor() {
     this.container = null;
@@ -102,12 +103,14 @@ class ToastManager {
     options: {
       actionButton?: { text: string; onClick?: () => void };
       progress?: boolean;
+      onHide?: () => void;
     } = {},
   ): HTMLElement | undefined {
     if (!this.container) {
       this.setupContainer();
       if (!this.container) {
         console.error('[ToastManager] Cannot show toast: container not found');
+        options.onHide?.();
         return;
       }
     }
@@ -116,6 +119,7 @@ class ToastManager {
       this.translateMessage(message, params) || message || '';
     if (!translatedMessage) {
       console.warn('[ToastManager] message is empty, skipping');
+      options.onHide?.();
       return;
     }
     const toastKey = `${type}:${translatedMessage}`;
@@ -126,6 +130,7 @@ class ToastManager {
       const timeSince = now - lastShown!;
 
       if (timeSince < this.toastCooldown) {
+        options.onHide?.();
         return;
       }
     }
@@ -185,6 +190,7 @@ ${actionButtonHtml}
       this.container.appendChild(toast);
     }
     this.toasts.unshift(toast);
+    if (options.onHide) this.hideCallbacks.set(toast, options.onHide);
 
     if (options.progress) {
       const message = toast.querySelector<HTMLElement>('.toast-message')!;
@@ -274,6 +280,10 @@ ${actionButtonHtml}
 
   hide(toast) {
     if (!toast || !toast.parentElement) return;
+
+    const onHide = this.hideCallbacks.get(toast);
+    this.hideCallbacks.delete(toast);
+    onHide?.();
 
     toast.classList.remove('toast-show');
     toast.removeAttribute('data-stacked');
