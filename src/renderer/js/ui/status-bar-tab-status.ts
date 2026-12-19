@@ -111,6 +111,7 @@ class StatusBarTabStatus {
       case 'characters':
         return this.getCharactersSnapshot();
       case 'fightplanner':
+      case 'news':
       case 'marketplace':
       default:
         return { content: this.manager.t('statusBar.ready') };

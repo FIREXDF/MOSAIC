@@ -36,7 +36,8 @@ type StatusTab =
   | 'plugins'
   | 'settings'
   | 'characters'
-  | 'fightplanner';
+  | 'fightplanner'
+  | 'news';
 
 interface StatusSnapshot {
   content: string;

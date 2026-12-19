@@ -5,6 +5,7 @@ const tabConfigs = {
   downloads: 'tabs/downloads.html',
   gamebanana: 'tabs/gamebanana.html',
   settings: 'tabs/settings.html',
+  news: 'tabs/news.html',
   fightplanner: 'tabs/fightplanner.html',
 };
 
@@ -592,6 +593,10 @@ function initializeTabFeatures(tabName) {
         window.i18n.updateDOM();
       }
     });
+  }
+
+  if (tabName === 'news') {
+    window.newsManager.initialize();
   }
 
   if (tabName === 'fightplanner') {
