@@ -24,7 +24,7 @@
   },
   "news": {
     "blog": "Blog",
-    "changelog": "Changelog",
+    "changelog": "Journal des modifications",
     "loading": "Chargement...",
     "error": "Impossible de joindre le site de Compages Works.",
     "retry": "Réessayer",
@@ -450,7 +450,8 @@
       "param": "Paramètres",
       "audio": "Audio",
       "other": "Autre/Divers"
-    }
+    },
+    "exportMods": "Exporter la liste des mods"
   },
   "plugins": {
     "search": "Rechercher des plugins...",
@@ -1169,7 +1170,6 @@
       "applyChanges": "Appliquer les Changements",
       "fighterTabsLabel": "Personnages à configurer",
       "fighterTabsCount": "{{count}} personnages",
-      "newSlot": "Nouveau Slot :",
       "currentSlot": "Actuel : {{slot}}",
       "newSlotLabel": "Nouveau slot pour {{slot}}",
       "extendedSlotsOption": "Jusqu'à c255",
