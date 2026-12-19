@@ -3,6 +3,8 @@ interface TutorialStep {
   title: string;
   description: string;
   content: string;
+  wide?: boolean;
+  beforeNext?: () => Promise<boolean>;
   onRender?: () => unknown;
 }
 

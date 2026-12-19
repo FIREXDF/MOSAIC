@@ -420,14 +420,12 @@ class PluginMarketplace {
   }
 
   async getGameBananaFiles(modelName: string, submissionId: string) {
-    if (!window.electronAPI?.fetchGameBananaFiles) {
+    const api = window.electronAPI ?? window.tutorialAPI;
+    if (!api?.fetchGameBananaFiles) {
       return [];
     }
 
-    const result = await window.electronAPI.fetchGameBananaFiles(
-      modelName,
-      submissionId,
-    );
+    const result = await api.fetchGameBananaFiles(modelName, submissionId);
 
     if (!result.success) {
       throw new Error(result.error || 'Failed to fetch GameBanana files');

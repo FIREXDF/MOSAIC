@@ -1,4 +1,5 @@
 function createTutorialFinishSteps(ctx: TutorialStepContext): TutorialStep[] {
+  let installSelected: (() => Promise<boolean>) | null = null;
   return [
     {
       icon: 'bi-folder2-open',
@@ -252,6 +253,299 @@ function createTutorialFinishSteps(ctx: TutorialStepContext): TutorialStep[] {
             }
           });
         }
+      },
+    },
+    {
+      icon: 'bi-plug',
+      title: 'Install Plugins',
+      description: 'Recommended for most mods',
+      wide: true,
+      content: `
+<div class="tutorial-center">
+    <div class="tutorial-plugin-header">
+        <div class="tutorial-plugin-callout">
+            <i class="bi bi-exclamation-triangle-fill tutorial-icon-warning"></i>
+            <strong>Many mods won't work without these plugins</strong>
+        </div>
+        <button type="button" id="tutorial-toggle-plugins-btn" class="tutorial-btn-small tutorial-btn-browse">Deselect all</button>
+    </div>
+    <div class="tutorial-plugin-grid" id="tutorial-plugin-list"></div>
+</div>
+`,
+      beforeNext: () =>
+        installSelected ? installSelected() : Promise.resolve(true),
+      onRender: async () => {
+        installSelected = null;
+        const list = document.querySelector<HTMLElement>(
+          '#tutorial-plugin-list',
+        );
+        if (!list || !window.pluginMarketplace) return;
+
+        const plugins = window.pluginMarketplace
+          .getPlugins()
+          .filter(
+            (p) =>
+              !p.specialInstaller ||
+              p.specialInstaller === 'one-slot-effects' ||
+              p.specialInstaller === 'csk-collection',
+          );
+
+        list.innerHTML = plugins
+          .map(
+            (p, i) => `
+<div class="tutorial-box tutorial-plugin-option${p.specialInstaller === 'csk-collection' ? ' tutorial-plugin-option-full' : ''}">
+    <div class="tutorial-plugin-row">
+        <label class="tutorial-plugin-main">
+            <input type="checkbox" data-plugin-index="${i}" checked>
+            <div class="tutorial-plugin-text">
+                <strong class="tutorial-text-white">${escapeHtml(p.name)}</strong>
+                <p class="tutorial-option-subtitle">${escapeHtml(p.description)}</p>
+            </div>
+        </label>
+        <i class="bi tutorial-plugin-status" data-plugin-status="${i}"></i>
+    </div>
+    ${p.specialInstaller === 'csk-collection' ? '<div class="tutorial-csk-options" id="tutorial-csk-options"><span class="tutorial-option-subtitle">Reading options…</span></div>' : ''}
+</div>`,
+          )
+          .join('');
+
+        const cskIndex = plugins.findIndex(
+          (p) => p.specialInstaller === 'csk-collection',
+        );
+        const cskInput = list.querySelector<HTMLInputElement>(
+          `input[data-plugin-index="${cskIndex}"]`,
+        );
+        const cskOptions = list.querySelector<HTMLElement>(
+          '#tutorial-csk-options',
+        );
+        const syncCskOptions = () =>
+          cskOptions
+            ?.querySelectorAll<HTMLInputElement>('input')
+            .forEach(
+              (input) =>
+                (input.disabled = !cskInput?.checked || cskInput.disabled),
+            );
+
+        type CskArchive = {
+          file: { _sDownloadUrl: string; _sVersion?: string };
+          availableMods: string[];
+          archiveId: string | null;
+        };
+        const loadCsk = async (): Promise<CskArchive | null> => {
+          const csk = plugins[cskIndex];
+          if (!csk?.gameBanana) return null;
+          const [file] = await window.pluginMarketplace.getGameBananaFiles(
+            csk.gameBanana.modelName,
+            csk.gameBanana.submissionId,
+          );
+          if (!file) return null;
+          const inspection =
+            await window.tutorialAPI.inspectCskCollectionArchive(
+              file._sDownloadUrl,
+            );
+          if (!inspection.success) return null;
+          return {
+            file,
+            availableMods: inspection.availableMods || [],
+            archiveId: inspection.archiveId || null,
+          };
+        };
+        let cskArchive: Promise<CskArchive | null> | null = null;
+        const showCskOptions = () => {
+          if (!cskOptions) return;
+          cskArchive = loadCsk().catch((error) => {
+            console.error('Failed to read CSK Collection options:', error);
+            return null;
+          });
+          void cskArchive.then((archive) => {
+            if (!document.body.contains(cskOptions)) return;
+            if (!archive) {
+              cskOptions.innerHTML =
+                '<span class="tutorial-text-error">Could not read the options.</span> <button type="button" class="tutorial-btn-small tutorial-btn-browse" id="tutorial-csk-retry">Retry</button>';
+              cskOptions
+                .querySelector('#tutorial-csk-retry')
+                ?.addEventListener('click', showCskOptions);
+              return;
+            }
+            cskOptions.innerHTML = archive.availableMods
+              .map(
+                (name) => `
+<label class="tutorial-csk-option">
+    <input type="checkbox" data-csk-option="${escapeHtml(name)}" checked>
+    <span>${escapeHtml(name)}</span>
+</label>`,
+              )
+              .join('');
+            syncCskOptions();
+          });
+        };
+        cskInput?.addEventListener('change', syncCskOptions);
+        showCskOptions();
+
+        const toggleBtn = document.querySelector<HTMLButtonElement>(
+          '#tutorial-toggle-plugins-btn',
+        );
+        const enabledInputs = () => [
+          ...list.querySelectorAll<HTMLInputElement>(
+            'input[data-plugin-index]:not(:disabled)',
+          ),
+        ];
+        const syncToggle = () => {
+          if (!toggleBtn) return;
+          const inputs = enabledInputs();
+          toggleBtn.disabled = inputs.length === 0;
+          toggleBtn.textContent = inputs.every((input) => input.checked)
+            ? 'Deselect all'
+            : 'Select all';
+        };
+        list.addEventListener('change', syncToggle);
+        toggleBtn?.addEventListener('click', () => {
+          const inputs = enabledInputs();
+          const check = !inputs.every((input) => input.checked);
+          inputs.forEach((input) => (input.checked = check));
+          syncToggle();
+        });
+
+        const setStatus = (i: number, state: 'busy' | 'done' | 'failed') => {
+          const icon = list.querySelector<HTMLElement>(
+            `[data-plugin-status="${i}"]`,
+          );
+          if (!icon) return;
+          icon.className = `bi tutorial-plugin-status ${
+            state === 'busy'
+              ? 'bi-arrow-repeat tutorial-spin'
+              : state === 'done'
+                ? 'bi-check-circle-fill tutorial-text-success'
+                : 'bi-x-circle-fill tutorial-text-error'
+          }`;
+        };
+
+        const installOne = async (
+          plugin: (typeof plugins)[number],
+          pluginsPath: string,
+        ) => {
+          const marketplace = window.pluginMarketplace;
+          if (plugin.specialInstaller === 'one-slot-effects') {
+            const file =
+              await marketplace.getCompatibleOneSlotEffectsFile('13.0.5');
+            const result = await window.tutorialAPI.installOneSlotEffects(
+              file._sDownloadUrl,
+              pluginsPath,
+              file._sVersion || file._sFile || '',
+            );
+            return result.success;
+          }
+
+          if (
+            plugin.specialInstaller === 'csk-collection' &&
+            plugin.gameBanana
+          ) {
+            const modsPath = (await ctx.apiWrapper.storeGet('modsPath')) as
+              | string
+              | null;
+            const archive = await cskArchive;
+            if (!archive || !modsPath) return false;
+            const selectedOptions = [
+              ...(cskOptions?.querySelectorAll<HTMLInputElement>(
+                'input[data-csk-option]:checked',
+              ) ?? []),
+            ].map((input) => input.dataset.cskOption as string);
+            const result = await window.tutorialAPI.installCskCollection(
+              archive.file._sDownloadUrl,
+              pluginsPath,
+              modsPath,
+              selectedOptions,
+              archive.file._sVersion || '',
+              archive.archiveId,
+            );
+            return result.success;
+          }
+
+          const download = await marketplace.getCompatibleGithubDownload(
+            plugin.repo,
+            '13.0.5',
+          );
+          if (!download) return false;
+          const url = typeof download === 'string' ? download : download.url;
+          const version =
+            typeof download === 'string' ? null : download.version;
+          const separator = pluginsPath.includes('\\') ? '\\' : '/';
+          const pluginPath = /[\\/]$/.test(pluginsPath)
+            ? `${pluginsPath}${plugin.name}.nro`
+            : `${pluginsPath}${separator}${plugin.name}.nro`;
+          const result = await window.tutorialAPI.updatePlugin(
+            plugin.name,
+            url,
+            pluginPath,
+            version,
+            false,
+          );
+          if (!result.success) return false;
+          const fileName = result.actualFileName || `${plugin.name}.nro`;
+          await window.tutorialAPI.setPluginRepoMapping(
+            fileName.replace(/\.nro$/, ''),
+            plugin.repo,
+          );
+          return true;
+        };
+
+        installSelected = async () => {
+          const selected = [
+            ...list.querySelectorAll<HTMLInputElement>(
+              'input[data-plugin-index]:checked:not(:disabled)',
+            ),
+          ].map((input) => Number(input.dataset.pluginIndex));
+          if (selected.length === 0) return true;
+
+          const pluginsPath = (await ctx.apiWrapper.storeGet('pluginsPath')) as
+            | string
+            | null;
+          if (!pluginsPath) return true;
+
+          const navButtons = ['#next-btn', '#prev-btn']
+            .map((selector) => document.querySelector<HTMLElement>(selector))
+            .filter((btn): btn is HTMLElement => !!btn);
+          const nextBtn = document.querySelector<HTMLElement>('#next-btn');
+          list
+            .querySelectorAll<HTMLInputElement>('input')
+            .forEach((input) => (input.disabled = true));
+          if (toggleBtn) toggleBtn.disabled = true;
+          navButtons.forEach((btn) => (btn.style.pointerEvents = 'none'));
+          if (nextBtn)
+            nextBtn.innerHTML =
+              '<i class="bi bi-arrow-repeat tutorial-spin"></i> Installing…';
+
+          let failed = 0;
+          for (const i of selected) {
+            setStatus(i, 'busy');
+            let ok = false;
+            try {
+              ok = await installOne(plugins[i], pluginsPath);
+            } catch (error) {
+              console.error(`Failed to install ${plugins[i].name}:`, error);
+            }
+            setStatus(i, ok ? 'done' : 'failed');
+            if (!ok) failed++;
+          }
+
+          navButtons.forEach((btn) => (btn.style.pointerEvents = 'auto'));
+          if (nextBtn)
+            nextBtn.innerHTML = 'Next <i class="bi bi-arrow-right"></i>';
+          list
+            .querySelectorAll<HTMLInputElement>('input[data-plugin-index]')
+            .forEach((input) => {
+              const done = list
+                .querySelector(
+                  `[data-plugin-status="${input.dataset.pluginIndex}"]`,
+                )
+                ?.classList.contains('bi-check-circle-fill');
+              input.disabled = Boolean(done);
+              input.checked = !done && input.checked;
+            });
+          syncToggle();
+          syncCskOptions();
+          return failed === 0;
+        };
       },
     },
     {

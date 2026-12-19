@@ -1099,6 +1099,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const container = document.querySelector<HTMLElement>(
       '.tutorial-container',
     );
+    container?.classList.toggle('tutorial-container-wide', !!step.wide);
 
     if (nextBtn) {
       nextBtn.style.opacity = '1';
@@ -1180,6 +1181,8 @@ ${step.content}
   }
 
   async function nextStep() {
+    const beforeNext = steps[currentStep]?.beforeNext;
+    if (beforeNext && !(await beforeNext())) return;
     const next = await getNextRelevantStep(currentStep);
     if (next < steps.length) {
       currentStep = next;
