@@ -623,6 +623,15 @@
       </div>
       <div class="modal-footer">
         <button
+          class="modal-btn conflict-help-btn"
+          data-i18n="modals.conflict.helpTitle"
+          data-i18n-title
+          title="What is a conflict?"
+          onclick="window.conflictModalManager.showConflictHelp()"
+        >
+          <i class="bi bi-question-lg"></i>
+        </button>
+        <button
           id="conflict-delete-selected-footer-btn"
           class="modal-btn conflict-delete-selected-footer-btn"
           onclick="window.conflictModalManager.deleteSelectedConflictFiles()"

@@ -1205,6 +1205,10 @@
     "conflict": {
       "title": "Mod Conflicts Detected",
       "badge": "{{count}} files in conflicts",
+      "helpTitle": "What is a conflict?",
+      "helpWhat": "A conflict happens when two or more enabled mods replace the same game file. The game can only load one version of that file, so the other mods won't fully show up in game.",
+      "helpFix": "To fix it, move one of the mods to another slot, disable it, or remove the conflicting files from one of the mods.",
+      "helpFalsePositive": "Some conflicts are false positives: files that several mods can safely share, or that don't change anything you'll notice in game. If everything looks right in game, use \"Ignore this file\" to hide them.",
       "changeSlot": "Change Slot",
       "autoChangeSlot": "Change Slots Automatically",
       "disableMod": "Disable",

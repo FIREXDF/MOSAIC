@@ -435,6 +435,12 @@ export class ConflictModalManager {
     }
 
     const modal = document.querySelector<HTMLElement>('#conflict-modal');
+    modal
+      ?.querySelector('.conflict-help-btn')
+      ?.classList.toggle(
+        'conflict-help-btn-unseen',
+        !localStorage.getItem('conflictHelpSeen'),
+      );
     const summaryEl = document.querySelector<HTMLElement>('#conflict-summary');
     const container = document.querySelector<HTMLElement>(
       '#conflict-list-container',
@@ -739,6 +745,28 @@ export class ConflictModalManager {
     if (window.i18n && window.i18n.updateDOM) {
       window.i18n.updateDOM();
     }
+  }
+
+  showConflictHelp() {
+    localStorage.setItem('conflictHelpSeen', '1');
+    document
+      .querySelector('.conflict-help-btn')
+      ?.classList.remove('conflict-help-btn-unseen');
+
+    const body = document.createElement('div');
+    for (const key of ['helpWhat', 'helpFix', 'helpFalsePositive']) {
+      const paragraph = document.createElement('p');
+      paragraph.textContent = this.t(`modals.conflict.${key}`);
+      body.appendChild(paragraph);
+    }
+
+    window.modalManager.showCustomModal({
+      id: 'conflict-help-modal',
+      title: this.t('modals.conflict.helpTitle'),
+      body,
+      size: 'small',
+      buttons: [{ text: this.t('common.ok'), type: 'primary' }],
+    });
   }
 
   closeConflictModal(keepOverlay = false) {
