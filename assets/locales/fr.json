@@ -1211,16 +1211,20 @@
     "conflict": {
       "title": "Conflits de Mods Détectés",
       "badge": "{{count}} fichiers en conflit",
-      "changeSlot": "Changer le Slot - {{characterName}}",
+      "helpTitle": "Qu'est-ce qu'un conflit ?",
+      "helpWhat": "Un conflit arrive quand deux mods activés ou plus remplacent le même fichier du jeu. Le jeu ne peut charger qu'une seule version de ce fichier, donc les autres mods ne s'afficheront pas entièrement en jeu.",
+      "helpFix": "Pour le régler, déplacez un des mods sur un autre slot, désactivez-le, ou supprimez les fichiers en conflit de l'un des mods.",
+      "helpFalsePositive": "Certains conflits sont des faux positifs : des fichiers que plusieurs mods peuvent partager sans problème, ou qui ne changent rien de visible en jeu. Si tout s'affiche bien en jeu, utilisez « Ignorer ce fichier » pour les masquer.",
+      "changeSlot": "Changer de slot",
       "autoChangeSlot": "Changer les Slots Automatiquement",
-      "disableMod": "Désactiver un mod",
+      "disableMod": "Désactiver",
+      "modFileCount": "{{count}} fichier{{plural}}",
       "summary": "Les conflits suivants ont été trouvés entre les mods :",
       "fileHeader": "Fichier",
       "conflictingModsHeader": "Mods en Conflit",
       "ignoreFile": "Ignorer ce fichier",
       "ignoreFileAria": "Ignorer {{filePath}} dans les vérifications de conflits",
       "ignoreFileTooltip": "Masque seulement ce fichier des vérifications. Cela ne règle pas le conflit en jeu, et ARCropolis risque quand même d'afficher une erreur.",
-      "deleteFileFromMod": "Supprimer ce fichier en conflit de {{modName}}",
       "deleteFileTitle": "Supprimer le fichier en conflit",
       "deleteFileWarning": "Supprimer ce fichier en conflit de {{modName}} ?",
       "deleteFilePathLabel": "Fichier à supprimer",
@@ -1237,16 +1241,6 @@
       "unknownFighter": "Combattant Inconnu",
       "unknownSlot": "Slot Inconnu",
       "conflictsLabel": "conflits"
-    },
-    "conflictSlot": {
-      "title": "Changer le Slot pour le Mod en Conflit",
-      "hint": "Sélectionnez un mod pour changer son slot :"
-    },
-    "conflictDisable": {
-      "title": "Désactiver un mod en conflit",
-      "hint": "Sélectionnez le mod à désactiver :",
-      "conflictFiles": "{{count}} fichier{{plural}} en conflit",
-      "conflictsWith": "Avec {{mods}}"
     },
     "autoSlotChange": {
       "title": "Changer les Slots Automatiquement",

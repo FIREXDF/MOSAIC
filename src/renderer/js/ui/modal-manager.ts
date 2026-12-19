@@ -767,7 +767,6 @@ if (typeof window !== 'undefined') {
 
         if (window.conflictModalManager) {
           window.conflictModalManager.closeConflictModal();
-          window.conflictModalManager.closeSlotChangeModal();
           window.conflictModalManager.closeAutoSlotChangeModal();
         }
       });
@@ -802,7 +801,6 @@ if (typeof window !== 'undefined') {
 
         if (window.conflictModalManager) {
           window.conflictModalManager.closeConflictModal();
-          window.conflictModalManager.closeSlotChangeModal();
           window.conflictModalManager.closeAutoSlotChangeModal();
         }
       }
