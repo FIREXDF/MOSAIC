@@ -215,7 +215,9 @@ class ModDragDropHandler {
       }
     } catch (error) {
       if (window.toastManager) {
-        window.toastManager.error(`Error: ${error.message}`);
+        window.toastManager.error('toasts.genericError', 3000, {
+          error: error.message,
+        });
       }
     }
   }

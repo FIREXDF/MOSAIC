@@ -293,7 +293,7 @@ class LogsManager {
     } catch (error) {
       console.error('Error copying logs:', error);
       if (window.toastManager) {
-        window.toastManager.error('Failed to copy logs');
+        window.toastManager.error('toasts.failedToCopyLogs');
       }
     }
   }

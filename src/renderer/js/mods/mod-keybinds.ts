@@ -182,16 +182,14 @@ class ModKeybindsHandler {
       );
       if (!result.success) {
         if (window.toastManager) {
-          window.toastManager.error(
-            `Failed to open mods folder: ${result.error}`,
-          );
+          window.toastManager.error('toasts.failedToOpenModsFolder', 3000, {
+            error: result.error,
+          });
         }
       }
     } else {
       if (window.toastManager) {
-        window.toastManager.error(
-          'Cannot open mods folder - path not available',
-        );
+        window.toastManager.error('toasts.modsFolderPathMissing');
       }
     }
   }

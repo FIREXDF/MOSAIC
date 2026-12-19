@@ -71,9 +71,7 @@ class ModOperations {
   async renameMod(mod: Mod) {
     if (!mod.path) {
       if (window.toastManager) {
-        window.toastManager.error(
-          'Cannot rename this mod - folder path not found',
-        );
+        window.toastManager.error('toasts.cannotRenameModNoPath');
       }
       return;
     }

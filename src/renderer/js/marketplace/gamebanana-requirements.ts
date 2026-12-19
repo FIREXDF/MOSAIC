@@ -302,9 +302,9 @@ class GameBananaRequirementsSection {
     const downloadInfo =
       await window.pluginMarketplace.getLatestReleaseDownloadUrl(repo);
     if (!downloadInfo) {
-      window.toastManager?.error(
-        `No downloadable release found for ${pluginName}`,
-      );
+      window.toastManager?.error('toasts.noDownloadableReleaseFoundFor', 3000, {
+        name: pluginName,
+      });
       return;
     }
 

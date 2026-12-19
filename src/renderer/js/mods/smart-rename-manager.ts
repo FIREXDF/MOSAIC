@@ -98,7 +98,7 @@ class SmartRenameManager {
     const mods = window.modManager?.mods;
     if (!mods || mods.length === 0) {
       if (window.toastManager) {
-        window.toastManager.warning('No mods loaded to rename.');
+        window.toastManager.warning('toasts.noModsLoadedToRename');
       }
       return;
     }
@@ -265,7 +265,7 @@ class SmartRenameManager {
 
     if (checkboxes.length === 0) {
       if (window.toastManager) {
-        window.toastManager.warning('No mods selected.');
+        window.toastManager.warning('toasts.noModsSelected');
       }
       return;
     }
@@ -451,7 +451,7 @@ class SmartRenameManager {
 
     if (toRename.length === 0) {
       if (window.toastManager) {
-        window.toastManager.warning('No mods selected for rename.');
+        window.toastManager.warning('toasts.noModsSelectedForRename');
       }
       return;
     }
@@ -513,13 +513,16 @@ class SmartRenameManager {
 
     if (window.toastManager) {
       if (errorCount === 0) {
-        window.toastManager.success(
-          `Successfully renamed ${successCount} mod${successCount !== 1 ? 's' : ''}.`,
-        );
+        window.toastManager.success('toasts.smartRenameDone', 3000, {
+          successCount,
+          plural: successCount !== 1 ? 's' : '',
+        });
       } else {
-        window.toastManager.warning(
-          `Renamed ${successCount} mod${successCount !== 1 ? 's' : ''}, ${errorCount} failed.`,
-        );
+        window.toastManager.warning('toasts.smartRenamePartial', 3000, {
+          successCount,
+          plural: successCount !== 1 ? 's' : '',
+          errorCount,
+        });
       }
     }
 

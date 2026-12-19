@@ -110,7 +110,7 @@ export {};
 
       if (updateButtons.length === 0) {
         if (window.toastManager) {
-          window.toastManager.info('No plugins to update');
+          window.toastManager.info('toasts.noPluginsToUpdate');
         }
         return;
       }
@@ -152,7 +152,7 @@ export {};
         this.closePluginUpdateModal();
 
         if (window.toastManager) {
-          window.toastManager.success('All updates completed');
+          window.toastManager.success('toasts.allUpdatesCompleted');
         }
       }, 1000);
     });
@@ -202,7 +202,9 @@ export {};
         if (!downloadUrl) {
           if (window.toastManager) {
             window.toastManager.error(
-              `No download URL available for ${pluginName}`,
+              'toasts.noDownloadUrlAvailableFor',
+              3000,
+              { name: pluginName },
             );
           }
           return;
@@ -210,9 +212,9 @@ export {};
 
         if (!pluginPath) {
           if (window.toastManager) {
-            window.toastManager.error(
-              `Plugin path not found for ${pluginName}`,
-            );
+            window.toastManager.error('toasts.pluginPathNotFoundFor', 3000, {
+              name: pluginName,
+            });
           }
           return;
         }
@@ -252,7 +254,7 @@ export {};
             this.closePluginUpdateModal();
 
             if (window.toastManager) {
-              window.toastManager.success('All updates completed');
+              window.toastManager.success('toasts.allUpdatesCompleted');
             }
           }, 1000);
         }
@@ -922,7 +924,7 @@ export {};
               btn.innerHTML =
                 '<i class="bi bi-arrow-clockwise"></i> <span data-i18n="plugins.reinstall">Reinstall</span>';
               window.i18n?.updateDOM();
-              window.toastManager?.success('One Slot Effects installed');
+              window.toastManager?.success('toasts.oneSlotEffectsInstalled');
               return;
             }
 
@@ -962,7 +964,9 @@ export {};
               );
               if (window.toastManager) {
                 window.toastManager.error(
-                  `No .nro or .zip file found in latest release for ${pluginName}. Please check the GitHub repository.`,
+                  'toasts.noPluginFileInRelease',
+                  3000,
+                  { name: pluginName },
                 );
               }
               btn.disabled = false;
@@ -1012,9 +1016,10 @@ export {};
           true,
         );
       } catch (error) {
-        window.toastManager?.error(
-          `Failed to reinstall ${plugin.name}: ${error.message}`,
-        );
+        window.toastManager?.error('toasts.failedToReinstallPlugin', 3000, {
+          name: plugin.name,
+          error: error.message,
+        });
       }
     };
 
@@ -1286,9 +1291,10 @@ export {};
             downloadUrl: choice.url,
             version: choice.version,
           });
-          window.toastManager?.success(
-            `${plugin.name} ${choice.version} installed`,
-          );
+          window.toastManager?.success('toasts.pluginVersionInstalled', 3000, {
+            name: plugin.name,
+            version: choice.version,
+          });
           installed = true;
         } else {
           installed =
@@ -1582,9 +1588,9 @@ export {};
           selectedMods,
           archiveId,
         });
-        window.toastManager?.success(
-          `CSK Collection installed with ${selectedMods.length} toggle(s)`,
-        );
+        window.toastManager?.success('toasts.cskCollectionInstalled', 3000, {
+          count: selectedMods.length,
+        });
         this.closeModal('csk-collection-install-modal', {
           onModalClosed: () => {
             modal.remove();
@@ -1594,7 +1600,9 @@ export {};
       } catch (error) {
         console.error('[CSK Collection] Install failed:', error);
         window.toastManager?.error(
-          `Failed to install CSK Collection: ${error.message}`,
+          'toasts.failedToInstallCskCollection',
+          3000,
+          { error: error.message },
         );
         setBusy(false, isInstalled ? 'Apply' : 'Install');
       }
@@ -1718,7 +1726,7 @@ export {};
           downloadUrl: selectedFile._sDownloadUrl,
           version: selectedFile._sVersion || selectedFile._sFile || '',
         });
-        window.toastManager?.success('One Slot Effects installed');
+        window.toastManager?.success('toasts.oneSlotEffectsInstalled');
         this.closeModal('one-slot-effects-install-modal', {
           onModalClosed: () => {
             modal.remove();
@@ -1728,7 +1736,9 @@ export {};
       } catch (error) {
         console.error('[One Slot Effects] Install failed:', error);
         window.toastManager?.error(
-          `Failed to install One Slot Effects: ${error.message}`,
+          'toasts.failedToInstallOneSlotEffects',
+          3000,
+          { error: error.message },
         );
         setBusy(false);
       }
