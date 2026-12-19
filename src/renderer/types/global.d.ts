@@ -74,6 +74,7 @@ declare global {
     animationManager: AnimationManager;
     tutorialManager: TutorialManager;
     fightPlannerManager: FightPlannerManager;
+    newsManager: NewsManager;
     modInfoEditor: ModInfoEditor;
     customizationManager: CustomizationManager;
     protocolListener: ProtocolListener;

@@ -19,7 +19,18 @@
     "downloads": "Downloads",
     "gamebanana": "GameBanana",
     "settings": "Settings",
-    "fightplanner": "Credits"
+    "fightplanner": "Credits",
+    "news": "News"
+  },
+  "news": {
+    "blog": "Blog",
+    "changelog": "Changelog",
+    "loading": "Loading...",
+    "error": "Couldn't reach the Compages Works website.",
+    "retry": "Retry",
+    "empty": "Nothing here yet.",
+    "back": "Back",
+    "openSite": "Open on the website"
   },
   "social": {
     "slowDependencyCheckTitle": "Dependency check is taking longer than expected",

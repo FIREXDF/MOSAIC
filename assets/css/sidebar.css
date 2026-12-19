@@ -61,6 +61,10 @@
   --sidebar-tab-icon: url('../images/icons/settings.svg');
 }
 
+.sidebar-btn[data-tab='news'] {
+  --sidebar-tab-icon: url('../images/icons/news.svg');
+}
+
 .sidebar-btn[data-tab='fightplanner'] {
   --sidebar-tab-icon: url('../images/icons/mosaic.png');
 }

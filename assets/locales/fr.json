@@ -19,7 +19,18 @@
     "downloads": "Téléchargements",
     "gamebanana": "GameBanana",
     "settings": "Paramètres",
-    "fightplanner": "Crédits"
+    "fightplanner": "Crédits",
+    "news": "Actus"
+  },
+  "news": {
+    "blog": "Blog",
+    "changelog": "Changelog",
+    "loading": "Chargement...",
+    "error": "Impossible de joindre le site de Compages Works.",
+    "retry": "Réessayer",
+    "empty": "Rien pour l'instant.",
+    "back": "Retour",
+    "openSite": "Ouvrir sur le site"
   },
   "social": {
     "slowDependencyCheckTitle": "La vérification des dépendances prend plus de temps que prévu",

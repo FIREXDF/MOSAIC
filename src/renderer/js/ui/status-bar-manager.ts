@@ -169,6 +169,7 @@ export class StatusBarManager {
       'settings',
       'characters',
       'fightplanner',
+      'news',
     ];
 
     if (!tabName) {
