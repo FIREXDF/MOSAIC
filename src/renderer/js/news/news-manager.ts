@@ -110,7 +110,7 @@ class NewsManager {
   async showList() {
     const kind = this.kind;
     if (!this.lists[kind]) {
-      this.content.innerHTML = `<div class="social-loading"><i class="bi bi-hourglass-split"></i><p>${escapeHtml(this.t('loading'))}</p></div>`;
+      this.content.innerHTML = `<div class="discover-loading"><i class="bi bi-hourglass-split"></i><p>${escapeHtml(this.t('loading'))}</p></div>`;
       try {
         this.lists[kind] = await this.loadList(kind);
       } catch {
@@ -121,12 +121,12 @@ class NewsManager {
     }
     const entries = this.lists[kind]!;
     this.content.innerHTML = entries.length
-      ? `<div class="social-gamebanana-grid">${entries.map((entry) => this.renderCard(entry)).join('')}</div>`
-      : `<div class="social-empty-state"><i class="bi bi-inbox"></i><p>${escapeHtml(this.t('empty'))}</p></div>`;
+      ? `<div class="gamebanana-grid">${entries.map((entry) => this.renderCard(entry)).join('')}</div>`
+      : `<div class="discover-empty-state"><i class="bi bi-inbox"></i><p>${escapeHtml(this.t('empty'))}</p></div>`;
   }
 
   showError() {
-    this.content.innerHTML = `<div class="social-error-state"><i class="bi bi-wifi-off"></i><p>${escapeHtml(this.t('error'))}</p><button class="social-gamebanana-external-btn" data-news-action="retry"><i class="bi bi-arrow-clockwise"></i><span>${escapeHtml(this.t('retry'))}</span></button></div>`;
+    this.content.innerHTML = `<div class="discover-error-state"><i class="bi bi-wifi-off"></i><p>${escapeHtml(this.t('error'))}</p><button class="gamebanana-external-btn" data-news-action="retry"><i class="bi bi-arrow-clockwise"></i><span>${escapeHtml(this.t('retry'))}</span></button></div>`;
   }
 
   entryDate(entry: NewsEntry) {
@@ -140,15 +140,15 @@ class NewsManager {
   renderCard(entry: NewsEntry) {
     const title = escapeHtml(entry.title);
     const image = entry.cover
-      ? `<div class="social-gamebanana-preview-media"><img src="${escapeHtml(this.siteUrl(entry.cover))}" alt="" class="social-gamebanana-card-image"></div>`
-      : '<div class="social-gamebanana-card-image social-gamebanana-image-placeholder"><i class="bi bi-journal-text"></i></div>';
+      ? `<div class="gamebanana-preview-media"><img src="${escapeHtml(this.siteUrl(entry.cover))}" alt="" class="gamebanana-card-image"></div>`
+      : '<div class="gamebanana-card-image gamebanana-image-placeholder"><i class="bi bi-journal-text"></i></div>';
     return `
-      <article class="social-gamebanana-card" data-news-slug="${escapeHtml(entry.slug)}" tabindex="0">
+      <article class="gamebanana-card" data-news-slug="${escapeHtml(entry.slug)}" tabindex="0">
         ${image}
-        <div class="social-gamebanana-card-body">
-          <p class="social-gamebanana-card-category">${escapeHtml((entry.tags || []).join(' · '))}</p>
-          <h3 class="social-gamebanana-card-title">${title}</h3>
-          <p class="social-gamebanana-card-creator">${escapeHtml(this.entryDate(entry))}</p>
+        <div class="gamebanana-card-body">
+          <p class="gamebanana-card-category">${escapeHtml((entry.tags || []).join(' · '))}</p>
+          <h3 class="gamebanana-card-title">${title}</h3>
+          <p class="gamebanana-card-creator">${escapeHtml(this.entryDate(entry))}</p>
           ${entry.date && entry.summary ? `<p class="news-card-summary">${escapeHtml(entry.summary)}</p>` : ''}
         </div>
       </article>`;
@@ -167,12 +167,12 @@ class NewsManager {
   async showPost(entry: NewsEntry) {
     const kind = this.kind;
     const toolbar = `
-      <div class="social-gamebanana-detail-toolbar">
-        <button class="social-back-button" data-news-action="back"><i class="bi bi-arrow-left"></i> ${escapeHtml(this.t('back'))}</button>
-        <button class="social-gamebanana-external-btn" data-news-url="${escapeHtml(this.postPageUrl(kind, entry.slug))}"><i class="bi bi-box-arrow-up-right"></i><span>${escapeHtml(this.t('openSite'))}</span></button>
+      <div class="gamebanana-detail-toolbar">
+        <button class="discover-back-button" data-news-action="back"><i class="bi bi-arrow-left"></i> ${escapeHtml(this.t('back'))}</button>
+        <button class="gamebanana-external-btn" data-news-url="${escapeHtml(this.postPageUrl(kind, entry.slug))}"><i class="bi bi-box-arrow-up-right"></i><span>${escapeHtml(this.t('openSite'))}</span></button>
       </div>`;
-    this.content.innerHTML = `<div class="social-gamebanana-detail-page">${toolbar}<div class="social-loading"><i class="bi bi-hourglass-split"></i></div></div>`;
-    this.content.closest('.social-main-content')!.scrollTop = 0;
+    this.content.innerHTML = `<div class="gamebanana-detail-page">${toolbar}<div class="discover-loading"><i class="bi bi-hourglass-split"></i></div></div>`;
+    this.content.closest('.discover-main-content')!.scrollTop = 0;
     let markdown: string;
     try {
       markdown = await this.fetchText(this.postPath(kind, entry.slug));
@@ -189,8 +189,8 @@ class NewsManager {
       ),
     );
     if (kind === 'changelog') groupNewsSections(article);
-    const page = this.content.querySelector('.social-gamebanana-detail-page')!;
-    page.querySelector('.social-loading')!.remove();
+    const page = this.content.querySelector('.gamebanana-detail-page')!;
+    page.querySelector('.discover-loading')!.remove();
     if (entry.cover) {
       page.insertAdjacentHTML(
         'beforeend',
@@ -276,7 +276,7 @@ function sanitizeNewsHtml(html: string) {
     if (tag === 'i')
       el.className = classes.filter((c) => c.startsWith('bi')).join(' ');
     if (tag === 'a' && classes.includes('button')) {
-      el.className = 'social-gamebanana-external-btn';
+      el.className = 'gamebanana-external-btn';
     }
   }
   const fragment = document.createDocumentFragment();

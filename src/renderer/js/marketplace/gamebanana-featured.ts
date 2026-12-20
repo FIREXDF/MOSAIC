@@ -1,14 +1,14 @@
 class GameBananaFeaturedSection {
-  manager: SocialGameBananaManager;
+  manager: GameBananaDiscoverManager;
 
-  constructor(manager: SocialGameBananaManager) {
+  constructor(manager: GameBananaDiscoverManager) {
     this.manager = manager;
   }
 
   renderGameBananaFeaturedStack() {
     if (this.manager.gameBananaFeaturedMods.length === 0) {
-      return `<div class="social-gamebanana-featured-empty">${escapeHtml(
-        this.manager.getSocialTranslation(
+      return `<div class="gamebanana-featured-empty">${escapeHtml(
+        this.manager.getTranslation(
           'social.noFeaturedModsInCategory',
           'No featured mods in this category.',
         ),
@@ -57,31 +57,27 @@ class GameBananaFeaturedSection {
     const isNsfw = this.manager.isGameBananaSubmissionNsfw(mod);
 
     return `
-      <article class="social-gamebanana-card social-gamebanana-card-featured is-${position}" data-url="${url}" data-gb-id="${id}" data-gb-model="${model}" data-featured-index="${index}" data-featured-position="${position}">
+      <article class="gamebanana-card gamebanana-card-featured is-${position}" data-url="${url}" data-gb-id="${id}" data-gb-model="${model}" data-featured-index="${index}" data-featured-position="${position}">
         ${
           imageUrl
             ? this.manager.renderGameBananaPreviewMedia(
-                `<img src="${imageUrl}" alt="${name}" class="social-gamebanana-featured-image">`,
+                `<img src="${imageUrl}" alt="${name}" class="gamebanana-featured-image">`,
                 this.manager.shouldBlurGameBananaPreview(isNsfw),
               )
-            : '<div class="social-gamebanana-image-placeholder"><i class="bi bi-image"></i></div>'
+            : '<div class="gamebanana-image-placeholder"><i class="bi bi-image"></i></div>'
         }
-        <div class="social-gamebanana-featured-body">
-          <div class="social-gamebanana-meta">
+        <div class="gamebanana-featured-body">
+          <div class="gamebanana-meta">
             <span>${category}</span>
             <span>${period}</span>
           </div>
-          <h3 class="social-gamebanana-card-title">${name}</h3>
-          <p class="social-gamebanana-card-creator">${escapeHtml(
-            this.manager.getSocialTranslation(
-              'social.byAuthor',
-              'by {{author}}',
-              {
-                author: creator,
-              },
-            ),
+          <h3 class="gamebanana-card-title">${name}</h3>
+          <p class="gamebanana-card-creator">${escapeHtml(
+            this.manager.getTranslation('social.byAuthor', 'by {{author}}', {
+              author: creator,
+            }),
           )}</p>
-          <div class="social-gamebanana-card-footer">
+          <div class="gamebanana-card-footer">
             <span><i class="bi bi-hand-thumbs-up"></i> ${likes}</span>
             <span><i class="bi bi-chat-left"></i> ${comments}</span>
             ${this.manager.renderGameBananaDownloadStat(mod, model, id)}
@@ -99,12 +95,12 @@ class GameBananaFeaturedSection {
     this.manager.gameBananaFeaturedIndex = (index + total) % total;
 
     const carousel = document.querySelector<HTMLElement>(
-      '#social-gamebanana-carousel',
+      '#gamebanana-carousel',
     );
     if (!carousel) return;
 
     const cards = carousel.querySelectorAll<HTMLElement>(
-      '.social-gamebanana-card-featured',
+      '.gamebanana-card-featured',
     );
 
     if (cards.length === 0) {
@@ -145,10 +141,10 @@ class GameBananaFeaturedSection {
 
   getGameBananaFeaturedOffset() {
     const carousel = document.querySelector<HTMLElement>(
-      '#social-gamebanana-carousel',
+      '#gamebanana-carousel',
     );
     const activeCard = carousel?.querySelector<HTMLElement>(
-      '.social-gamebanana-card-featured.is-active',
+      '.gamebanana-card-featured.is-active',
     );
     const width = carousel?.clientWidth || 900;
     const cardWidth = activeCard?.offsetWidth || Math.min(560, width * 0.68);
@@ -215,7 +211,7 @@ class GameBananaFeaturedSection {
   setGameBananaFeaturedCardPositions() {
     const gsapRef = window.gsap;
     const cards = document.querySelectorAll<HTMLElement>(
-      '#social-gamebanana-carousel .social-gamebanana-card-featured',
+      '#gamebanana-carousel .gamebanana-card-featured',
     );
 
     cards.forEach((card) => {

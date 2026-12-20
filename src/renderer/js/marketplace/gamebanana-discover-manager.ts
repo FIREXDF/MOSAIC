@@ -1,4 +1,4 @@
-class SocialGameBananaManager extends SocialManagerBase {
+class GameBananaDiscoverManager extends GameBananaDiscoverBase {
   filters = new GameBananaFiltersSection(this);
   requirements = new GameBananaRequirementsSection(this);
   transitions = new GameBananaTransitionsSection(this);
@@ -8,13 +8,12 @@ class SocialGameBananaManager extends SocialManagerBase {
   async loadDiscover() {
     this.gameBananaDetailRequestId++;
     this.gameBananaUmcState = null;
-    const discoverContent = document.querySelector<HTMLElement>(
-      '#social-discover-content',
-    );
+    const discoverContent =
+      document.querySelector<HTMLElement>('#discover-content');
     if (!discoverContent) return;
 
-    discoverContent.innerHTML = `<div class="social-loading"><i class="bi bi-hourglass-split"></i><p>${escapeHtml(
-      this.getSocialTranslation('social.loadingMods', 'Loading mods...'),
+    discoverContent.innerHTML = `<div class="discover-loading"><i class="bi bi-hourglass-split"></i><p>${escapeHtml(
+      this.getTranslation('social.loadingMods', 'Loading mods...'),
     )}</p></div>`;
 
     try {
@@ -45,25 +44,25 @@ class SocialGameBananaManager extends SocialManagerBase {
       featuredMods.forEach((mod) => this.cacheGameBananaSubmission(mod));
 
       discoverContent.innerHTML = `
-        <div class="social-gamebanana-top-search">
+        <div class="gamebanana-top-search">
           ${this.filters.renderGameBananaSearchControl()}
         </div>
-        <div class="social-gamebanana-featured">
-          <div class="social-gamebanana-carousel-header">
-            <h3 class="social-gamebanana-section-title">${escapeHtml(
-              this.getSocialTranslation('social.featured', 'Featured'),
+        <div class="gamebanana-featured">
+          <div class="gamebanana-carousel-header">
+            <h3 class="gamebanana-section-title">${escapeHtml(
+              this.getTranslation('social.featured', 'Featured'),
             )}</h3>
-            <div class="social-gamebanana-carousel-actions">
-              <button class="social-gamebanana-carousel-btn" data-direction="prev" aria-label="${escapeHtml(
-                this.getSocialTranslation(
+            <div class="gamebanana-carousel-actions">
+              <button class="gamebanana-carousel-btn" data-direction="prev" aria-label="${escapeHtml(
+                this.getTranslation(
                   'social.previousFeaturedMod',
                   'Previous featured mod',
                 ),
               )}">
                 <i class="bi bi-chevron-left"></i>
               </button>
-              <button class="social-gamebanana-carousel-btn" data-direction="next" aria-label="${escapeHtml(
-                this.getSocialTranslation(
+              <button class="gamebanana-carousel-btn" data-direction="next" aria-label="${escapeHtml(
+                this.getTranslation(
                   'social.nextFeaturedMod',
                   'Next featured mod',
                 ),
@@ -72,12 +71,12 @@ class SocialGameBananaManager extends SocialManagerBase {
               </button>
             </div>
           </div>
-          <div id="social-gamebanana-carousel" class="social-gamebanana-carousel">
+          <div id="gamebanana-carousel" class="gamebanana-carousel">
             ${
               featuredMods.length
                 ? this.featured.renderGameBananaFeaturedStack()
-                : `<div class="social-gamebanana-featured-empty">${escapeHtml(
-                    this.getSocialTranslation(
+                : `<div class="gamebanana-featured-empty">${escapeHtml(
+                    this.getTranslation(
                       'social.noFeaturedGameBananaMods',
                       'No featured GameBanana mods found.',
                     ),
@@ -85,22 +84,22 @@ class SocialGameBananaManager extends SocialManagerBase {
             }
           </div>
         </div>
-        <div class="social-gamebanana-mods">
-          <div class="social-gamebanana-mods-header">
-            <div class="social-gamebanana-mods-title-row">
-              <h3 class="social-gamebanana-section-title">${escapeHtml(
-                this.getSocialTranslation('social.mods', 'Mods'),
+        <div class="gamebanana-mods">
+          <div class="gamebanana-mods-header">
+            <div class="gamebanana-mods-title-row">
+              <h3 class="gamebanana-section-title">${escapeHtml(
+                this.getTranslation('social.mods', 'Mods'),
               )}</h3>
             </div>
-            <div class="social-gamebanana-mods-actions">
+            <div class="gamebanana-mods-actions">
               ${this.filters.renderGameBananaSortControl()}
-              <div id="social-gamebanana-pagination" class="social-gamebanana-pagination">
+              <div id="gamebanana-pagination" class="gamebanana-pagination">
                 ${this.renderGameBananaPagination(subfeedData)}
               </div>
             </div>
           </div>
           ${this.filters.renderGameBananaCategoryFilters()}
-          <div id="social-gamebanana-mods-content">
+          <div id="gamebanana-mods-content">
             ${this.renderGameBananaModsPage(subfeedData)}
           </div>
         </div>
@@ -109,9 +108,12 @@ class SocialGameBananaManager extends SocialManagerBase {
       this.featured.setGameBananaFeaturedCardPositions();
       this.hydrateVisibleGameBananaDownloadCounts();
     } catch (error) {
-      console.error('[Social] Error loading GameBanana featured mods:', error);
-      discoverContent.innerHTML = `<div class="social-error-state"><i class="bi bi-exclamation-triangle"></i><p>${escapeHtml(
-        this.getSocialTranslation(
+      console.error(
+        '[GameBanana] Error loading GameBanana featured mods:',
+        error,
+      );
+      discoverContent.innerHTML = `<div class="discover-error-state"><i class="bi bi-exclamation-triangle"></i><p>${escapeHtml(
+        this.getTranslation(
           'social.failedToLoadGameBananaMods',
           'Failed to load GameBanana mods.',
         ),
@@ -131,23 +133,23 @@ class SocialGameBananaManager extends SocialManagerBase {
 
         const gameBananaTarget = target.closest(
           [
-            '.social-gamebanana-nsfw-reveal-btn',
-            '.social-gamebanana-sort',
-            '.social-gamebanana-skin-select',
-            '.social-gamebanana-category-filter',
-            '.social-gamebanana-carousel-btn',
-            '.social-gamebanana-card-featured',
-            '.social-gamebanana-page-btn',
-            '.social-gamebanana-detail-back',
-            '.social-gamebanana-requirement-install',
-            '.social-gamebanana-requirement-link',
-            '.social-gamebanana-requirement-search',
-            '.social-gamebanana-gallery-thumb',
-            '.social-gamebanana-gallery-nav',
-            '.social-gamebanana-finished-work-btn',
-            '.social-gamebanana-external-btn',
-            '.social-gamebanana-file-download-btn',
-            '.social-gamebanana-card',
+            '.gamebanana-nsfw-reveal-btn',
+            '.gamebanana-sort',
+            '.gamebanana-skin-select',
+            '.gamebanana-category-filter',
+            '.gamebanana-carousel-btn',
+            '.gamebanana-card-featured',
+            '.gamebanana-page-btn',
+            '.gamebanana-detail-back',
+            '.gamebanana-requirement-install',
+            '.gamebanana-requirement-link',
+            '.gamebanana-requirement-search',
+            '.gamebanana-gallery-thumb',
+            '.gamebanana-gallery-nav',
+            '.gamebanana-finished-work-btn',
+            '.gamebanana-external-btn',
+            '.gamebanana-file-download-btn',
+            '.gamebanana-card',
           ].join(','),
         );
         if (!gameBananaTarget) return;
@@ -163,7 +165,7 @@ class SocialGameBananaManager extends SocialManagerBase {
 
   async handleGameBananaClickTarget(clickedElement: HTMLElement) {
     const skinToggle = clickedElement.closest<HTMLElement>(
-      '.social-gamebanana-skins-toggle',
+      '.gamebanana-skins-toggle',
     );
     if (skinToggle) {
       await this.filters.toggleGameBananaSkinSubcategories();
@@ -171,21 +173,21 @@ class SocialGameBananaManager extends SocialManagerBase {
     }
 
     const nsfwRevealButton = clickedElement.closest<HTMLButtonElement>(
-      '.social-gamebanana-nsfw-reveal-btn',
+      '.gamebanana-nsfw-reveal-btn',
     );
     if (nsfwRevealButton) {
       nsfwRevealButton
-        .closest<HTMLElement>('.social-gamebanana-preview-media')
+        .closest<HTMLElement>('.gamebanana-preview-media')
         ?.classList.add('is-revealed');
       return;
     }
 
     const skinOption = clickedElement.closest<HTMLElement>(
-      '.social-gamebanana-skin-select .custom-select-option',
+      '.gamebanana-skin-select .custom-select-option',
     );
     if (skinOption) {
       skinOption
-        .closest<HTMLElement>('.social-gamebanana-skin-select')
+        .closest<HTMLElement>('.gamebanana-skin-select')
         ?.classList.remove('open');
       await this.filters.setGameBananaSkinSubcategory(
         Number(skinOption.getAttribute('data-skin-value')),
@@ -194,11 +196,11 @@ class SocialGameBananaManager extends SocialManagerBase {
     }
 
     const sortOption = clickedElement.closest<HTMLElement>(
-      '.social-gamebanana-sort .custom-select-option',
+      '.gamebanana-sort .custom-select-option',
     );
     if (sortOption) {
       sortOption
-        .closest<HTMLElement>('.social-gamebanana-sort')
+        .closest<HTMLElement>('.gamebanana-sort')
         ?.classList.remove('open');
       await this.filters.setGameBananaDiscoverSort(
         sortOption.getAttribute('data-sort-value') || 'recent',
@@ -207,7 +209,7 @@ class SocialGameBananaManager extends SocialManagerBase {
     }
 
     const sortSelect = clickedElement.closest<HTMLElement>(
-      '.social-gamebanana-sort, .social-gamebanana-skin-select',
+      '.gamebanana-sort, .gamebanana-skin-select',
     );
     if (sortSelect) {
       const wasOpen = sortSelect.classList.contains('open');
@@ -221,7 +223,7 @@ class SocialGameBananaManager extends SocialManagerBase {
     }
 
     const categoryFilterButton = clickedElement.closest<HTMLButtonElement>(
-      '.social-gamebanana-category-filter',
+      '.gamebanana-category-filter',
     );
     if (categoryFilterButton) {
       await this.filters.setGameBananaCategoryFilter(
@@ -231,7 +233,7 @@ class SocialGameBananaManager extends SocialManagerBase {
     }
 
     const carouselButton = clickedElement.closest<HTMLElement>(
-      '.social-gamebanana-carousel-btn',
+      '.gamebanana-carousel-btn',
     );
     if (carouselButton) {
       const direction =
@@ -241,7 +243,7 @@ class SocialGameBananaManager extends SocialManagerBase {
     }
 
     const featuredCard = clickedElement.closest<HTMLElement>(
-      '.social-gamebanana-card-featured',
+      '.gamebanana-card-featured',
     );
     if (featuredCard) {
       const featuredPosition = featuredCard.getAttribute(
@@ -261,7 +263,7 @@ class SocialGameBananaManager extends SocialManagerBase {
     }
 
     const pageButton = clickedElement.closest<HTMLButtonElement>(
-      '.social-gamebanana-page-btn',
+      '.gamebanana-page-btn',
     );
     if (pageButton) {
       if (pageButton.disabled) return;
@@ -275,13 +277,13 @@ class SocialGameBananaManager extends SocialManagerBase {
       return;
     }
 
-    if (clickedElement.closest('.social-gamebanana-detail-back')) {
+    if (clickedElement.closest('.gamebanana-detail-back')) {
       await this.transitions.returnFromGameBananaDetail();
       return;
     }
 
     const requirementInstallBtn = clickedElement.closest<HTMLButtonElement>(
-      '.social-gamebanana-requirement-install',
+      '.gamebanana-requirement-install',
     );
     if (requirementInstallBtn) {
       if (requirementInstallBtn.disabled) return;
@@ -312,7 +314,7 @@ class SocialGameBananaManager extends SocialManagerBase {
     }
 
     const requirementLinkBtn = clickedElement.closest<HTMLButtonElement>(
-      '.social-gamebanana-requirement-link',
+      '.gamebanana-requirement-link',
     );
     if (requirementLinkBtn) {
       const url = requirementLinkBtn.getAttribute('data-url');
@@ -323,7 +325,7 @@ class SocialGameBananaManager extends SocialManagerBase {
     }
 
     const requirementSearchBtn = clickedElement.closest<HTMLButtonElement>(
-      '.social-gamebanana-requirement-search',
+      '.gamebanana-requirement-search',
     );
     if (requirementSearchBtn) {
       const query = requirementSearchBtn.getAttribute('data-query') || '';
@@ -340,12 +342,10 @@ class SocialGameBananaManager extends SocialManagerBase {
     }
 
     const galleryThumb = clickedElement.closest<HTMLButtonElement>(
-      '.social-gamebanana-gallery-thumb',
+      '.gamebanana-gallery-thumb',
     );
     if (galleryThumb) {
-      const gallery = galleryThumb.closest<HTMLElement>(
-        '.social-gamebanana-gallery',
-      );
+      const gallery = galleryThumb.closest<HTMLElement>('.gamebanana-gallery');
       const index = Number(galleryThumb.getAttribute('data-gallery-index'));
       if (gallery && Number.isFinite(index)) {
         this.detail.updateGameBananaGallery(gallery, index);
@@ -354,12 +354,10 @@ class SocialGameBananaManager extends SocialManagerBase {
     }
 
     const galleryNav = clickedElement.closest<HTMLButtonElement>(
-      '.social-gamebanana-gallery-nav',
+      '.gamebanana-gallery-nav',
     );
     if (galleryNav) {
-      const gallery = galleryNav.closest<HTMLElement>(
-        '.social-gamebanana-gallery',
-      );
+      const gallery = galleryNav.closest<HTMLElement>('.gamebanana-gallery');
       const currentIndex = Number(
         gallery?.getAttribute('data-gallery-index') || 0,
       );
@@ -373,7 +371,7 @@ class SocialGameBananaManager extends SocialManagerBase {
     }
 
     const finishedWorkBtn = clickedElement.closest<HTMLButtonElement>(
-      '.social-gamebanana-finished-work-btn',
+      '.gamebanana-finished-work-btn',
     );
     if (finishedWorkBtn) {
       const modelName = finishedWorkBtn.getAttribute('data-gb-model');
@@ -384,7 +382,7 @@ class SocialGameBananaManager extends SocialManagerBase {
           submissionId,
           sourceKind: 'grid',
           page: this.gameBananaModsPage,
-          scrollTop: this.transitions.getSocialMainScrollTop(),
+          scrollTop: this.transitions.getMainScrollTop(),
         };
         await this.showGameBananaSubmissionDetails(modelName, submissionId);
       }
@@ -399,7 +397,7 @@ class SocialGameBananaManager extends SocialManagerBase {
     }
 
     const externalGameBananaBtn = clickedElement.closest<HTMLButtonElement>(
-      '.social-gamebanana-external-btn',
+      '.gamebanana-external-btn',
     );
     if (externalGameBananaBtn) {
       const url = externalGameBananaBtn.getAttribute('data-url');
@@ -410,7 +408,7 @@ class SocialGameBananaManager extends SocialManagerBase {
     }
 
     const fileDownloadBtn = clickedElement.closest<HTMLButtonElement>(
-      '.social-gamebanana-file-download-btn',
+      '.gamebanana-file-download-btn',
     );
     if (fileDownloadBtn) {
       if (fileDownloadBtn.disabled) return;
@@ -432,7 +430,7 @@ class SocialGameBananaManager extends SocialManagerBase {
           if (!shouldContinue) return;
 
           const pendingDownload =
-            this.detail.createGameBananaSocialPayload(downloadUrl);
+            this.detail.createGameBananaDownloadPayload(downloadUrl);
           const fallbackProtocolUrl = /^(?:fightplanner|mosaic):/i.test(
             downloadUrl,
           )
@@ -449,9 +447,8 @@ class SocialGameBananaManager extends SocialManagerBase {
       return;
     }
 
-    const gameBananaCard = clickedElement.closest<HTMLElement>(
-      '.social-gamebanana-card',
-    );
+    const gameBananaCard =
+      clickedElement.closest<HTMLElement>('.gamebanana-card');
     if (gameBananaCard) {
       const modelName = gameBananaCard.getAttribute('data-gb-model');
       const submissionId = gameBananaCard.getAttribute('data-gb-id');
@@ -463,7 +460,7 @@ class SocialGameBananaManager extends SocialManagerBase {
           sourceKind:
             this.transitions.getGameBananaCardSourceKind(gameBananaCard),
           page: this.gameBananaModsPage,
-          scrollTop: this.transitions.getSocialMainScrollTop(),
+          scrollTop: this.transitions.getMainScrollTop(),
         };
         await this.showGameBananaSubmissionDetails(
           modelName,
@@ -553,16 +550,16 @@ class SocialGameBananaManager extends SocialManagerBase {
     const requestId = ++this.gameBananaModsRequestId;
     const nextPage = Math.max(1, Math.min(page, this.gameBananaModsTotalPages));
     const modsContent = document.querySelector<HTMLElement>(
-      '#social-gamebanana-mods-content',
+      '#gamebanana-mods-content',
     );
     const pagination = document.querySelector<HTMLElement>(
-      '#social-gamebanana-pagination',
+      '#gamebanana-pagination',
     );
     if (!modsContent || !pagination) return;
 
     this.gameBananaModsPage = nextPage;
     modsContent.innerHTML =
-      '<div class="social-loading social-gamebanana-mods-loading"><i class="bi bi-hourglass-split"></i><p>Loading mods...</p></div>';
+      '<div class="discover-loading gamebanana-mods-loading"><i class="bi bi-hourglass-split"></i><p>Loading mods...</p></div>';
 
     try {
       const subfeedData = await this.fetchGameBananaModsPage(
@@ -578,9 +575,9 @@ class SocialGameBananaManager extends SocialManagerBase {
     } catch (error) {
       if (requestId !== this.gameBananaModsRequestId) return;
 
-      console.error('[Social] Error loading GameBanana mods page:', error);
+      console.error('[GameBanana] Error loading GameBanana mods page:', error);
       modsContent.innerHTML =
-        '<div class="social-error-state"><i class="bi bi-exclamation-triangle"></i><p>Failed to load mods</p></div>';
+        '<div class="discover-error-state"><i class="bi bi-exclamation-triangle"></i><p>Failed to load mods</p></div>';
     }
   }
 
@@ -592,13 +589,13 @@ class SocialGameBananaManager extends SocialManagerBase {
     visibleRecords.forEach((mod) => this.cacheGameBananaSubmission(mod));
 
     if (visibleRecords.length === 0) {
-      return `<div class="social-empty-state"><i class="bi bi-inbox"></i><p>${escapeHtml(
-        this.getSocialTranslation('social.noModsFound', 'No mods found.'),
+      return `<div class="discover-empty-state"><i class="bi bi-inbox"></i><p>${escapeHtml(
+        this.getTranslation('social.noModsFound', 'No mods found.'),
       )}</p></div>`;
     }
 
     return `
-      <div class="social-gamebanana-grid">
+      <div class="gamebanana-grid">
         ${visibleRecords.map((mod) => this.renderGameBananaModCard(mod)).join('')}
       </div>
     `;
@@ -630,7 +627,7 @@ class SocialGameBananaManager extends SocialManagerBase {
     const value = count == null ? '...' : this.formatGameBananaCount(count);
 
     return `
-      <span class="social-gamebanana-card-downloads" data-gb-model="${escapeHtml(modelName)}" data-gb-id="${escapeHtml(submissionId)}" title="Total downloads">
+      <span class="gamebanana-card-downloads" data-gb-model="${escapeHtml(modelName)}" data-gb-id="${escapeHtml(submissionId)}" title="Total downloads">
         <i class="bi bi-download"></i>
         <span>${value}</span>
       </span>
@@ -650,7 +647,7 @@ class SocialGameBananaManager extends SocialManagerBase {
   ) {
     const targets = Array.from(
       document.querySelectorAll<HTMLElement>(
-        '#social-discover-content .social-gamebanana-card-downloads',
+        '#discover-content .gamebanana-card-downloads',
       ),
     );
     const uniqueTargets = targets.filter((target, index, list) => {
@@ -744,7 +741,7 @@ class SocialGameBananaManager extends SocialManagerBase {
       return count == null ? null : count;
     } catch (error) {
       console.warn(
-        '[Social] Failed to fetch GameBanana download count:',
+        '[GameBanana] Failed to fetch GameBanana download count:',
         error,
       );
       return null;
@@ -757,7 +754,7 @@ class SocialGameBananaManager extends SocialManagerBase {
     count: number,
   ) {
     document
-      .querySelectorAll<HTMLElement>('.social-gamebanana-card-downloads')
+      .querySelectorAll<HTMLElement>('.gamebanana-card-downloads')
       .forEach((element) => {
         if (
           element.getAttribute('data-gb-model') !== modelName ||
@@ -890,32 +887,6 @@ class SocialGameBananaManager extends SocialManagerBase {
     }
   }
 
-  getGameBananaInfoFromFightPlannerLink(link?: string) {
-    if (!link) return null;
-
-    const match = link.match(/mmdl\/\d+,([^,]+),(\d+)/i);
-    if (!match?.[1] || !match?.[2]) return null;
-
-    return {
-      modelName: match[1],
-      submissionId: match[2],
-    };
-  }
-
-  getGameBananaInfoFromSocialMod(mod: any) {
-    const linkInfo = this.getGameBananaInfoFromFightPlannerLink(mod?.link);
-    if (linkInfo) return linkInfo;
-
-    if (mod?.modId) {
-      return {
-        modelName: 'Mod',
-        submissionId: String(mod.modId),
-      };
-    }
-
-    return null;
-  }
-
   renderGameBananaPagination(subfeedData: GameBananaSubfeedResponse) {
     const metadata = subfeedData?._aMetadata || {};
     const isComplete = metadata._bIsComplete === true;
@@ -924,11 +895,11 @@ class SocialGameBananaManager extends SocialManagerBase {
       !isComplete && this.gameBananaModsPage < this.gameBananaModsTotalPages;
 
     return `
-      <button class="social-gamebanana-page-btn" data-page-action="prev" ${canGoBack ? '' : 'disabled'}>
+      <button class="gamebanana-page-btn" data-page-action="prev" ${canGoBack ? '' : 'disabled'}>
         <i class="bi bi-chevron-left"></i>
       </button>
-      <span class="social-gamebanana-page-label">${escapeHtml(
-        this.getSocialTranslation(
+      <span class="gamebanana-page-label">${escapeHtml(
+        this.getTranslation(
           'social.pageLabel',
           'Page {{current}} / {{total}}',
           {
@@ -937,7 +908,7 @@ class SocialGameBananaManager extends SocialManagerBase {
           },
         ),
       )}</span>
-      <button class="social-gamebanana-page-btn" data-page-action="next" ${canGoNext ? '' : 'disabled'}>
+      <button class="gamebanana-page-btn" data-page-action="next" ${canGoNext ? '' : 'disabled'}>
         <i class="bi bi-chevron-right"></i>
       </button>
     `;
@@ -962,28 +933,28 @@ class SocialGameBananaManager extends SocialManagerBase {
     const isNsfw = this.isGameBananaSubmissionNsfw(mod);
 
     return `
-      <article class="social-gamebanana-card social-gamebanana-card-compact" data-url="${url}" data-gb-id="${id}" data-gb-model="${model}">
+      <article class="gamebanana-card gamebanana-card-compact" data-url="${url}" data-gb-id="${id}" data-gb-model="${model}">
         ${
           imageUrl
             ? this.renderGameBananaPreviewMedia(
-                `<img src="${imageUrl}" alt="${name}" class="social-gamebanana-card-image">`,
+                `<img src="${imageUrl}" alt="${name}" class="gamebanana-card-image">`,
                 this.shouldBlurGameBananaPreview(isNsfw),
               )
-            : '<div class="social-gamebanana-card-image social-gamebanana-image-placeholder"><i class="bi bi-image"></i></div>'
+            : '<div class="gamebanana-card-image gamebanana-image-placeholder"><i class="bi bi-image"></i></div>'
         }
-        <div class="social-gamebanana-card-body">
-          <p class="social-gamebanana-card-category">${category}</p>
-          <h3 class="social-gamebanana-card-title">${name}</h3>
-          <p class="social-gamebanana-card-creator">${escapeHtml(
-            this.getSocialTranslation('social.byAuthor', 'by {{author}}', {
+        <div class="gamebanana-card-body">
+          <p class="gamebanana-card-category">${category}</p>
+          <h3 class="gamebanana-card-title">${name}</h3>
+          <p class="gamebanana-card-creator">${escapeHtml(
+            this.getTranslation('social.byAuthor', 'by {{author}}', {
               author: creator,
             }),
           )}</p>
-          <div class="social-gamebanana-card-footer">
+          <div class="gamebanana-card-footer">
             <span><i class="bi bi-hand-thumbs-up"></i> ${likes}</span>
             <span><i class="bi bi-eye"></i> ${views}</span>
             ${this.renderGameBananaDownloadStat(mod, model, id)}
-            <button class="social-gamebanana-open-btn" data-url="${url}">
+            <button class="gamebanana-open-btn" data-url="${url}">
               <i class="bi bi-info-circle"></i>
             </button>
           </div>
@@ -994,20 +965,20 @@ class SocialGameBananaManager extends SocialManagerBase {
 
   renderGameBananaPreviewMedia(imageHtml: string, isNsfw: boolean) {
     return `
-      <div class="social-gamebanana-preview-media ${isNsfw ? 'is-nsfw' : ''}">
+      <div class="gamebanana-preview-media ${isNsfw ? 'is-nsfw' : ''}">
         ${imageHtml}
         ${
           isNsfw
-            ? `<div class="social-gamebanana-nsfw-overlay" aria-label="${escapeHtml(
-                this.getSocialTranslation(
+            ? `<div class="gamebanana-nsfw-overlay" aria-label="${escapeHtml(
+                this.getTranslation(
                   'social.nsfwPreviewBlurred',
                   'NSFW preview blurred',
                 ),
               )}">
                 <i class="bi bi-eye-slash"></i>
                 <span>NSFW</span>
-                <button class="social-gamebanana-nsfw-reveal-btn" type="button">${escapeHtml(
-                  this.getSocialTranslation('social.showAnyway', 'Show anyway'),
+                <button class="gamebanana-nsfw-reveal-btn" type="button">${escapeHtml(
+                  this.getTranslation('social.showAnyway', 'Show anyway'),
                 )}</button>
               </div>`
             : ''
@@ -1271,27 +1242,27 @@ class SocialGameBananaManager extends SocialManagerBase {
       }
 
       slowCheckModal = window.modalManager.showCustomModal({
-        id: 'social-slow-dependency-check-modal',
-        title: this.getSocialTranslation(
+        id: 'discover-slow-dependency-check-modal',
+        title: this.getTranslation(
           'social.slowDependencyCheckTitle',
           'Dependency check is taking longer than expected',
         ),
         body: `<p>${escapeHtml(
-          this.getSocialTranslation(
+          this.getTranslation(
             'social.slowDependencyCheckMessage',
             'You can disable dependency checks to speed up downloads and improve responsiveness. MOSAIC will no longer warn about missing requirements before downloading.',
           ),
         )}</p>`,
         buttons: [
           {
-            text: this.getSocialTranslation(
+            text: this.getTranslation(
               'social.keepDependencyCheck',
               'Keep checking',
             ),
             type: 'secondary',
           },
           {
-            text: this.getSocialTranslation(
+            text: this.getTranslation(
               'social.disableDependencyCheck',
               'Disable checks',
             ),
@@ -1350,7 +1321,7 @@ class SocialGameBananaManager extends SocialManagerBase {
           : 'Manual install needed';
 
         return `
-          <li class="social-gamebanana-missing-requirement">
+          <li class="gamebanana-missing-requirement">
             <strong>${escapeHtml(requirement.name)}</strong>
             <span>${escapeHtml(requirement.reason)} - ${source}</span>
           </li>
@@ -1367,10 +1338,10 @@ class SocialGameBananaManager extends SocialManagerBase {
       };
 
       window.modalManager.showCustomModal({
-        id: 'social-gamebanana-requirements-warning-modal',
+        id: 'gamebanana-requirements-warning-modal',
         title: 'Missing requirements',
         body: `
-          <div class="social-gamebanana-requirements-warning">
+          <div class="gamebanana-requirements-warning">
             <p>This mod lists requirements that are not currently active in your plugins folder.</p>
             <ul>${items}</ul>
             <p>You can continue, but the mod may crash or not work correctly until these dependencies are installed and enabled.</p>
@@ -1409,7 +1380,10 @@ class SocialGameBananaManager extends SocialManagerBase {
       );
       return storedValue !== false;
     } catch (error) {
-      console.warn('[Social] Failed to read dependency check setting:', error);
+      console.warn(
+        '[GameBanana] Failed to read dependency check setting:',
+        error,
+      );
       return true;
     }
   }
@@ -1430,7 +1404,7 @@ class SocialGameBananaManager extends SocialManagerBase {
         false,
       );
     } catch (error) {
-      console.warn('[Social] Failed to disable dependency checks:', error);
+      console.warn('[GameBanana] Failed to disable dependency checks:', error);
     }
   }
 
@@ -1487,7 +1461,7 @@ class SocialGameBananaManager extends SocialManagerBase {
         detailData = detailsResult.data;
       } else if (detailsResult) {
         console.warn(
-          '[Social] Failed to fetch GameBanana details:',
+          '[GameBanana] Failed to fetch GameBanana details:',
           detailsResult,
         );
       }
@@ -1495,7 +1469,10 @@ class SocialGameBananaManager extends SocialManagerBase {
       if (filesResult?.success && Array.isArray(filesResult.files)) {
         filesData = filesResult.files;
       } else if (filesResult) {
-        console.warn('[Social] Failed to fetch GameBanana files:', filesResult);
+        console.warn(
+          '[GameBanana] Failed to fetch GameBanana files:',
+          filesResult,
+        );
       }
 
       if (fallback && this.gameBananaPreviewAnimation) {
@@ -1521,7 +1498,7 @@ class SocialGameBananaManager extends SocialManagerBase {
       await this.transitions.fadeGameBananaDetailInfo('in');
     } catch (error) {
       if (requestId !== this.gameBananaDetailRequestId) return;
-      console.error('[Social] Error loading GameBanana details:', error);
+      console.error('[GameBanana] Error loading GameBanana details:', error);
       this.detail.renderGameBananaDetailPage(null, fallback, false);
       this.transitions.scrollGameBananaDetailToTop();
       if (!fallback) {
@@ -1538,7 +1515,7 @@ class SocialGameBananaManager extends SocialManagerBase {
     const gsapRef = window.gsap;
     const cards = Array.from(
       document.querySelectorAll<HTMLElement>(
-        '#social-gamebanana-carousel .social-gamebanana-card-featured',
+        '#gamebanana-carousel .gamebanana-card-featured',
       ),
     );
 

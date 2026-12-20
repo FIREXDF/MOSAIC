@@ -1,9 +1,8 @@
-class MarketplaceDiscover extends SocialGameBananaManager {
+class MarketplaceDiscover extends GameBananaDiscoverManager {
   private started = false;
 
   async initialize() {
-    if (this.started || !document.querySelector('#social-discover-content'))
-      return;
+    if (this.started || !document.querySelector('#discover-content')) return;
 
     this.started = true;
     this.filters.setupGameBananaSearchEvents();

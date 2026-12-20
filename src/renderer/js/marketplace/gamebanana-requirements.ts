@@ -1,7 +1,7 @@
 class GameBananaRequirementsSection {
-  manager: SocialGameBananaManager;
+  manager: GameBananaDiscoverManager;
 
-  constructor(manager: SocialGameBananaManager) {
+  constructor(manager: GameBananaDiscoverManager) {
     this.manager = manager;
   }
 
@@ -123,7 +123,10 @@ class GameBananaRequirementsSection {
           return true;
         }
       } catch (error) {
-        console.warn('[Social] Failed to check Skyline installation:', error);
+        console.warn(
+          '[GameBanana] Failed to check Skyline installation:',
+          error,
+        );
       }
     }
 
@@ -220,9 +223,9 @@ class GameBananaRequirementsSection {
     if (!requirements.length) return '';
 
     return `
-      <div class="social-gamebanana-requirements">
-        <h4 class="social-gamebanana-requirements-title">Requirements</h4>
-        <div class="social-gamebanana-requirements-list">
+      <div class="gamebanana-requirements">
+        <h4 class="gamebanana-requirements-title">Requirements</h4>
+        <div class="gamebanana-requirements-list">
           ${requirements
             .map((requirement) =>
               this.renderGameBananaRequirementItem(requirement),
@@ -258,34 +261,34 @@ class GameBananaRequirementsSection {
         : 'Manual search';
     const installButton =
       !installedPlugin && marketplacePlugin
-        ? `<button class="social-gamebanana-requirement-install" data-plugin-name="${escapeHtml(marketplacePlugin.name)}" data-plugin-repo="${escapeHtml(marketplacePlugin.repo)}">
+        ? `<button class="gamebanana-requirement-install" data-plugin-name="${escapeHtml(marketplacePlugin.name)}" data-plugin-repo="${escapeHtml(marketplacePlugin.repo)}">
             <i class="bi bi-download"></i>
             <span>Install</span>
           </button>`
         : '';
     const openButton = url
-      ? `<button class="social-gamebanana-requirement-link" data-url="${url}">
+      ? `<button class="gamebanana-requirement-link" data-url="${url}">
           <i class="bi bi-box-arrow-up-right"></i>
           <span>Open</span>
         </button>`
       : '';
 
     return `
-      <div class="social-gamebanana-requirement ${statusClass}">
-        <div class="social-gamebanana-requirement-main">
+      <div class="gamebanana-requirement ${statusClass}">
+        <div class="gamebanana-requirement-main">
           <strong>${name}</strong>
           <span>${statusText}</span>
         </div>
-        <div class="social-gamebanana-requirement-actions">
+        <div class="gamebanana-requirement-actions">
           ${installButton}
           ${openButton}
           ${
             !marketplacePlugin
-              ? `<button class="social-gamebanana-requirement-search" data-query="${searchQuery}" data-provider="gamebanana">
+              ? `<button class="gamebanana-requirement-search" data-query="${searchQuery}" data-provider="gamebanana">
                   <i class="bi bi-search"></i>
                   <span>GameBanana</span>
                 </button>
-                <button class="social-gamebanana-requirement-search" data-query="${searchQuery}" data-provider="google">
+                <button class="gamebanana-requirement-search" data-query="${searchQuery}" data-provider="google">
                   <i class="bi bi-google"></i>
                   <span>Google</span>
                 </button>`
@@ -587,7 +590,7 @@ class GameBananaRequirementsSection {
     try {
       const result = await window.electronAPI.scanGameBananaReadme(downloadUrl);
       if (!result?.success || !Array.isArray(result.readmes)) {
-        console.warn('[Social] README scan failed:', result);
+        console.warn('[GameBanana] README scan failed:', result);
         return [];
       }
 
@@ -597,7 +600,7 @@ class GameBananaRequirementsSection {
 
       return requirements;
     } catch (error) {
-      console.warn('[Social] Failed to scan GameBanana README:', error);
+      console.warn('[GameBanana] Failed to scan GameBanana README:', error);
       return [];
     }
   }

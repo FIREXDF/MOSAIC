@@ -1,0 +1,1638 @@
+.discover-tab {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.marketplace-coming-soon-title {
+  margin: 0;
+  color: var(--accent-color);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.discover-layout {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.discover-layout .discover-main-content {
+  padding: 28px 32px;
+}
+
+.discover-main-content {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 32px;
+  background: var(--bg-primary);
+}
+
+.discover-section {
+  display: none;
+  flex-direction: column;
+  gap: 24px;
+  opacity: 1;
+  transform: translateX(0);
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
+}
+
+.discover-section.active {
+  display: flex;
+}
+
+.discover-section-header {
+  margin-bottom: 8px;
+}
+
+.discover-section-title {
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0 0 8px 0;
+}
+
+.discover-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  color: var(--text-muted);
+  gap: 16px;
+}
+
+.discover-loading i {
+  font-size: 48px;
+  color: var(--accent-color);
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.discover-loading p {
+  margin: 0;
+  font-size: 16px;
+}
+
+.discover-content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.discover-content {
+  gap: 0;
+}
+
+.discover-content > * + * {
+  margin-top: 24px;
+}
+
+.gamebanana-featured,
+.gamebanana-mods {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gamebanana-featured {
+  max-height: 560px;
+  overflow: hidden;
+  transition:
+    max-height 0.28s ease,
+    margin-top 0.28s ease,
+    opacity 0.2s ease,
+    filter 0.2s ease,
+    transform 0.28s ease;
+}
+
+#discover-content.is-searching-gamebanana .gamebanana-featured {
+  max-height: 0;
+  margin-top: 0;
+  opacity: 0;
+  filter: saturate(0.7);
+  pointer-events: none;
+  transform: translateY(-8px);
+}
+
+#discover-content.is-searching-gamebanana .gamebanana-mods {
+  margin-top: 16px;
+}
+
+.gamebanana-top-search {
+  display: flex;
+  justify-content: center;
+}
+
+.gamebanana-top-search .gamebanana-search {
+  width: min(520px, 100%);
+}
+
+.gamebanana-carousel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gamebanana-mods-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.gamebanana-mods-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+}
+
+.gamebanana-mods-title-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.gamebanana-section-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.gamebanana-search {
+  width: min(340px, 42vw);
+  min-width: 220px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-muted);
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.gamebanana-search:focus-within {
+  border-color: var(--border-hover);
+  background: var(--bg-tertiary);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.12);
+}
+
+.gamebanana-search i {
+  flex-shrink: 0;
+  font-size: 14px;
+}
+
+.gamebanana-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.gamebanana-search input::placeholder {
+  color: var(--text-muted);
+}
+
+.gamebanana-category-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px 0;
+}
+
+.gamebanana-category-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.gamebanana-category-filter i {
+  font-size: 13px;
+}
+
+.gamebanana-category-filter:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+
+.gamebanana-category-filter.is-active {
+  border-color: var(--accent-color);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--text-primary);
+}
+
+.gamebanana-subcategory-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -6px 0 16px 0;
+  padding-left: 2px;
+}
+
+.gamebanana-skin-picker {
+  align-items: center;
+  gap: 10px;
+}
+
+.gamebanana-skin-picker-label {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.gamebanana-skin-select {
+  width: min(260px, 100%);
+  flex-shrink: 0;
+  background-color: var(--border-color);
+  border-color: var(--border-hover);
+}
+
+.gamebanana-skin-select:focus {
+  outline: none;
+  border-color: var(--accent-color);
+}
+
+.gamebanana-sort {
+  width: 170px;
+  flex-shrink: 0;
+  background-color: var(--border-color);
+  border-color: var(--border-hover);
+}
+
+.gamebanana-sort .custom-select-trigger,
+.gamebanana-skin-select .custom-select-trigger {
+  min-height: 34px;
+  padding: 0 12px;
+}
+
+.gamebanana-sort .custom-select-trigger .selected-value,
+.gamebanana-skin-select .custom-select-trigger .selected-value {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.gamebanana-sort .custom-select-dropdown {
+  min-width: 190px;
+}
+
+.gamebanana-subcategory-loading {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.gamebanana-carousel-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.gamebanana-pagination {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.gamebanana-carousel-btn,
+.gamebanana-external-btn,
+.gamebanana-finished-work-btn,
+.gamebanana-open-btn,
+.gamebanana-page-btn {
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.gamebanana-carousel-btn {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gamebanana-page-btn {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gamebanana-carousel-btn:hover,
+.gamebanana-external-btn:hover,
+.gamebanana-finished-work-btn:hover,
+.gamebanana-open-btn:hover,
+.gamebanana-page-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+
+.gamebanana-page-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.gamebanana-page-label {
+  min-width: 94px;
+  text-align: center;
+}
+
+.gamebanana-carousel {
+  position: relative;
+  min-height: 456px;
+  overflow: visible;
+  perspective: 1000px;
+  padding-bottom: 28px;
+}
+
+.gamebanana-featured-empty {
+  min-height: 260px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.gamebanana-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.gamebanana-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.gamebanana-card:hover {
+  border-color: var(--border-hover);
+  background: var(--bg-tertiary);
+  box-shadow: var(--shadow-md);
+}
+
+.gamebanana-card-featured {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: min(560px, 68%);
+  min-height: 340px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) scale(0.88);
+  transform-origin: center center;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+}
+
+.gamebanana-card-featured.is-active {
+  z-index: 3;
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0) rotateY(0deg) scale(1);
+  box-shadow: var(--shadow-lg);
+}
+
+.gamebanana-card-featured.was-active {
+  z-index: 4;
+}
+
+.gamebanana-card-featured.is-previous {
+  z-index: 2;
+  opacity: 0.72;
+  pointer-events: auto;
+  transform: translateX(calc(-50% - 300px)) translateY(18px) rotateY(8deg)
+    scale(0.88);
+}
+
+.gamebanana-card-featured.is-next {
+  z-index: 2;
+  opacity: 0.72;
+  pointer-events: auto;
+  transform: translateX(calc(-50% + 300px)) translateY(18px) rotateY(-8deg)
+    scale(0.88);
+}
+
+.gamebanana-card-featured.is-hidden {
+  z-index: 1;
+  opacity: 0;
+  transform: translateX(-50%) translateY(32px) scale(0.8);
+}
+
+.gamebanana-card-featured:not(.is-active) {
+  filter: brightness(0.78);
+}
+
+.gamebanana-card-featured.is-previous:hover,
+.gamebanana-card-featured.is-next:hover {
+  filter: brightness(0.9);
+}
+
+.gamebanana-preview-media {
+  position: relative;
+  overflow: hidden;
+  background: var(--border-color);
+  pointer-events: none;
+}
+
+.gamebanana-preview-media.is-nsfw {
+  pointer-events: auto;
+}
+
+.gamebanana-featured-image,
+.gamebanana-card-image,
+.gamebanana-image-placeholder {
+  width: 100%;
+  display: block;
+  background: var(--border-color);
+}
+
+.gamebanana-featured-image,
+.gamebanana-image-placeholder {
+  aspect-ratio: 16 / 8;
+  object-fit: cover;
+}
+
+.gamebanana-card-image {
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.gamebanana-preview-media.is-nsfw img {
+  filter: blur(18px) saturate(0.72) brightness(0.7);
+  transform: scale(1.04);
+  pointer-events: none;
+}
+
+.gamebanana-preview-media.is-nsfw.is-revealed img {
+  filter: none;
+  transform: none;
+}
+
+.gamebanana-preview-flyout.is-nsfw {
+  filter: blur(18px) saturate(0.72) brightness(0.7);
+  transform: scale(1.04);
+}
+
+.gamebanana-nsfw-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  pointer-events: auto;
+}
+
+.gamebanana-preview-media.is-revealed .gamebanana-nsfw-overlay {
+  display: none;
+}
+
+.gamebanana-nsfw-overlay i {
+  font-size: 16px;
+}
+
+.gamebanana-nsfw-reveal-btn {
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.48);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.gamebanana-nsfw-reveal-btn:hover {
+  background: rgba(0, 0, 0, 0.68);
+}
+
+.gamebanana-image-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: 36px;
+}
+
+.gamebanana-featured-body,
+.gamebanana-card-body {
+  padding: 14px;
+}
+
+.gamebanana-meta,
+.gamebanana-card-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.gamebanana-meta {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.gamebanana-card-category {
+  margin: 0 0 6px 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.gamebanana-card-title {
+  min-height: 40px;
+  margin: 0 0 6px 0;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.gamebanana-card-creator {
+  margin: 0 0 12px 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gamebanana-card-footer {
+  min-height: 32px;
+}
+
+.gamebanana-card-footer span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.gamebanana-open-btn {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+}
+
+.gamebanana-mods-loading {
+  min-height: 260px;
+}
+
+.gamebanana-detail-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 100%;
+}
+
+.gamebanana-detail-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gamebanana-external-btn {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 13px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.gamebanana-finished-work-btn {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 13px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.gamebanana-detail-layout {
+  display: grid;
+  grid-template-columns: minmax(320px, 46%) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.gamebanana-detail-image {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  height: auto;
+  max-height: 62vh;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--border-color);
+}
+
+.gamebanana-gallery {
+  min-width: 0;
+}
+
+.gamebanana-gallery-main {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.gamebanana-gallery-main .gamebanana-preview-media {
+  border-radius: 10px;
+}
+
+.gamebanana-detail-image.is-sliding {
+  animation: gameBananaImageSlide 0.26s ease both;
+}
+
+.gamebanana-gallery.slide-next .gamebanana-detail-image.is-sliding {
+  --gamebanana-gallery-slide-x: 18px;
+}
+
+.gamebanana-gallery.slide-prev .gamebanana-detail-image.is-sliding {
+  --gamebanana-gallery-slide-x: -18px;
+}
+
+@keyframes gameBananaImageSlide {
+  from {
+    opacity: 0;
+    transform: translateX(var(--gamebanana-gallery-slide-x, 18px));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.gamebanana-gallery-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: none;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--border-color);
+}
+
+.gamebanana-gallery.is-loading .gamebanana-gallery-loading {
+  display: flex;
+}
+
+.gamebanana-gallery.is-loading .gamebanana-detail-image {
+  opacity: 0;
+}
+
+.gamebanana-gallery-skeleton {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+}
+
+.gamebanana-gallery-skeleton-caption {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: min(72%, 360px);
+}
+
+.gamebanana-gallery-skeleton-caption span {
+  height: 10px;
+}
+
+.gamebanana-gallery-skeleton-caption span:last-child {
+  width: 58%;
+}
+
+.gamebanana-gallery-nav {
+  position: absolute;
+  top: 50%;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-color);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.54);
+  color: var(--text-primary);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: all 0.2s ease;
+}
+
+.gamebanana-gallery-nav:hover {
+  background: var(--accent-color);
+  color: var(--text-inverse);
+}
+
+.gamebanana-gallery-nav.is-prev {
+  left: 10px;
+}
+
+.gamebanana-gallery-nav.is-next {
+  right: 10px;
+}
+
+.gamebanana-gallery-caption {
+  margin: 10px 0 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.gamebanana-gallery-thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.gamebanana-gallery-thumb {
+  height: 54px;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-card);
+  cursor: pointer;
+  opacity: 0.72;
+  transition: all 0.2s ease;
+}
+
+.gamebanana-gallery-thumb.active,
+.gamebanana-gallery-thumb:hover {
+  border-color: var(--accent-color);
+  opacity: 1;
+}
+
+.gamebanana-gallery-thumb img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.gamebanana-preview-flyout {
+  position: fixed;
+  z-index: 10000;
+  display: block;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  border-radius: 10px;
+  pointer-events: none;
+  border: 1px solid var(--border-color);
+  background: var(--border-color);
+  box-shadow: var(--shadow-lg);
+}
+
+.gamebanana-detail-info {
+  min-width: 0;
+}
+
+.gamebanana-detail-meta,
+.gamebanana-detail-stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.gamebanana-detail-name {
+  margin: 10px 0 6px 0;
+  color: var(--text-primary);
+  font-size: 30px;
+  line-height: 1.25;
+}
+
+.gamebanana-detail-author {
+  margin: 0 0 14px 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.gamebanana-detail-stats {
+  padding: 10px 0;
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.gamebanana-detail-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gamebanana-detail-description {
+  margin: 14px 0 0 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.discover-umc-section {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-color);
+}
+
+.discover-umc-section[hidden],
+.discover-umc-image[hidden] {
+  display: none;
+}
+
+.discover-umc-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.discover-umc-heading h4 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+.discover-umc-moveset + .discover-umc-moveset {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-color);
+}
+
+.discover-umc-image {
+  display: block;
+  width: 100%;
+  max-width: 440px;
+  height: auto;
+  margin-bottom: 12px;
+  border-radius: 8px;
+}
+
+.discover-umc-moveset h5 {
+  margin: 0 0 12px;
+  font-size: 18px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.discover-umc-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px 20px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.discover-umc-facts > div {
+  min-width: 0;
+}
+.discover-umc-facts dt {
+  color: var(--text-secondary);
+  margin-bottom: 3px;
+}
+.discover-umc-facts dd {
+  margin: 0;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.discover-umc-moveset h6 {
+  margin: 18px 0 8px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.discover-umc-status {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.discover-umc-dependencies,
+.discover-umc-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.discover-umc-links {
+  margin-top: 14px;
+}
+.discover-umc-section .gamebanana-external-btn {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+}
+.discover-umc-section .gamebanana-external-btn span {
+  overflow-wrap: anywhere;
+}
+.discover-umc-section button:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 3px;
+}
+
+.gamebanana-requirements {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
+}
+
+.gamebanana-requirements-title {
+  margin: 0 0 10px 0;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.gamebanana-requirements-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gamebanana-requirement {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+}
+
+.gamebanana-requirement-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gamebanana-requirement-main strong {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gamebanana-requirement-main span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.gamebanana-requirement.is-installed .gamebanana-requirement-main span {
+  color: var(--success-color);
+}
+
+.gamebanana-requirement.is-installable .gamebanana-requirement-main span {
+  color: var(--accent-color);
+}
+
+.gamebanana-requirement-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.gamebanana-requirement-install,
+.gamebanana-requirement-link,
+.gamebanana-requirement-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 6px 9px;
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gamebanana-requirement-install {
+  border-color: var(--accent-color);
+  color: var(--accent-color);
+}
+
+.gamebanana-requirement-install:hover:not(:disabled),
+.gamebanana-requirement-link:hover,
+.gamebanana-requirement-search:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.gamebanana-requirement-install:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.gamebanana-requirements-warning {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.gamebanana-requirements-warning p {
+  margin: 0 0 12px 0;
+}
+
+.gamebanana-requirements-warning p:last-child {
+  margin-bottom: 0;
+}
+
+.gamebanana-requirements-warning ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gamebanana-missing-requirement {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+}
+
+.gamebanana-missing-requirement strong {
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.gamebanana-missing-requirement span {
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: right;
+}
+
+.gamebanana-wip-info {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-card);
+}
+
+.gamebanana-wip-title {
+  margin: 0 0 12px 0;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.gamebanana-wip-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.gamebanana-wip-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gamebanana-wip-item span,
+.gamebanana-wip-finished > span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.gamebanana-wip-item strong {
+  color: var(--text-primary);
+  font-size: 15px;
+}
+
+.gamebanana-wip-progress {
+  height: 8px;
+  margin-top: 14px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-tertiary);
+}
+
+.gamebanana-wip-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-color);
+}
+
+.gamebanana-wip-finished {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.gamebanana-skeleton-block {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--bg-card);
+}
+
+.gamebanana-skeleton-block::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--bg-hover) 48%,
+    transparent 100%
+  );
+  opacity: 0.7;
+  animation: gamebanana-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+
+.gamebanana-detail-image-skeleton {
+  border: 1px solid var(--border-color);
+}
+
+.gamebanana-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gamebanana-skeleton-pill {
+  width: 72px;
+  height: 14px;
+  border-radius: 999px;
+}
+
+.gamebanana-skeleton-pill-wide {
+  width: 132px;
+}
+
+.gamebanana-skeleton-title {
+  width: min(420px, 86%);
+  height: 36px;
+  margin: 12px 0 10px 0;
+}
+
+.gamebanana-skeleton-author {
+  width: 150px;
+  height: 14px;
+  margin-bottom: 14px;
+}
+
+.gamebanana-skeleton-stat {
+  width: 58px;
+  height: 14px;
+  border-radius: 999px;
+}
+
+.gamebanana-description-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.gamebanana-description-skeleton .gamebanana-skeleton-block {
+  width: 100%;
+  height: 14px;
+}
+
+.gamebanana-description-skeleton .gamebanana-skeleton-line-short {
+  width: 62%;
+}
+
+.gamebanana-file-card-skeleton {
+  cursor: default;
+}
+
+.gamebanana-file-card-skeleton .gamebanana-file-info {
+  flex: 1;
+}
+
+.gamebanana-skeleton-file-name {
+  width: min(280px, 72%);
+  height: 16px;
+  margin-bottom: 9px;
+}
+
+.gamebanana-skeleton-file-description {
+  width: min(360px, 92%);
+  height: 13px;
+  margin-bottom: 10px;
+}
+
+.gamebanana-skeleton-file-meta {
+  width: 78px;
+  height: 12px;
+  border-radius: 999px;
+}
+
+.gamebanana-skeleton-download-btn {
+  flex-shrink: 0;
+  width: 116px;
+  height: 38px;
+  border-radius: 8px;
+}
+
+@keyframes gamebanana-skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gamebanana-skeleton-block::after {
+    animation: none;
+  }
+}
+
+.gamebanana-files {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-color);
+}
+
+.gamebanana-files-title {
+  margin: 0 0 12px 0;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.gamebanana-files-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.gamebanana-files-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gamebanana-file-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-card);
+}
+
+.gamebanana-file-info {
+  min-width: 0;
+}
+
+.gamebanana-file-name {
+  margin: 0 0 5px 0;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gamebanana-file-description {
+  margin: 0 0 8px 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.gamebanana-file-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.gamebanana-file-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.gamebanana-file-download-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 112px;
+  padding: 9px 12px;
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  border-radius: 8px;
+  background: var(--bg-accent-subtle);
+  color: var(--accent-color);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.gamebanana-file-download-btn:hover:not(:disabled) {
+  background: rgba(var(--accent-rgb), 0.2);
+  border-color: rgba(var(--accent-rgb), 0.5);
+  color: var(--accent-hover);
+}
+
+.gamebanana-file-download-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (max-width: 720px) {
+  .gamebanana-carousel {
+    min-height: 392px;
+    padding-bottom: 24px;
+  }
+
+  .gamebanana-card-featured {
+    width: min(300px, 76%);
+    min-height: 310px;
+  }
+
+  .gamebanana-card-featured.is-previous {
+    transform: translateX(calc(-50% - 180px)) translateY(16px) rotateY(6deg)
+      scale(0.86);
+  }
+
+  .gamebanana-card-featured.is-next {
+    transform: translateX(calc(-50% + 180px)) translateY(16px) rotateY(-6deg)
+      scale(0.86);
+  }
+
+  .gamebanana-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gamebanana-mods-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .gamebanana-mods-actions {
+    width: 100%;
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .gamebanana-sort {
+    width: 100%;
+  }
+
+  .gamebanana-mods-title-row,
+  .gamebanana-search {
+    width: 100%;
+  }
+
+  .gamebanana-mods-title-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .gamebanana-detail-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .gamebanana-detail-name {
+    font-size: 24px;
+  }
+
+  .gamebanana-file-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .gamebanana-requirement {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .gamebanana-requirement-actions {
+    justify-content: flex-start;
+  }
+
+  .gamebanana-file-download-btn {
+    width: 100%;
+  }
+}
+
+.discover-mod-image {
+  width: 100%;
+  height: 160px;
+  object-fit: cover;
+  background: var(--border-color);
+}
+
+.discover-empty-state,
+.discover-error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  color: var(--text-muted);
+  gap: 16px;
+  text-align: center;
+}
+
+.discover-empty-state i,
+.discover-error-state i {
+  font-size: 64px;
+  color: var(--text-secondary);
+}
+
+.discover-error-state i {
+  color: var(--danger-color);
+}
+
+.discover-empty-state p,
+.discover-error-state p {
+  margin: 0;
+  font-size: 16px;
+}
+
+.discover-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--bg-accent-subtle);
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  border-radius: 8px;
+  color: var(--accent-color);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 24px;
+}
+
+.discover-back-button:hover {
+  background: rgba(var(--accent-rgb), 0.2);
+  border-color: rgba(var(--accent-rgb), 0.5);
+  color: var(--accent-hover);
+}
+
+/* Profile search */
+
+/* Settings Hint */
+
+/* Profile theme customization (badge-gated perk) */
+
+.profile-username-colored {
+  color: var(--profile-username-color, var(--text-primary));
+}
+
+.profile-username-gradient {
+  color: var(--profile-username-color, var(--text-primary));
+  text-decoration: underline;
+  text-decoration-color: var(--profile-banner-c1, var(--accent-color));
+  text-decoration-thickness: 3px;
+  text-underline-offset: 5px;
+}
+
+.profile-username-glow {
+  text-shadow:
+    0 0 6px var(--profile-accent, var(--accent-color)),
+    0 0 12px
+      color-mix(
+        in srgb,
+        var(--profile-accent, var(--accent-color)) 42%,
+        transparent
+      );
+}
+
+.profile-username-shadow {
+  color: var(--profile-username-color, var(--text-primary));
+  text-shadow: 2px 2px 0
+    color-mix(in srgb, var(--profile-banner-c1, var(--accent-color)) 74%, black);
+}
