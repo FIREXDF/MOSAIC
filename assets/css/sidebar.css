@@ -54,7 +54,7 @@
 }
 
 .sidebar-btn[data-tab='gamebanana'] {
-  --sidebar-tab-icon: url('../images/icons/social.svg');
+  --sidebar-tab-icon: url('../images/icons/gamebanana.svg');
 }
 
 .sidebar-btn[data-tab='settings'] {

@@ -1,4 +1,4 @@
-class SocialManagerBase {
+class GameBananaDiscoverBase {
   GAMEBANANA_TOP_SUBS_URL: string;
   GAMEBANANA_SUBFEED_URL: string;
   GAMEBANANA_API_URL: string;
@@ -154,7 +154,7 @@ class SocialManagerBase {
     }
   }
 
-  getSocialTranslation(
+  getTranslation(
     key: string,
     fallback: string,
     params: Record<string, string> = {},
