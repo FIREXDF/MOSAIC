@@ -33,10 +33,10 @@
     "openSite": "Apri sul sito"
   },
   "social": {
-    "slowDependencyCheckTitle": "",
-    "slowDependencyCheckMessage": "",
-    "keepDependencyCheck": "",
-    "disableDependencyCheck": "",
+    "slowDependencyCheckTitle": "Il controllo delle Dipendenze sta richiedendo più tempo del previsto",
+    "slowDependencyCheckMessage": "Puoi disabilitare il controllo delle dipendenze per velocizzare download e ridurre la latenza. MOSAIC non ti avvertira di prerequisiti mancanti prima di scaricare la mod.",
+    "keepDependencyCheck": "Ricontrolla",
+    "disableDependencyCheck": "Disattiva controlli",
     "discover": "",
     "discoverMods": "",
     "loadingMods": "",
