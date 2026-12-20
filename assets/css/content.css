@@ -2065,7 +2065,7 @@ body.no-animations .credits-footer i {
   color: var(--accent-color);
 }
 
-.news-article a.social-gamebanana-external-btn {
+.news-article a.gamebanana-external-btn {
   color: var(--text-primary);
   text-decoration: none;
 }

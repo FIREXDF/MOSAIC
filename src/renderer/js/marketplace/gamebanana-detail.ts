@@ -1,7 +1,7 @@
 class GameBananaDetailSection {
-  manager: SocialGameBananaManager;
+  manager: GameBananaDiscoverManager;
 
-  constructor(manager: SocialGameBananaManager) {
+  constructor(manager: GameBananaDiscoverManager) {
     this.manager = manager;
   }
 
@@ -27,7 +27,7 @@ class GameBananaDetailSection {
         : [];
 
     if (!galleryImages.length) {
-      return '<div class="social-gamebanana-detail-image social-gamebanana-image-placeholder"><i class="bi bi-image"></i></div>';
+      return '<div class="gamebanana-detail-image gamebanana-image-placeholder"><i class="bi bi-image"></i></div>';
     }
 
     const activeImage = galleryImages[0];
@@ -39,38 +39,38 @@ class GameBananaDetailSection {
         : this.getGameBananaDetailImageStyle(mod);
 
     return `
-      <div class="social-gamebanana-gallery" data-gallery-index="0">
-        <div class="social-gamebanana-gallery-main">
+      <div class="gamebanana-gallery" data-gallery-index="0">
+        <div class="gamebanana-gallery-main">
           ${this.manager.renderGameBananaPreviewMedia(
-            `<img src="${escapeHtml(activeImage.url)}" alt="${name}" class="social-gamebanana-detail-image"${imageStyle}>`,
+            `<img src="${escapeHtml(activeImage.url)}" alt="${name}" class="gamebanana-detail-image"${imageStyle}>`,
             this.manager.shouldBlurGameBananaPreview(isNsfw),
           )}
-          <div class="social-gamebanana-gallery-loading" aria-hidden="true">
-            <div class="social-gamebanana-gallery-skeleton social-gamebanana-skeleton-block"></div>
-            <div class="social-gamebanana-gallery-skeleton-caption">
-              <span class="social-gamebanana-skeleton-block"></span>
-              <span class="social-gamebanana-skeleton-block"></span>
+          <div class="gamebanana-gallery-loading" aria-hidden="true">
+            <div class="gamebanana-gallery-skeleton gamebanana-skeleton-block"></div>
+            <div class="gamebanana-gallery-skeleton-caption">
+              <span class="gamebanana-skeleton-block"></span>
+              <span class="gamebanana-skeleton-block"></span>
             </div>
           </div>
           ${
             galleryImages.length > 1
-              ? `<button class="social-gamebanana-gallery-nav is-prev" data-gallery-direction="-1" title="Previous image">
+              ? `<button class="gamebanana-gallery-nav is-prev" data-gallery-direction="-1" title="Previous image">
                   <i class="bi bi-chevron-left"></i>
                 </button>
-                <button class="social-gamebanana-gallery-nav is-next" data-gallery-direction="1" title="Next image">
+                <button class="gamebanana-gallery-nav is-next" data-gallery-direction="1" title="Next image">
                   <i class="bi bi-chevron-right"></i>
                 </button>`
               : ''
           }
         </div>
-        ${activeCaption ? `<p class="social-gamebanana-gallery-caption">${activeCaption}</p>` : ''}
+        ${activeCaption ? `<p class="gamebanana-gallery-caption">${activeCaption}</p>` : ''}
         ${
           galleryImages.length > 1
-            ? `<div class="social-gamebanana-gallery-thumbs">
+            ? `<div class="gamebanana-gallery-thumbs">
                 ${galleryImages
                   .map(
                     (image, index) =>
-                      `<button class="social-gamebanana-gallery-thumb ${index === 0 ? 'active' : ''}" data-gallery-index="${index}" data-image-url="${escapeHtml(image.url)}" data-caption="${escapeHtml(image.caption)}" data-width="${escapeHtml(image.width || '')}" data-height="${escapeHtml(image.height || '')}" title="Image ${index + 1}">
+                      `<button class="gamebanana-gallery-thumb ${index === 0 ? 'active' : ''}" data-gallery-index="${index}" data-image-url="${escapeHtml(image.url)}" data-caption="${escapeHtml(image.caption)}" data-width="${escapeHtml(image.width || '')}" data-height="${escapeHtml(image.height || '')}" title="Image ${index + 1}">
                         <img src="${escapeHtml(image.thumbUrl)}" alt="${name} ${index + 1}">
                       </button>`,
                   )
@@ -89,9 +89,8 @@ class GameBananaDetailSection {
     files: GameBananaFileEntry[] = [],
     contentLoading = false,
   ) {
-    const discoverContent = document.querySelector<HTMLElement>(
-      '#social-discover-content',
-    );
+    const discoverContent =
+      document.querySelector<HTMLElement>('#discover-content');
     if (!discoverContent) return;
 
     this.manager.gameBananaCurrentDetail = loading
@@ -126,7 +125,7 @@ class GameBananaDetailSection {
         details,
         fallback || undefined,
       ) ||
-        this.manager.getSocialTranslation(
+        this.manager.getTranslation(
           'social.noDescriptionAvailable',
           'No description available.',
         ),
@@ -139,28 +138,24 @@ class GameBananaDetailSection {
     );
 
     const detailImage = loading
-      ? '<div class="social-gamebanana-detail-image social-gamebanana-detail-image-skeleton social-gamebanana-skeleton-block"></div>'
+      ? '<div class="gamebanana-detail-image gamebanana-detail-image-skeleton gamebanana-skeleton-block"></div>'
       : this.renderGameBananaImageGallery(merged, name);
     const detailInfo = loading
       ? this.renderGameBananaDetailSkeletonInfo()
       : `
-        <div class="social-gamebanana-detail-info">
-          <div class="social-gamebanana-detail-meta">
+        <div class="gamebanana-detail-info">
+          <div class="gamebanana-detail-meta">
             <span>${model}</span>
             <span>${rootCategory}${subCategory ? ` / ${subCategory}` : ''}</span>
             ${dateAdded ? `<span>${dateAdded}</span>` : ''}
           </div>
-          <h3 class="social-gamebanana-detail-name">${name}</h3>
-          <p class="social-gamebanana-detail-author">${escapeHtml(
-            this.manager.getSocialTranslation(
-              'social.byAuthor',
-              'by {{author}}',
-              {
-                author: creator,
-              },
-            ),
+          <h3 class="gamebanana-detail-name">${name}</h3>
+          <p class="gamebanana-detail-author">${escapeHtml(
+            this.manager.getTranslation('social.byAuthor', 'by {{author}}', {
+              author: creator,
+            }),
           )}</p>
-          <div class="social-gamebanana-detail-stats">
+          <div class="gamebanana-detail-stats">
             <span><i class="bi bi-hand-thumbs-up"></i> ${likes}</span>
             <span><i class="bi bi-chat-left"></i> ${comments}</span>
             <span><i class="bi bi-eye"></i> ${views}</span>
@@ -168,7 +163,7 @@ class GameBananaDetailSection {
           ${
             contentLoading
               ? this.renderGameBananaDescriptionSkeleton()
-              : `<p class="social-gamebanana-detail-description">${description}</p>`
+              : `<p class="gamebanana-detail-description">${description}</p>`
           }
           ${this.renderGameBananaUmcSection()}
           ${this.renderGameBananaWipInfo(merged)}
@@ -178,23 +173,23 @@ class GameBananaDetailSection {
       `;
 
     discoverContent.innerHTML = `
-      <div class="social-gamebanana-detail-page">
-        <div class="social-gamebanana-detail-toolbar">
-          <button class="social-back-button social-gamebanana-detail-back">
+      <div class="gamebanana-detail-page">
+        <div class="gamebanana-detail-toolbar">
+          <button class="discover-back-button gamebanana-detail-back">
             <i class="bi bi-arrow-left"></i> ${escapeHtml(
-              this.manager.getSocialTranslation('social.back', 'Back'),
+              this.manager.getTranslation('social.back', 'Back'),
             )}
           </button>
           ${
             profileUrl
-              ? `<button class="social-gamebanana-external-btn" data-url="${profileUrl}">
+              ? `<button class="gamebanana-external-btn" data-url="${profileUrl}">
                   <i class="bi bi-box-arrow-up-right"></i>
                   <span>GameBanana</span>
                 </button>`
               : ''
           }
         </div>
-        <div class="social-gamebanana-detail-layout">
+        <div class="gamebanana-detail-layout">
           ${detailImage}
           ${detailInfo}
         </div>
@@ -237,7 +232,7 @@ class GameBananaDetailSection {
 
   updateGameBananaUmcSection() {
     const section = document.querySelector<HTMLElement>(
-      '#social-discover-content [data-umc-section]',
+      '#discover-content [data-umc-section]',
     );
     if (
       !section ||
@@ -253,13 +248,13 @@ class GameBananaDetailSection {
     const escape = (value: unknown) =>
       escapeHtml(value).replace(/"/g, '&quot;');
     const label = (key: string, fallback: string) =>
-      escape(this.manager.getSocialTranslation(`social.umc.${key}`, fallback));
+      escape(this.manager.getTranslation(`social.umc.${key}`, fallback));
     let content = '';
     if (state.status === 'loading') {
-      content = `<p class="social-umc-status" role="status">${label('loading', 'Looking up moveset information…')}</p>`;
+      content = `<p class="discover-umc-status" role="status">${label('loading', 'Looking up moveset information…')}</p>`;
     } else if (state.status === 'error') {
-      content = `<p class="social-umc-status" role="status">${label('unavailable', 'UMC is unavailable. Try again.')}</p>
-        <button class="social-gamebanana-external-btn" type="button" data-umc-retry>${label('retry', 'Retry')}</button>`;
+      content = `<p class="discover-umc-status" role="status">${label('unavailable', 'UMC is unavailable. Try again.')}</p>
+        <button class="gamebanana-external-btn" type="button" data-umc-retry>${label('retry', 'Retry')}</button>`;
     } else if (!state.movesets.length) {
       // Ordinary skins do not need a permanent empty moveset section.
       return `<section data-umc-section="${state.key}" hidden></section>`;
@@ -282,27 +277,27 @@ class GameBananaDetailSection {
             ],
           ];
           const link = (url: string, title: string) =>
-            `<button type="button" class="social-gamebanana-external-btn" data-url="${escape(url)}"><span>${escape(title)}</span><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button>`;
-          return `<article class="social-umc-moveset">
-          ${moveset.imageUrl ? `<img class="social-umc-image" src="${escape(moveset.imageUrl)}" alt="${escape(moveset.name)}" loading="lazy" onerror="this.hidden=true;">` : ''}
+            `<button type="button" class="gamebanana-external-btn" data-url="${escape(url)}"><span>${escape(title)}</span><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button>`;
+          return `<article class="discover-umc-moveset">
+          ${moveset.imageUrl ? `<img class="discover-umc-image" src="${escape(moveset.imageUrl)}" alt="${escape(moveset.name)}" loading="lazy" onerror="this.hidden=true;">` : ''}
           <h5>${escape(moveset.name)}</h5>
-          <dl class="social-umc-facts">${fields
+          <dl class="discover-umc-facts">${fields
             .filter(([, value]) => value)
             .map(
               ([title, value]) =>
                 `<div><dt>${title}</dt><dd>${escape(value)}</dd></div>`,
             )
             .join('')}</dl>
-          ${moveset.dependencies.length ? `<h6>${label('dependencies', 'Dependencies')}</h6><ul class="social-umc-dependencies">${moveset.dependencies.map((entry) => `<li>${entry.url ? link(entry.url, entry.name) : escape(entry.name)}</li>`).join('')}</ul>` : ''}
-          ${!moveset.detailsAvailable ? `<p class="social-umc-status">${label('partial', 'Additional UMC details are temporarily unavailable.')}</p>` : ''}
-          ${moveset.sourceUrl || moveset.wikiUrl ? `<div class="social-umc-links">${moveset.sourceUrl ? link(moveset.sourceUrl, this.manager.getSocialTranslation('social.umc.sourceCode', 'Source code')) : ''}${moveset.wikiUrl ? link(moveset.wikiUrl, 'Mods Wiki') : ''}</div>` : ''}
+          ${moveset.dependencies.length ? `<h6>${label('dependencies', 'Dependencies')}</h6><ul class="discover-umc-dependencies">${moveset.dependencies.map((entry) => `<li>${entry.url ? link(entry.url, entry.name) : escape(entry.name)}</li>`).join('')}</ul>` : ''}
+          ${!moveset.detailsAvailable ? `<p class="discover-umc-status">${label('partial', 'Additional UMC details are temporarily unavailable.')}</p>` : ''}
+          ${moveset.sourceUrl || moveset.wikiUrl ? `<div class="discover-umc-links">${moveset.sourceUrl ? link(moveset.sourceUrl, this.manager.getTranslation('social.umc.sourceCode', 'Source code')) : ''}${moveset.wikiUrl ? link(moveset.wikiUrl, 'Mods Wiki') : ''}</div>` : ''}
         </article>`;
         })
         .join('');
     }
-    return `<section class="social-umc-section" data-umc-section="${state.key}" aria-busy="${state.status === 'loading'}">
-      <div class="social-umc-heading"><h4>${label('title', 'Moveset information')}</h4>
-      <button type="button" class="social-gamebanana-external-btn" data-url="https://lilylavender.github.io/UltimateMovesetCompatibility/#/"><span>Provided by UMC</span><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></div>
+    return `<section class="discover-umc-section" data-umc-section="${state.key}" aria-busy="${state.status === 'loading'}">
+      <div class="discover-umc-heading"><h4>${label('title', 'Moveset information')}</h4>
+      <button type="button" class="gamebanana-external-btn" data-url="https://lilylavender.github.io/UltimateMovesetCompatibility/#/"><span>Provided by UMC</span><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></button></div>
       ${content}
     </section>`;
   }
@@ -337,19 +332,16 @@ class GameBananaDetailSection {
     }
 
     return `
-      <div class="social-gamebanana-wip-info">
-        <h4 class="social-gamebanana-wip-title">${escapeHtml(
-          this.manager.getSocialTranslation(
-            'social.wipProgress',
-            'Work in progress',
-          ),
+      <div class="gamebanana-wip-info">
+        <h4 class="gamebanana-wip-title">${escapeHtml(
+          this.manager.getTranslation('social.wipProgress', 'Work in progress'),
         )}</h4>
-        <div class="social-gamebanana-wip-grid">
+        <div class="gamebanana-wip-grid">
           ${
             state
-              ? `<div class="social-gamebanana-wip-item">
+              ? `<div class="gamebanana-wip-item">
                   <span>${escapeHtml(
-                    this.manager.getSocialTranslation(
+                    this.manager.getTranslation(
                       'social.developmentState',
                       'Development state',
                     ),
@@ -360,9 +352,9 @@ class GameBananaDetailSection {
           }
           ${
             hasCompletion
-              ? `<div class="social-gamebanana-wip-item">
+              ? `<div class="gamebanana-wip-item">
                   <span>${escapeHtml(
-                    this.manager.getSocialTranslation(
+                    this.manager.getTranslation(
                       'social.completionLabel',
                       'Completion',
                     ),
@@ -374,8 +366,8 @@ class GameBananaDetailSection {
         </div>
         ${
           hasCompletion
-            ? `<div class="social-gamebanana-wip-progress" aria-label="${escapeHtml(
-                this.manager.getSocialTranslation(
+            ? `<div class="gamebanana-wip-progress" aria-label="${escapeHtml(
+                this.manager.getTranslation(
                   'social.completion',
                   'Completion {{percent}}%',
                   {
@@ -399,10 +391,7 @@ class GameBananaDetailSection {
           work?._sName ||
           work?.name ||
           work?._sProfileUrl ||
-          this.manager.getSocialTranslation(
-            'social.finishedWork',
-            'Finished work',
-          ),
+          this.manager.getTranslation('social.finishedWork', 'Finished work'),
         url: work?._sProfileUrl || work?.url || '',
       })),
       ...remoteWorks.map((work) => ({
@@ -410,7 +399,7 @@ class GameBananaDetailSection {
           work?.description ||
           work?.title ||
           work?.url ||
-          this.manager.getSocialTranslation('social.remoteWork', 'Remote work'),
+          this.manager.getTranslation('social.remoteWork', 'Remote work'),
         url: work?.url || work?._sUrl || '',
       })),
     ].filter((work) => work.url);
@@ -418,12 +407,9 @@ class GameBananaDetailSection {
     if (!links.length) return '';
 
     return `
-      <div class="social-gamebanana-wip-finished">
+      <div class="gamebanana-wip-finished">
         <span>${escapeHtml(
-          this.manager.getSocialTranslation(
-            'social.finishedWork',
-            'Finished work',
-          ),
+          this.manager.getTranslation('social.finishedWork', 'Finished work'),
         )}</span>
         ${links
           .map((work) => {
@@ -431,11 +417,11 @@ class GameBananaDetailSection {
               work.url,
             );
             return gameBananaInfo
-              ? `<button class="social-gamebanana-finished-work-btn" data-url="${escapeHtml(work.url)}" data-gb-model="${escapeHtml(gameBananaInfo.modelName)}" data-gb-id="${escapeHtml(gameBananaInfo.submissionId)}">
+              ? `<button class="gamebanana-finished-work-btn" data-url="${escapeHtml(work.url)}" data-gb-model="${escapeHtml(gameBananaInfo.modelName)}" data-gb-id="${escapeHtml(gameBananaInfo.submissionId)}">
                 <i class="bi bi-arrow-right-circle"></i>
                 <span>${escapeHtml(work.label)}</span>
               </button>`
-              : `<button class="social-gamebanana-external-btn" data-url="${escapeHtml(work.url)}">
+              : `<button class="gamebanana-external-btn" data-url="${escapeHtml(work.url)}">
                 <i class="bi bi-box-arrow-up-right"></i>
                 <span>${escapeHtml(work.label)}</span>
               </button>`;
@@ -447,9 +433,7 @@ class GameBananaDetailSection {
 
   updateGameBananaGallery(gallery: HTMLElement, nextIndex: number) {
     const thumbs = Array.from(
-      gallery.querySelectorAll<HTMLButtonElement>(
-        '.social-gamebanana-gallery-thumb',
-      ),
+      gallery.querySelectorAll<HTMLButtonElement>('.gamebanana-gallery-thumb'),
     );
     if (!thumbs.length) return;
 
@@ -466,7 +450,7 @@ class GameBananaDetailSection {
 
     const thumb = thumbs[normalizedIndex];
     const image = gallery.querySelector<HTMLImageElement>(
-      '.social-gamebanana-detail-image',
+      '.gamebanana-detail-image',
     );
     const imageUrl = thumb.getAttribute('data-image-url');
     if (!image || !imageUrl) return;
@@ -516,7 +500,7 @@ class GameBananaDetailSection {
 
   updateGameBananaGalleryCaption(gallery: HTMLElement, nextCaption: string) {
     const caption = gallery.querySelector<HTMLElement>(
-      '.social-gamebanana-gallery-caption',
+      '.gamebanana-gallery-caption',
     );
 
     if (caption) {
@@ -527,27 +511,27 @@ class GameBananaDetailSection {
 
     if (nextCaption) {
       const nextCaptionEl = document.createElement('p');
-      nextCaptionEl.className = 'social-gamebanana-gallery-caption';
+      nextCaptionEl.className = 'gamebanana-gallery-caption';
       nextCaptionEl.textContent = nextCaption;
       gallery
-        .querySelector<HTMLElement>('.social-gamebanana-gallery-main')
+        .querySelector<HTMLElement>('.gamebanana-gallery-main')
         ?.after(nextCaptionEl);
     }
   }
 
   renderGameBananaDetailSkeletonInfo() {
     return `
-      <div class="social-gamebanana-detail-info">
-        <div class="social-gamebanana-detail-meta social-gamebanana-skeleton-row">
-          <span class="social-gamebanana-skeleton-block social-gamebanana-skeleton-pill"></span>
-          <span class="social-gamebanana-skeleton-block social-gamebanana-skeleton-pill social-gamebanana-skeleton-pill-wide"></span>
+      <div class="gamebanana-detail-info">
+        <div class="gamebanana-detail-meta gamebanana-skeleton-row">
+          <span class="gamebanana-skeleton-block gamebanana-skeleton-pill"></span>
+          <span class="gamebanana-skeleton-block gamebanana-skeleton-pill gamebanana-skeleton-pill-wide"></span>
         </div>
-        <div class="social-gamebanana-skeleton-block social-gamebanana-skeleton-title"></div>
-        <div class="social-gamebanana-skeleton-block social-gamebanana-skeleton-author"></div>
-        <div class="social-gamebanana-detail-stats social-gamebanana-skeleton-row">
-          <span class="social-gamebanana-skeleton-block social-gamebanana-skeleton-stat"></span>
-          <span class="social-gamebanana-skeleton-block social-gamebanana-skeleton-stat"></span>
-          <span class="social-gamebanana-skeleton-block social-gamebanana-skeleton-stat"></span>
+        <div class="gamebanana-skeleton-block gamebanana-skeleton-title"></div>
+        <div class="gamebanana-skeleton-block gamebanana-skeleton-author"></div>
+        <div class="gamebanana-detail-stats gamebanana-skeleton-row">
+          <span class="gamebanana-skeleton-block gamebanana-skeleton-stat"></span>
+          <span class="gamebanana-skeleton-block gamebanana-skeleton-stat"></span>
+          <span class="gamebanana-skeleton-block gamebanana-skeleton-stat"></span>
         </div>
         ${this.renderGameBananaDescriptionSkeleton()}
         ${this.renderGameBananaFileList([], true)}
@@ -557,24 +541,24 @@ class GameBananaDetailSection {
 
   renderGameBananaDescriptionSkeleton() {
     return `
-      <div class="social-gamebanana-detail-description social-gamebanana-description-skeleton">
-        <span class="social-gamebanana-skeleton-block"></span>
-        <span class="social-gamebanana-skeleton-block"></span>
-        <span class="social-gamebanana-skeleton-block"></span>
-        <span class="social-gamebanana-skeleton-block social-gamebanana-skeleton-line-short"></span>
+      <div class="gamebanana-detail-description gamebanana-description-skeleton">
+        <span class="gamebanana-skeleton-block"></span>
+        <span class="gamebanana-skeleton-block"></span>
+        <span class="gamebanana-skeleton-block"></span>
+        <span class="gamebanana-skeleton-block gamebanana-skeleton-line-short"></span>
       </div>
     `;
   }
 
   renderGameBananaFileList(files: GameBananaFileEntry[], loading = false) {
     const filesTitle = escapeHtml(
-      this.manager.getSocialTranslation('social.files', 'Files'),
+      this.manager.getTranslation('social.files', 'Files'),
     );
     if (loading) {
       return `
-        <div class="social-gamebanana-files">
-          <h4 class="social-gamebanana-files-title">${filesTitle}</h4>
-          <div class="social-gamebanana-files-list">
+        <div class="gamebanana-files">
+          <h4 class="gamebanana-files-title">${filesTitle}</h4>
+          <div class="gamebanana-files-list">
             ${Array.from({ length: 3 }, () => this.renderGameBananaFileSkeletonCard()).join('')}
           </div>
         </div>
@@ -583,10 +567,10 @@ class GameBananaDetailSection {
 
     if (!Array.isArray(files) || files.length === 0) {
       return `
-        <div class="social-gamebanana-files">
-          <h4 class="social-gamebanana-files-title">${filesTitle}</h4>
-          <p class="social-gamebanana-files-empty">${escapeHtml(
-            this.manager.getSocialTranslation(
+        <div class="gamebanana-files">
+          <h4 class="gamebanana-files-title">${filesTitle}</h4>
+          <p class="gamebanana-files-empty">${escapeHtml(
+            this.manager.getTranslation(
               'social.noDownloadableFiles',
               'No downloadable files found.',
             ),
@@ -596,9 +580,9 @@ class GameBananaDetailSection {
     }
 
     return `
-      <div class="social-gamebanana-files">
-        <h4 class="social-gamebanana-files-title">${filesTitle}</h4>
-        <div class="social-gamebanana-files-list">
+      <div class="gamebanana-files">
+        <h4 class="gamebanana-files-title">${filesTitle}</h4>
+        <div class="gamebanana-files-list">
           ${files.map((file) => this.renderGameBananaFileCard(file)).join('')}
         </div>
       </div>
@@ -607,22 +591,22 @@ class GameBananaDetailSection {
 
   renderGameBananaFileSkeletonCard() {
     return `
-      <div class="social-gamebanana-file-card social-gamebanana-file-card-skeleton">
-        <div class="social-gamebanana-file-info">
-          <div class="social-gamebanana-skeleton-block social-gamebanana-skeleton-file-name"></div>
-          <div class="social-gamebanana-skeleton-block social-gamebanana-skeleton-file-description"></div>
-          <div class="social-gamebanana-file-meta social-gamebanana-skeleton-row">
-            <span class="social-gamebanana-skeleton-block social-gamebanana-skeleton-file-meta"></span>
-            <span class="social-gamebanana-skeleton-block social-gamebanana-skeleton-file-meta"></span>
+      <div class="gamebanana-file-card gamebanana-file-card-skeleton">
+        <div class="gamebanana-file-info">
+          <div class="gamebanana-skeleton-block gamebanana-skeleton-file-name"></div>
+          <div class="gamebanana-skeleton-block gamebanana-skeleton-file-description"></div>
+          <div class="gamebanana-file-meta gamebanana-skeleton-row">
+            <span class="gamebanana-skeleton-block gamebanana-skeleton-file-meta"></span>
+            <span class="gamebanana-skeleton-block gamebanana-skeleton-file-meta"></span>
           </div>
         </div>
-        <div class="social-gamebanana-skeleton-block social-gamebanana-skeleton-download-btn"></div>
+        <div class="gamebanana-skeleton-block gamebanana-skeleton-download-btn"></div>
       </div>
     `;
   }
 
   renderGameBananaFileCard(file: GameBananaFileEntry) {
-    const downloadText = this.manager.getSocialTranslation(
+    const downloadText = this.manager.getTranslation(
       'social.download',
       'Download',
     );
@@ -635,18 +619,18 @@ class GameBananaDetailSection {
     const av = escapeHtml(file._sAvResult || '');
 
     return `
-      <div class="social-gamebanana-file-card">
-        <div class="social-gamebanana-file-info">
-          <h5 class="social-gamebanana-file-name">${fileName}</h5>
-          ${description ? `<p class="social-gamebanana-file-description">${description}</p>` : ''}
-          <div class="social-gamebanana-file-meta">
+      <div class="gamebanana-file-card">
+        <div class="gamebanana-file-info">
+          <h5 class="gamebanana-file-name">${fileName}</h5>
+          ${description ? `<p class="gamebanana-file-description">${description}</p>` : ''}
+          <div class="gamebanana-file-meta">
             ${size ? `<span>${size}</span>` : ''}
             <span><i class="bi bi-download"></i> ${downloads}</span>
             ${analysis ? `<span>${analysis}</span>` : ''}
             ${av ? `<span>${av}</span>` : ''}
           </div>
         </div>
-        <button class="social-gamebanana-file-download-btn" data-download-url="${downloadUrl}" data-file-id="${escapeHtml(file._idRow || '')}" ${downloadUrl ? '' : 'disabled'}>
+        <button class="gamebanana-file-download-btn" data-download-url="${downloadUrl}" data-file-id="${escapeHtml(file._idRow || '')}" ${downloadUrl ? '' : 'disabled'}>
           <i class="bi bi-download"></i>
           <span>${escapeHtml(downloadText)}</span>
         </button>
@@ -687,7 +671,7 @@ class GameBananaDetailSection {
     return file._sFightPlannerDownloadUrl || file._sDownloadUrl || '';
   }
 
-  createGameBananaSocialPayload(downloadUrl: string) {
+  createGameBananaDownloadPayload(downloadUrl: string) {
     if (
       !this.manager.gameBananaCurrentDetail ||
       !this.manager.gameBananaLastDetailSource

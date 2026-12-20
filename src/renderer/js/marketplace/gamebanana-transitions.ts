@@ -1,28 +1,28 @@
 class GameBananaTransitionsSection {
-  manager: SocialGameBananaManager;
+  manager: GameBananaDiscoverManager;
 
-  constructor(manager: SocialGameBananaManager) {
+  constructor(manager: GameBananaDiscoverManager) {
     this.manager = manager;
   }
 
   getGameBananaSourcePreviewRect(sourceCard?: HTMLElement) {
     const sourceImage = sourceCard?.querySelector<HTMLElement>(
-      '.social-gamebanana-featured-image, .social-gamebanana-card-image, .social-mod-image',
+      '.gamebanana-featured-image, .gamebanana-card-image, .discover-mod-image',
     );
     const source = sourceImage || sourceCard;
     return source?.getBoundingClientRect() || null;
   }
 
-  getSocialMainScrollTop() {
+  getMainScrollTop() {
     const mainContent = document.querySelector<HTMLElement>(
-      '.social-main-content',
+      '.discover-main-content',
     );
     return mainContent?.scrollTop || 0;
   }
 
-  setSocialMainScrollTop(scrollTop: number) {
+  setMainScrollTop(scrollTop: number) {
     const mainContent = document.querySelector<HTMLElement>(
-      '.social-main-content',
+      '.discover-main-content',
     );
     if (mainContent) {
       mainContent.scrollTop = scrollTop;
@@ -30,16 +30,15 @@ class GameBananaTransitionsSection {
   }
 
   scrollGameBananaDetailToTop() {
-    this.setSocialMainScrollTop(0);
-    const discoverContent = document.querySelector<HTMLElement>(
-      '#social-discover-content',
-    );
+    this.setMainScrollTop(0);
+    const discoverContent =
+      document.querySelector<HTMLElement>('#discover-content');
     if (discoverContent) {
       discoverContent.scrollTop = 0;
     }
 
     requestAnimationFrame(() => {
-      this.setSocialMainScrollTop(0);
+      this.setMainScrollTop(0);
       if (discoverContent) {
         discoverContent.scrollTop = 0;
       }
@@ -48,7 +47,7 @@ class GameBananaTransitionsSection {
 
   keepGameBananaTargetVisible(target: HTMLElement) {
     const mainContent = document.querySelector<HTMLElement>(
-      '.social-main-content',
+      '.discover-main-content',
     );
     if (!mainContent) return;
 
@@ -65,16 +64,16 @@ class GameBananaTransitionsSection {
   }
 
   getGameBananaCardSourceKind(card: HTMLElement): 'featured' | 'grid' {
-    return card.classList.contains('social-gamebanana-card-featured')
+    return card.classList.contains('gamebanana-card-featured')
       ? 'featured'
       : 'grid';
   }
 
   findGameBananaReturnTarget(
-    source: NonNullable<SocialManagerBase['gameBananaLastDetailSource']>,
+    source: NonNullable<GameBananaDiscoverBase['gameBananaLastDetailSource']>,
   ) {
     const cards = Array.from(
-      document.querySelectorAll<HTMLElement>('.social-gamebanana-card'),
+      document.querySelectorAll<HTMLElement>('.gamebanana-card'),
     ).filter(
       (card) =>
         card.getAttribute('data-gb-model') === source.modelName &&
@@ -91,22 +90,21 @@ class GameBananaTransitionsSection {
   }
 
   captureGameBananaDiscoverSnapshot() {
-    const discoverContent = document.querySelector<HTMLElement>(
-      '#social-discover-content',
-    );
+    const discoverContent =
+      document.querySelector<HTMLElement>('#discover-content');
     if (!discoverContent) return;
 
     this.manager.gameBananaDiscoverSnapshot = {
       html: discoverContent.innerHTML,
       page: this.manager.gameBananaModsPage,
-      scrollTop: this.getSocialMainScrollTop(),
+      scrollTop: this.getMainScrollTop(),
     };
   }
 
   fadeGameBananaDetailInfo(direction: 'in' | 'out') {
     const gsapRef = window.gsap;
     const detailInfo = document.querySelector<HTMLElement>(
-      '.social-gamebanana-detail-info',
+      '.gamebanana-detail-info',
     );
     if (!detailInfo) return Promise.resolve();
 
@@ -128,9 +126,8 @@ class GameBananaTransitionsSection {
 
   fadeGameBananaRestoredBackground() {
     const gsapRef = window.gsap;
-    const discoverContent = document.querySelector<HTMLElement>(
-      '#social-discover-content',
-    );
+    const discoverContent =
+      document.querySelector<HTMLElement>('#discover-content');
     if (!gsapRef || !discoverContent) return;
 
     gsapRef.fromTo(
@@ -176,10 +173,10 @@ class GameBananaTransitionsSection {
   ) {
     const gsapRef = window.gsap;
     const targetImage = document.querySelector<HTMLElement>(
-      '.social-gamebanana-detail-image',
+      '.gamebanana-detail-image',
     );
     const sourceImage = sourceCard?.querySelector<HTMLImageElement>(
-      '.social-gamebanana-featured-image, .social-gamebanana-card-image, .social-mod-image',
+      '.gamebanana-featured-image, .gamebanana-card-image, .discover-mod-image',
     );
 
     if (!gsapRef || !sourceRect || !targetImage || !sourceImage?.src) {
@@ -190,8 +187,8 @@ class GameBananaTransitionsSection {
     const targetRect = targetImage.getBoundingClientRect();
     const clone = document.createElement('img');
     clone.src = sourceImage.src;
-    clone.className = 'social-gamebanana-preview-flyout';
-    if (sourceCard?.querySelector('.social-gamebanana-preview-media.is-nsfw')) {
+    clone.className = 'gamebanana-preview-flyout';
+    if (sourceCard?.querySelector('.gamebanana-preview-media.is-nsfw')) {
       clone.classList.add('is-nsfw');
     }
     clone.style.objectFit = 'cover';
@@ -236,7 +233,7 @@ class GameBananaTransitionsSection {
     });
 
     gsapRef.fromTo(
-      '.social-gamebanana-detail-info',
+      '.gamebanana-detail-info',
       { autoAlpha: 0, y: 14 },
       { autoAlpha: 1, y: 0, duration: 0.28, delay: 0.12, ease: 'power2.out' },
     );
@@ -252,7 +249,7 @@ class GameBananaTransitionsSection {
 
     try {
       const detailImage = document.querySelector<HTMLImageElement>(
-        '.social-gamebanana-detail-image',
+        '.gamebanana-detail-image',
       );
       const firstGalleryImageSrc =
         this.startGameBananaGalleryBackToFirstImage();
@@ -261,9 +258,8 @@ class GameBananaTransitionsSection {
       const detailSrc = firstGalleryImageSrc || detailImage?.src || '';
       const snapshot = this.manager.gameBananaDiscoverSnapshot;
       if (snapshot) {
-        const discoverContent = document.querySelector<HTMLElement>(
-          '#social-discover-content',
-        );
+        const discoverContent =
+          document.querySelector<HTMLElement>('#discover-content');
         if (discoverContent) {
           this.fadeGameBananaDetailOverlayOut(discoverContent);
           discoverContent.innerHTML = snapshot.html;
@@ -274,7 +270,7 @@ class GameBananaTransitionsSection {
         }
         this.manager.gameBananaModsPage = snapshot.page;
         this.manager.featured.setGameBananaFeaturedCardPositions();
-        this.setSocialMainScrollTop(snapshot.scrollTop);
+        this.setMainScrollTop(snapshot.scrollTop);
         this.fadeGameBananaRestoredBackground();
       } else {
         const pageToRestore = source?.page || 1;
@@ -282,12 +278,12 @@ class GameBananaTransitionsSection {
         if (pageToRestore > 1) {
           await this.manager.loadGameBananaModsPage(pageToRestore);
         }
-        this.setSocialMainScrollTop(source?.scrollTop || 0);
+        this.setMainScrollTop(source?.scrollTop || 0);
         this.fadeGameBananaRestoredBackground();
       }
 
       const searchInput = document.querySelector<HTMLInputElement>(
-        '#social-gamebanana-search-input',
+        '#gamebanana-search-input',
       );
       if (searchInput && this.manager.gameBananaSearchQuery) {
         searchInput.value = this.manager.gameBananaSearchQuery;
@@ -303,7 +299,7 @@ class GameBananaTransitionsSection {
 
       const targetCard = this.findGameBananaReturnTarget(source);
       const targetImage = targetCard?.querySelector<HTMLElement>(
-        '.social-gamebanana-featured-image, .social-gamebanana-card-image',
+        '.gamebanana-featured-image, .gamebanana-card-image',
       );
       if (targetCard) {
         this.keepGameBananaTargetVisible(targetCard);
@@ -319,14 +315,12 @@ class GameBananaTransitionsSection {
   }
 
   startGameBananaGalleryBackToFirstImage() {
-    const gallery = document.querySelector<HTMLElement>(
-      '.social-gamebanana-gallery',
-    );
+    const gallery = document.querySelector<HTMLElement>('.gamebanana-gallery');
     const image = gallery?.querySelector<HTMLImageElement>(
-      '.social-gamebanana-detail-image',
+      '.gamebanana-detail-image',
     );
     const firstThumb = gallery?.querySelector<HTMLButtonElement>(
-      '.social-gamebanana-gallery-thumb[data-gallery-index="0"]',
+      '.gamebanana-gallery-thumb[data-gallery-index="0"]',
     );
     if (!gallery || !image || !firstThumb) return '';
 
@@ -356,7 +350,7 @@ class GameBananaTransitionsSection {
     );
     gallery.setAttribute('data-gallery-index', '0');
     gallery
-      .querySelectorAll<HTMLButtonElement>('.social-gamebanana-gallery-thumb')
+      .querySelectorAll<HTMLButtonElement>('.gamebanana-gallery-thumb')
       .forEach((thumb) => {
         thumb.classList.toggle(
           'active',
@@ -386,8 +380,8 @@ class GameBananaTransitionsSection {
 
     const clone = document.createElement('img');
     clone.src = detailSrc;
-    clone.className = 'social-gamebanana-preview-flyout';
-    if (targetImage.closest('.social-gamebanana-preview-media.is-nsfw')) {
+    clone.className = 'gamebanana-preview-flyout';
+    if (targetImage.closest('.gamebanana-preview-media.is-nsfw')) {
       clone.classList.add('is-nsfw');
     }
     clone.style.objectFit = 'cover';

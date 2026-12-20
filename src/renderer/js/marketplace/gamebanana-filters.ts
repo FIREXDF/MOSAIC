@@ -1,7 +1,7 @@
 class GameBananaFiltersSection {
-  manager: SocialGameBananaManager;
+  manager: GameBananaDiscoverManager;
 
-  constructor(manager: SocialGameBananaManager) {
+  constructor(manager: GameBananaDiscoverManager) {
     this.manager = manager;
   }
 
@@ -9,10 +9,10 @@ class GameBananaFiltersSection {
     const query = escapeHtml(this.manager.gameBananaSearchQuery);
 
     return `
-      <label class="social-gamebanana-search" for="social-gamebanana-search-input">
+      <label class="gamebanana-search" for="gamebanana-search-input">
         <i class="bi bi-search"></i>
-        <input id="social-gamebanana-search-input" type="search" value="${query}" placeholder="${escapeHtml(
-          this.manager.getSocialTranslation(
+        <input id="gamebanana-search-input" type="search" value="${query}" placeholder="${escapeHtml(
+          this.manager.getTranslation(
             'social.searchGameBananaMods',
             'Search GameBanana mods',
           ),
@@ -30,12 +30,12 @@ class GameBananaFiltersSection {
     }[] = [
       {
         id: 'recent',
-        label: this.manager.getSocialTranslation('social.sortRecent', 'Recent'),
+        label: this.manager.getTranslation('social.sortRecent', 'Recent'),
         icon: 'clock-history',
       },
       {
         id: 'popularity',
-        label: this.manager.getSocialTranslation(
+        label: this.manager.getTranslation(
           'social.sortPopularity',
           'Popularity',
         ),
@@ -43,17 +43,14 @@ class GameBananaFiltersSection {
       },
       {
         id: 'downloads',
-        label: this.manager.getSocialTranslation(
-          'social.sortDownloads',
-          'Downloads',
-        ),
+        label: this.manager.getTranslation('social.sortDownloads', 'Downloads'),
         icon: 'download',
       },
     ];
 
     return `
-      <div class="custom-select social-gamebanana-sort" id="social-gamebanana-sort-select" role="button" tabindex="0" aria-label="${escapeHtml(
-        this.manager.getSocialTranslation(
+      <div class="custom-select gamebanana-sort" id="gamebanana-sort-select" role="button" tabindex="0" aria-label="${escapeHtml(
+        this.manager.getTranslation(
           'social.sortDiscoverMods',
           'Sort Discover mods',
         ),
@@ -84,9 +81,9 @@ class GameBananaFiltersSection {
     const activeFilter = this.getGameBananaCategoryFilter();
 
     return `
-      <div id="social-gamebanana-category-filter-area">
-        <div class="social-gamebanana-category-filters" aria-label="${escapeHtml(
-          this.manager.getSocialTranslation(
+      <div id="gamebanana-category-filter-area">
+        <div class="gamebanana-category-filters" aria-label="${escapeHtml(
+          this.manager.getTranslation(
             'social.discoverCategoryFilters',
             'Discover category filters',
           ),
@@ -106,11 +103,11 @@ class GameBananaFiltersSection {
     const showSkinToggle = filter.id === 'skins' && isActive;
 
     return `
-      <button class="social-gamebanana-category-filter ${isActive ? 'is-active' : ''}" type="button" data-category-filter="${filter.id}">
+      <button class="gamebanana-category-filter ${isActive ? 'is-active' : ''}" type="button" data-category-filter="${filter.id}">
         <span>${filter.label}</span>
         ${
           showSkinToggle
-            ? `<i class="bi bi-chevron-${this.manager.gameBananaSkinSubcategoryOpen ? 'up' : 'down'} social-gamebanana-skins-toggle" aria-hidden="true"></i>`
+            ? `<i class="bi bi-chevron-${this.manager.gameBananaSkinSubcategoryOpen ? 'up' : 'down'} gamebanana-skins-toggle" aria-hidden="true"></i>`
             : ''
         }
       </button>
@@ -127,9 +124,9 @@ class GameBananaFiltersSection {
 
     if (!Array.isArray(this.manager.gameBananaSkinSubcategories)) {
       return `
-        <div class="social-gamebanana-subcategory-filters">
-          <span class="social-gamebanana-subcategory-loading">${escapeHtml(
-            this.manager.getSocialTranslation(
+        <div class="gamebanana-subcategory-filters">
+          <span class="gamebanana-subcategory-loading">${escapeHtml(
+            this.manager.getTranslation(
               'social.loadingSkins',
               'Loading skins...',
             ),
@@ -142,10 +139,7 @@ class GameBananaFiltersSection {
     const buttons: { _idRow: number; _sName?: string }[] = [
       {
         _idRow: 3330,
-        _sName: this.manager.getSocialTranslation(
-          'social.allSkins',
-          'All skins',
-        ),
+        _sName: this.manager.getTranslation('social.allSkins', 'All skins'),
       },
       ...this.manager.gameBananaSkinSubcategories,
     ];
@@ -154,17 +148,17 @@ class GameBananaFiltersSection {
       buttons[0];
 
     return `
-      <div class="social-gamebanana-subcategory-filters social-gamebanana-skin-picker" aria-label="${escapeHtml(
-        this.manager.getSocialTranslation(
+      <div class="gamebanana-subcategory-filters gamebanana-skin-picker" aria-label="${escapeHtml(
+        this.manager.getTranslation(
           'social.skinSubcategoryFilters',
           'Skin subcategory filters',
         ),
       )}">
-        <span class="social-gamebanana-skin-picker-label">${escapeHtml(
-          this.manager.getSocialTranslation('social.character', 'Character'),
+        <span class="gamebanana-skin-picker-label">${escapeHtml(
+          this.manager.getTranslation('social.character', 'Character'),
         )}</span>
-        <div class="custom-select social-gamebanana-skin-select" id="social-gamebanana-skin-select" role="button" tabindex="0" aria-label="${escapeHtml(
-          this.manager.getSocialTranslation('social.character', 'Character'),
+        <div class="custom-select gamebanana-skin-select" id="gamebanana-skin-select" role="button" tabindex="0" aria-label="${escapeHtml(
+          this.manager.getTranslation('social.character', 'Character'),
         )}">
           <div class="custom-select-trigger">
             ${this.renderSkinCharacterIcon(selected._idRow === 3330 ? '' : selected._sName, 'selected-icon')}
@@ -218,46 +212,46 @@ class GameBananaFiltersSection {
     return [
       {
         id: 'all',
-        label: this.manager.getSocialTranslation('social.all', 'All'),
+        label: this.manager.getTranslation('social.all', 'All'),
       },
       {
         id: 'skins',
-        label: this.manager.getSocialTranslation('social.skins', 'Skins'),
+        label: this.manager.getTranslation('social.skins', 'Skins'),
         model: 'Mod',
         categoryId: 3330,
       },
       {
         id: 'stages',
-        label: this.manager.getSocialTranslation('social.stages', 'Stages'),
+        label: this.manager.getTranslation('social.stages', 'Stages'),
         model: 'Mod',
         categoryId: 6089,
       },
       {
         id: 'sounds',
-        label: this.manager.getSocialTranslation('social.sounds', 'Sounds'),
+        label: this.manager.getTranslation('social.sounds', 'Sounds'),
         model: 'Sound',
       },
       {
         id: 'effects',
-        label: this.manager.getSocialTranslation('social.effects', 'Effects'),
+        label: this.manager.getTranslation('social.effects', 'Effects'),
         model: 'Mod',
         categoryId: 1177,
       },
       {
         id: 'gameplay',
-        label: this.manager.getSocialTranslation('social.gameplay', 'Gameplay'),
+        label: this.manager.getTranslation('social.gameplay', 'Gameplay'),
         model: 'Mod',
         categoryId: 26521,
       },
       { id: 'ui', label: 'UI', model: 'Mod', categoryId: 1760 },
       {
         id: 'tools',
-        label: this.manager.getSocialTranslation('social.tools', 'Tools'),
+        label: this.manager.getTranslation('social.tools', 'Tools'),
         model: 'Tool',
       },
       {
         id: 'wips',
-        label: this.manager.getSocialTranslation('social.wips', 'WiPs'),
+        label: this.manager.getTranslation('social.wips', 'WiPs'),
         model: 'Wip',
       },
     ];
@@ -352,7 +346,7 @@ class GameBananaFiltersSection {
 
   refreshGameBananaSortControlUI() {
     const sortSelect = document.querySelector<HTMLElement>(
-      '#social-gamebanana-sort-select',
+      '#gamebanana-sort-select',
     );
     if (!sortSelect) return;
 
@@ -403,7 +397,7 @@ class GameBananaFiltersSection {
         );
     } catch (error) {
       console.error(
-        '[Social] Error loading GameBanana skin categories:',
+        '[GameBanana] Error loading GameBanana skin categories:',
         error,
       );
       this.manager.gameBananaSkinSubcategories = [];
@@ -412,7 +406,7 @@ class GameBananaFiltersSection {
 
   refreshGameBananaCategoryFilterUI() {
     const filterArea = document.querySelector<HTMLElement>(
-      '#social-gamebanana-category-filter-area',
+      '#gamebanana-category-filter-area',
     );
     if (filterArea) {
       filterArea.outerHTML = this.renderGameBananaCategoryFilters();
@@ -429,7 +423,7 @@ class GameBananaFiltersSection {
     this.manager.gameBananaFeaturedIndex = 0;
 
     const carousel = document.querySelector<HTMLElement>(
-      '#social-gamebanana-carousel',
+      '#gamebanana-carousel',
     );
     if (carousel) {
       carousel.innerHTML =
@@ -438,7 +432,7 @@ class GameBananaFiltersSection {
     }
 
     const modsContent = document.querySelector<HTMLElement>(
-      '#social-gamebanana-mods-content',
+      '#gamebanana-mods-content',
     );
     if (modsContent && this.manager.gameBananaCurrentSubfeedData) {
       modsContent.innerHTML = this.manager.renderGameBananaModsPage(
@@ -454,9 +448,7 @@ class GameBananaFiltersSection {
     this.manager.gameBananaSearchListenerBound = true;
 
     const setSearchFocusState = (input: HTMLInputElement, focused: boolean) => {
-      const discoverContent = input.closest<HTMLElement>(
-        '#social-discover-content',
-      );
+      const discoverContent = input.closest<HTMLElement>('#discover-content');
       if (!discoverContent) return;
 
       const hasQuery = input.value.trim().length > 0;
@@ -468,21 +460,21 @@ class GameBananaFiltersSection {
 
     document.addEventListener('focusin', (event) => {
       const input = event.target as HTMLInputElement;
-      if (input?.id !== 'social-gamebanana-search-input') return;
+      if (input?.id !== 'gamebanana-search-input') return;
 
       setSearchFocusState(input, true);
     });
 
     document.addEventListener('focusout', (event) => {
       const input = event.target as HTMLInputElement;
-      if (input?.id !== 'social-gamebanana-search-input') return;
+      if (input?.id !== 'gamebanana-search-input') return;
 
       setSearchFocusState(input, false);
     });
 
     document.addEventListener('input', (event) => {
       const input = event.target as HTMLInputElement;
-      if (input?.id !== 'social-gamebanana-search-input') return;
+      if (input?.id !== 'gamebanana-search-input') return;
 
       setSearchFocusState(input, document.activeElement === input);
 
@@ -499,7 +491,7 @@ class GameBananaFiltersSection {
     document.addEventListener('keydown', (event) => {
       const target = event.target as HTMLElement;
       const sortSelect = target?.closest<HTMLElement>(
-        '.social-gamebanana-sort, .social-gamebanana-skin-select',
+        '.gamebanana-sort, .gamebanana-skin-select',
       );
       if (!sortSelect || !['Enter', ' '].includes(event.key)) return;
 
@@ -511,7 +503,7 @@ class GameBananaFiltersSection {
       const target = event.target as HTMLElement;
       document
         .querySelectorAll<HTMLElement>(
-          '.social-gamebanana-sort.open, .social-gamebanana-skin-select.open',
+          '.gamebanana-sort.open, .gamebanana-skin-select.open',
         )
         .forEach((sortSelect) => {
           if (!sortSelect.contains(target)) {
