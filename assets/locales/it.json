@@ -30,15 +30,15 @@
     "retry": "Riprova",
     "empty": "Non c’è ancora nulla qui.",
     "back": "Indietro",
-    "openSite": ""
+    "openSite": "Apri sul sito"
   },
   "social": {
-    "slowDependencyCheckTitle": "",
-    "slowDependencyCheckMessage": "",
-    "keepDependencyCheck": "",
-    "disableDependencyCheck": "",
+    "slowDependencyCheckTitle": "Il controllo delle Dipendenze sta richiedendo più tempo del previsto",
+    "slowDependencyCheckMessage": "Puoi disabilitare il controllo delle dipendenze per velocizzare download e ridurre la latenza. MOSAIC non ti avvertira di prerequisiti mancanti prima di scaricare la mod.",
+    "keepDependencyCheck": "Ricontrolla",
+    "disableDependencyCheck": "Disattiva controlli",
     "featuresOnboardingTitle": "Scegli la tua esperienza",
-    "featuresOnboardingDescription": "",
+    "featuresOnboardingDescription": "Vorresti attivare le funzionalità social? Puoi cambiare questa impostazione in qualsiasi momento nelle Impostazioni di MOSAIC.",
     "enableFeatures": "Abilita funzioni sociali",
     "downloadGameBananaMods": "",
     "getStartedWith": "",
