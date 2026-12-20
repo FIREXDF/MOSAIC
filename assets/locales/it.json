@@ -1,36 +1,36 @@
 {
   "app": {
-    "title": "",
-    "version": "",
-    "ready": "",
-    "beta": "",
-    "alpha": ""
+    "title": "MOSAIC",
+    "version": "4.0.0",
+    "ready": "Pronto",
+    "beta": "Beta",
+    "alpha": "Alfa"
   },
   "titlebar": {
-    "minimize": "",
-    "maximize": "",
-    "close": ""
+    "minimize": "Riduci",
+    "maximize": "Massimizza",
+    "close": "Chiudi"
   },
   "sidebar": {
-    "tools": "",
-    "plugins": "",
-    "developer": "",
-    "characters": "",
-    "downloads": "",
-    "gamebanana": "",
-    "settings": "",
-    "fightplanner": "",
-    "news": ""
+    "tools": "Mods",
+    "plugins": "Plugins",
+    "developer": "Sviluppatore",
+    "characters": "Personaggi",
+    "downloads": "Scaricamenti",
+    "gamebanana": "GameBanana",
+    "settings": "Impostazioni",
+    "fightplanner": "Crediti",
+    "news": "Notizie"
   },
   "news": {
-    "blog": "",
-    "changelog": "",
-    "loading": "",
-    "error": "",
-    "retry": "",
-    "empty": "",
-    "back": "",
-    "openSite": ""
+    "blog": "Blog",
+    "changelog": "Lista dei cambiamenti",
+    "loading": "Caricamento...",
+    "error": "Impossibile raggiungere il sito di Compages Works.",
+    "retry": "Riprova",
+    "empty": "Non c’è ancora nulla qui.",
+    "back": "Indietro",
+    "openSite": "Apri sul sito"
   },
   "social": {
     "slowDependencyCheckTitle": "",

@@ -1,10 +1,10 @@
 {
   "app": {
-    "title": "",
-    "version": "",
-    "ready": "",
-    "beta": "",
-    "alpha": ""
+    "title": "MOSAIC",
+    "version": "4.0.0",
+    "ready": "Sẵn sàng",
+    "beta": "Beta",
+    "alpha": "Alpha"
   },
   "titlebar": {
     "minimize": "",
