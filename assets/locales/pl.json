@@ -529,7 +529,7 @@
     "batchTestingHowStepTwoDesc": "Launch the game, reproduce the issue, then tell MOSAIC if it works now.",
     "batchTestingHowStepThreeTitle": "The suspect list gets smaller",
     "batchTestingHowStepThreeDesc": "MOSAIC repeats the process until the most likely cause is isolated.",
-    "batchTestingStateReady": "Ready",
+    "batchTestingStateReady": "Gotowy",
     "batchTestingStateRunning": "In progress",
     "batchTestingStateWaiting": "Waiting for test",
     "batchTestingStateFound": "Cause found",
@@ -1707,7 +1707,7 @@
     }
   },
   "statusBar": {
-    "ready": "Ready",
+    "ready": "Gotowy",
     "downloadsReady": "Downloads • Ready",
     "downloadsNoActive": "Downloads • No active downloads",
     "downloadsCompleted": "Downloads • {{count}} completed download{{plural}}",
