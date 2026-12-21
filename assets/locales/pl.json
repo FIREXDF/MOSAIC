@@ -7,36 +7,36 @@
     "alpha": "Alpha"
   },
   "titlebar": {
-    "minimize": "Minimize",
-    "maximize": "Maximize",
-    "close": "Close"
+    "minimize": "Zminimalizuj",
+    "maximize": "Zmaksymalizuj",
+    "close": "Zamknij"
   },
   "sidebar": {
-    "tools": "Mods",
-    "plugins": "Plugins",
+    "tools": "Mody",
+    "plugins": "Pluginy",
     "developer": "Developer",
-    "characters": "Characters",
-    "downloads": "Downloads",
+    "characters": "Postacie",
+    "downloads": "Pobrane",
     "gamebanana": "GameBanana",
-    "settings": "Settings",
-    "fightplanner": "Credits",
-    "news": "News"
+    "settings": "Ustawienia",
+    "fightplanner": "Twórcy",
+    "news": "Aktualności"
   },
   "news": {
     "blog": "Blog",
-    "changelog": "Changelog",
-    "loading": "Loading...",
-    "error": "Couldn't reach the Compages Works website.",
-    "retry": "Retry",
-    "empty": "Nothing here yet.",
-    "back": "Back",
-    "openSite": "Open on the website"
+    "changelog": "Dziennik zmian",
+    "loading": "Ładowanie...",
+    "error": "Nie udało się połączyć ze stroną Compages Works.",
+    "retry": "Spróbuj ponownie",
+    "empty": "Nic jeszcze tutaj nie ma.",
+    "back": "Wstecz",
+    "openSite": "Otwórz na stronie"
   },
   "social": {
-    "slowDependencyCheckTitle": "Dependency check is taking longer than expected",
-    "slowDependencyCheckMessage": "You can disable dependency checks to speed up downloads and improve responsiveness. MOSAIC will no longer warn about missing requirements before downloading.",
-    "keepDependencyCheck": "Keep checking",
-    "disableDependencyCheck": "Disable checks",
+    "slowDependencyCheckTitle": "Sprawdzanie zależności zajmuje dłużej niż spodziewane",
+    "slowDependencyCheckMessage": "Możesz wyłączyć sprawdzanie zależności by przyspieszyć pobieranie i poprawić responsywność. MOSAIC już więcej nie będzie ostrzegać przed brakującymi wymaganiami przed rozpoczęciem pobierania.",
+    "keepDependencyCheck": "Dalej sprawdzaj",
+    "disableDependencyCheck": "Wyłącz sprawdzanie",
     "discover": "Discover",
     "discoverMods": "GameBanana Mods",
     "loadingMods": "Loading mods...",
