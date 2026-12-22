@@ -284,6 +284,11 @@
   transition: all 0.2s ease;
 }
 
+.custom-select-option .language-progress {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
 .custom-select-option:hover {
   background-color: var(--bg-hover);
 }

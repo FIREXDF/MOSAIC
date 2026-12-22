@@ -1,6 +1,7 @@
 type SettingsSoundName = import('../ui/app-sound-manager').AppSoundName;
 
 const MOSAIC_DISCORD_URL = 'https://discord.gg/2zT5Rg46bG';
+const WEBLATE_ENGAGE_URL = 'https://weblate.shtrdchs.fr/engage/mosaic/';
 
 class SettingsManager {
   settings: any;
@@ -1223,7 +1224,7 @@ class SettingsManager {
       );
       if (dropdown && window.i18n) {
         dropdown.replaceChildren(
-          ...window.i18n.getAvailableLocales().map((locale) => {
+          ...window.i18n.availableLocales.map((locale) => {
             const option = document.createElement('div');
             option.className = 'custom-select-option';
             option.dataset.value = locale;
@@ -1233,6 +1234,24 @@ class SettingsManager {
             return option;
           }),
         );
+        void window.i18n.progressReady.then(() => {
+          const available = window.i18n.getAvailableLocales();
+          dropdown
+            .querySelectorAll<HTMLElement>('.custom-select-option')
+            .forEach((option) => {
+              const locale = option.dataset.value!;
+              if (!available.includes(locale)) {
+                option.remove();
+                return;
+              }
+              const percent = window.i18n.localeProgress[locale];
+              if (percent === undefined) return;
+              const progress = document.createElement('span');
+              progress.className = 'language-progress';
+              progress.textContent = `${percent}%`;
+              option.appendChild(progress);
+            });
+        });
       }
       const trigger = languageTypeSelect.querySelector<HTMLElement>(
         '.custom-select-trigger',
@@ -1273,6 +1292,7 @@ class SettingsManager {
 
           if (window.i18n) {
             await window.i18n.changeLocale(value);
+            await this.offerTranslation(value!);
           }
         });
       });
@@ -1737,6 +1757,23 @@ class SettingsManager {
       this.saveSettings();
       this.updateGamePathUI();
     }
+  }
+
+  async offerTranslation(locale: string) {
+    const percent = window.i18n.localeProgress[locale];
+    if (percent === undefined || percent >= 100) return;
+
+    const accepted = await this.confirmWithModal(
+      'help-translate-modal',
+      this.translate('settings.helpTranslateTitle'),
+      this.translate('settings.helpTranslateMessage', {
+        language: window.i18n.getLocaleName(locale),
+        percent,
+      }),
+      this.translate('settings.helpTranslate'),
+      'primary',
+    );
+    if (accepted) window.electronAPI?.openUrl?.(WEBLATE_ENGAGE_URL);
   }
 
   updateLanguageTypeUI() {

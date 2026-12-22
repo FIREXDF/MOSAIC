@@ -19,6 +19,10 @@ let emulatorProcess: ChildProcess | null = null;
 
 const EMULATOR_START_TIMEOUT_MS = 1500;
 
+const WEBLATE_STATS_URL =
+  'https://weblate.shtrdchs.fr/api/components/mosaic/mosaic/statistics/?format=json&page_size=1000';
+const WEBLATE_TIMEOUT_MS = 10000;
+
 export type SystemHandlers = typeof SystemHandlers;
 
 const resolveMacAppExecutable = (appPath: string): string | null => {
@@ -529,6 +533,35 @@ const SystemHandlers = {
       return { success: true, locales };
     } catch (error) {
       handleError(error, 'list-locales');
+      return createErrorResponse(ErrorCodes.LOCALE_LOAD_ERROR, error.message);
+    }
+  },
+
+  ['get-locale-progress']: async (
+    common: BaseHandlerArg,
+  ): HandlerResponse<{ progress: Record<string, number> }> => {
+    try {
+      const response = await fetch(WEBLATE_STATS_URL, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(WEBLATE_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        throw new Error(`Weblate returned HTTP ${response.status}`);
+      }
+      const { results } = (await response.json()) as {
+        results: { code: string; translated_percent: number }[];
+      };
+      return {
+        success: true,
+        progress: Object.fromEntries(
+          results.map(({ code, translated_percent }) => [
+            code,
+            Math.floor(translated_percent),
+          ]),
+        ),
+      };
+    } catch (error) {
+      console.warn('Could not load translation progress:', error.message);
       return createErrorResponse(ErrorCodes.LOCALE_LOAD_ERROR, error.message);
     }
   },

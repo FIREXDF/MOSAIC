@@ -229,6 +229,7 @@ const electronAPI = {
   launchEmulator: invokeSystemHandler('launch-emulator'),
   loadLocale: invokeSystemHandler('load-locale'),
   listLocales: invokeSystemHandler('list-locales'),
+  getLocaleProgress: invokeSystemHandler('get-locale-progress'),
   getAvailableDrives: invokeSystemHandler('get-available-drives'),
   checkPathAccessible: invokeSystemHandler('check-path-accessible'),
   saveFileDialog: invokeFileHandler('save-file-dialog'),
