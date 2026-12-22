@@ -1,12 +1,18 @@
 class I18nClient {
   currentLocale: string;
   translations: { [key: string]: any };
+  englishTranslations: { [key: string]: any };
   availableLocales: string[];
+  localeProgress: Record<string, number>;
+  progressReady: Promise<void>;
 
   constructor() {
     this.currentLocale = 'en';
     this.translations = {};
+    this.englishTranslations = {};
     this.availableLocales = ['en', 'fr'];
+    this.localeProgress = {};
+    this.progressReady = Promise.resolve();
   }
 
   async init(locale = 'en') {
@@ -15,9 +21,22 @@ class I18nClient {
       this.availableLocales = listed.locales;
     }
     this.currentLocale = locale;
-    await this.loadTranslations(locale);
+    this.localeProgress = JSON.parse(
+      localStorage.getItem('localeProgress') || '{}',
+    );
+    this.progressReady = this.refreshProgress();
+    await this.loadTranslations('en');
+    this.englishTranslations = this.translations;
+    if (locale !== 'en') await this.loadTranslations(locale);
     this.updateDOM();
     return this;
+  }
+
+  async refreshProgress() {
+    const result = await window.electronAPI?.getLocaleProgress?.();
+    if (!result?.success) return;
+    this.localeProgress = result.progress;
+    localStorage.setItem('localeProgress', JSON.stringify(result.progress));
   }
 
   async loadTranslations(locale) {
@@ -107,26 +126,23 @@ class I18nClient {
       return key;
     }
 
-    const keys = key.split('.');
-    let value = this.translations;
+    const value =
+      this.lookup(this.translations, key) ??
+      this.lookup(this.englishTranslations, key);
 
-    for (const k of keys) {
-      if (value && typeof value === 'object' && k in value) {
-        value = value[k];
-      } else {
-        console.warn(`Translation key not found: ${key} (stopped at: ${k})`);
-        return key;
-      }
-    }
-
-    if (typeof value !== 'string') {
-      console.warn(
-        `Translation value is not a string for key: ${key} (got: ${typeof value})`,
-      );
+    if (value === undefined) {
+      console.warn(`Translation key not found: ${key}`);
       return key;
     }
 
     return this.interpolate(value, params);
+  }
+
+  lookup(translations: { [key: string]: any }, key: string) {
+    const value = key
+      .split('.')
+      .reduce<any>((node, part) => node?.[part], translations);
+    return typeof value === 'string' ? value : undefined;
   }
 
   interpolate(text: string, params: Record<string, string>) {
@@ -189,16 +205,18 @@ class I18nClient {
   }
 
   getAvailableLocales() {
-    return this.availableLocales;
+    return this.availableLocales.filter(
+      (locale) =>
+        locale === this.currentLocale || this.localeProgress[locale] !== 0,
+    );
   }
 
   getLocaleName(locale: string) {
     try {
-      const name = new Intl.DisplayNames([locale], { type: 'language' }).of(
-        locale,
-      );
+      const tag = locale.replace('_', '-');
+      const name = new Intl.DisplayNames([tag], { type: 'language' }).of(tag);
       return name
-        ? name.charAt(0).toLocaleUpperCase(locale) + name.slice(1)
+        ? name.charAt(0).toLocaleUpperCase(tag) + name.slice(1)
         : locale;
     } catch {
       return locale;
