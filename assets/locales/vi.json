@@ -755,7 +755,11 @@
     "seeConfigJsonDesc": "Open the configuration file in your default editor",
     "pluginBackups": "Plugin Backups",
     "deletePluginBackups": "Delete Plugin Backups",
-    "deletePluginBackupsDesc": "Remove the previous plugin versions kept after each update"
+    "deletePluginBackupsDesc": "Remove the previous plugin versions kept after each update",
+    "helpTranslateTitle": "Help translate MOSAIC",
+    "helpTranslateMessage": "{{language}} is only {{percent}}% translated for now, so part of the app will still be in English. MOSAIC is translated by its community: if you speak this language, you can help us finish it on Weblate, right from your browser. Even a few sentences make a difference!",
+    "helpTranslate": "Translate",
+    "translateMoreLanguages": "Translate more languages"
   },
   "modals": {
     "pluginsPathRequired": {
