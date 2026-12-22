@@ -1234,6 +1234,19 @@ class SettingsManager {
             return option;
           }),
         );
+        const translateMore = document.createElement('button');
+        translateMore.type = 'button';
+        translateMore.className = 'language-translate-more';
+        translateMore.innerHTML =
+          '<i class="bi bi-translate"></i><span data-i18n="settings.translateMoreLanguages"></span>';
+        translateMore.querySelector('span')!.textContent = this.translate(
+          'settings.translateMoreLanguages',
+        );
+        translateMore.addEventListener('click', () => {
+          languageTypeSelect.classList.remove('open');
+          window.electronAPI?.openUrl?.(WEBLATE_ENGAGE_URL);
+        });
+        dropdown.appendChild(translateMore);
         void window.i18n.progressReady.then(() => {
           const available = window.i18n.getAvailableLocales();
           dropdown

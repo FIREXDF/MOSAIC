@@ -624,6 +624,7 @@
     "helpTranslateTitle": "Aider à traduire MOSAIC",
     "helpTranslateMessage": "{{language}} n’est traduit qu’à {{percent}} % pour l’instant, une partie de l’application restera donc en anglais. MOSAIC est traduit par sa communauté : si vous parlez cette langue, vous pouvez nous aider à la terminer sur Weblate, directement depuis votre navigateur. Même quelques phrases font la différence !",
     "helpTranslate": "Traduire",
+    "translateMoreLanguages": "Traduire d’autres langues",
     "theme": "Thème",
     "themeDark": "Sombre",
     "themeLight": "Clair",
