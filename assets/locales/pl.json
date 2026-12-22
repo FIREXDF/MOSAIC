@@ -2,41 +2,41 @@
   "app": {
     "title": "MOSAIC",
     "version": "4.0.0",
-    "ready": "Gotowy",
+    "ready": "Ready",
     "beta": "Beta",
     "alpha": "Alpha"
   },
   "titlebar": {
-    "minimize": "Zminimalizuj",
-    "maximize": "Zmaksymalizuj",
-    "close": "Zamknij"
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "close": "Close"
   },
   "sidebar": {
-    "tools": "Mody",
-    "plugins": "Pluginy",
+    "tools": "Mods",
+    "plugins": "Plugins",
     "developer": "Developer",
-    "characters": "Postacie",
-    "downloads": "Pobrane",
+    "characters": "Characters",
+    "downloads": "Downloads",
     "gamebanana": "GameBanana",
-    "settings": "Ustawienia",
-    "fightplanner": "Twórcy",
-    "news": "Aktualności"
+    "settings": "Settings",
+    "fightplanner": "Credits",
+    "news": "News"
   },
   "news": {
     "blog": "Blog",
-    "changelog": "Dziennik zmian",
-    "loading": "Ładowanie...",
-    "error": "Nie udało się połączyć ze stroną Compages Works.",
-    "retry": "Spróbuj ponownie",
-    "empty": "Nic jeszcze tutaj nie ma.",
-    "back": "Wstecz",
-    "openSite": "Otwórz na stronie"
+    "changelog": "Changelog",
+    "loading": "Loading...",
+    "error": "Couldn't reach the Compages Works website.",
+    "retry": "Retry",
+    "empty": "Nothing here yet.",
+    "back": "Back",
+    "openSite": "Open on the website"
   },
   "social": {
-    "slowDependencyCheckTitle": "Sprawdzanie zależności zajmuje dłużej niż spodziewane",
-    "slowDependencyCheckMessage": "Możesz wyłączyć sprawdzanie zależności by przyspieszyć pobieranie i poprawić responsywność. MOSAIC już więcej nie będzie ostrzegać przed brakującymi wymaganiami przed rozpoczęciem pobierania.",
-    "keepDependencyCheck": "Dalej sprawdzaj",
-    "disableDependencyCheck": "Wyłącz sprawdzanie",
+    "slowDependencyCheckTitle": "Dependency check is taking longer than expected",
+    "slowDependencyCheckMessage": "You can disable dependency checks to speed up downloads and improve responsiveness. MOSAIC will no longer warn about missing requirements before downloading.",
+    "keepDependencyCheck": "Keep checking",
+    "disableDependencyCheck": "Disable checks",
     "discover": "Discover",
     "discoverMods": "GameBanana Mods",
     "loadingMods": "Loading mods...",
@@ -529,7 +529,7 @@
     "batchTestingHowStepTwoDesc": "Launch the game, reproduce the issue, then tell MOSAIC if it works now.",
     "batchTestingHowStepThreeTitle": "The suspect list gets smaller",
     "batchTestingHowStepThreeDesc": "MOSAIC repeats the process until the most likely cause is isolated.",
-    "batchTestingStateReady": "Gotowy",
+    "batchTestingStateReady": "Ready",
     "batchTestingStateRunning": "In progress",
     "batchTestingStateWaiting": "Waiting for test",
     "batchTestingStateFound": "Cause found",
@@ -702,6 +702,10 @@
     "selectFolder": "Select folder...",
     "selectFile": "Select file...",
     "languageHint": "Select your preferred language for the application",
+    "helpTranslateTitle": "Help translate MOSAIC",
+    "helpTranslateMessage": "{{language}} is only {{percent}}% translated for now, so part of the app will still be in English. MOSAIC is translated by its community: if you speak this language, you can help us finish it on Weblate, right from your browser. Even a few sentences make a difference!",
+    "helpTranslate": "Translate",
+    "translateMoreLanguages": "Translate more languages",
     "theme": "Theme",
     "themeDark": "Dark",
     "themeLight": "Light",
@@ -1707,7 +1711,7 @@
     }
   },
   "statusBar": {
-    "ready": "Gotowy",
+    "ready": "Ready",
     "downloadsReady": "Downloads • Ready",
     "downloadsNoActive": "Downloads • No active downloads",
     "downloadsCompleted": "Downloads • {{count}} completed download{{plural}}",
@@ -1784,6 +1788,16 @@
     "click_the_tab_to_continue": "Click the {{tab}} tab to continue.",
     "mods": "Mods",
     "plugins": "Plugins",
-    "characters": "Characters"
+    "characters": "Characters",
+    "welcome": "Welcome to MOSAIC",
+    "sidebar_text": "Everything in MOSAIC is one click away here.",
+    "mods_text": "Right-click a mod to rename it, change its slot or uninstall it.",
+    "plugins_text": "Add plugins and keep them up to date here.",
+    "characters_text": "Search a fighter to see their mods.",
+    "install_link_text": "Open a mod on GameBanana in your browser, then click its 1-click install button for MOSAIC.",
+    "install_confirm_text": "Confirm to start the download.",
+    "install_download_text": "Follow the download here.",
+    "tutorial_complete_text": "Enjoy MOSAIC.",
+    "skip": "Skip"
   }
 }

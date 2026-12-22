@@ -702,6 +702,10 @@
     "selectFolder": "Select folder...",
     "selectFile": "Select file...",
     "languageHint": "Select your preferred language for the application",
+    "helpTranslateTitle": "Help translate MOSAIC",
+    "helpTranslateMessage": "{{language}} is only {{percent}}% translated for now, so part of the app will still be in English. MOSAIC is translated by its community: if you speak this language, you can help us finish it on Weblate, right from your browser. Even a few sentences make a difference!",
+    "helpTranslate": "Translate",
+    "translateMoreLanguages": "Translate more languages",
     "theme": "Theme",
     "themeDark": "Dark",
     "themeLight": "Light",
@@ -1784,6 +1788,16 @@
     "click_the_tab_to_continue": "Click the {{tab}} tab to continue.",
     "mods": "Mods",
     "plugins": "Plugins",
-    "characters": "Characters"
+    "characters": "Characters",
+    "welcome": "Welcome to MOSAIC",
+    "sidebar_text": "Everything in MOSAIC is one click away here.",
+    "mods_text": "Right-click a mod to rename it, change its slot or uninstall it.",
+    "plugins_text": "Add plugins and keep them up to date here.",
+    "characters_text": "Search a fighter to see their mods.",
+    "install_link_text": "Open a mod on GameBanana in your browser, then click its 1-click install button for MOSAIC.",
+    "install_confirm_text": "Confirm to start the download.",
+    "install_download_text": "Follow the download here.",
+    "tutorial_complete_text": "Enjoy MOSAIC.",
+    "skip": "Skip"
   }
 }
