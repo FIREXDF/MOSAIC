@@ -1,22 +1,16 @@
+type TutorialPlacement = 'center' | 'right' | 'left' | 'top' | 'bottom';
+
 type TutorialStep = {
   title: string;
-  description: string;
-  activeDescription?: string;
+  description?: string;
   target?: string;
   requiredTab?: string;
-  requiredVisible?: string;
-  requiredHidden?: string;
-  requiredDownloadComplete?: boolean;
-  requiredInstallClick?: boolean;
-  placement?: 'center' | 'right' | 'left' | 'top' | 'bottom';
-  kind?: 'intro' | 'language' | 'choice' | 'spotlight';
-  choice?: 'install-method';
+  placement?: TutorialPlacement;
+  kind?: 'language' | 'install';
 };
 
 type TutorialGuideProgress = {
   stepTitle?: string;
-  installMethod?: 'fightplanner' | 'gamebanana' | null;
-  selectedLocale?: string;
 };
 
 class TutorialManager {
@@ -24,13 +18,8 @@ class TutorialManager {
   resumedStep: number | null;
   tutorialShown: boolean;
   overlay: HTMLElement | null;
-  highlightedElement: HTMLElement | null;
   pendingInAppAfterSetup: boolean;
-  selectedLocale: string;
-  installMethod: 'fightplanner' | 'gamebanana' | null;
   guideTimer: number | null;
-  stepWasWaiting: boolean;
-  stepWaitingReason: string | null;
   installDownloadStarted: boolean;
   installConfirmClicked: boolean;
   steps: TutorialStep[];
@@ -40,245 +29,52 @@ class TutorialManager {
     this.resumedStep = null;
     this.tutorialShown = false;
     this.overlay = null;
-    this.highlightedElement = null;
     this.pendingInAppAfterSetup = false;
-    this.selectedLocale = 'en';
-    this.installMethod = null;
     this.guideTimer = null;
-    this.stepWasWaiting = false;
-    this.stepWaitingReason = null;
     this.installDownloadStarted = false;
     this.installConfirmClicked = false;
     this.steps = [
       {
-        kind: 'intro',
-        title: "Let's guide you to MOSAIC",
-        description:
-          'A quick tour will show what each main part of the app does.',
-        placement: 'center',
-      },
-      {
         kind: 'language',
-        title: 'Choose your language',
-        description: 'Pick the language you want to use in MOSAIC.',
-        placement: 'center',
+        title: 'welcome',
+        description: 'choose_your_language',
       },
       {
-        kind: 'spotlight',
-        title: 'Sidebar',
-        description:
-          'Use this bar to move between mods, plugins, characters, downloads, settings, and credits.',
+        title: 'sidebar',
+        description: 'sidebar_text',
         target: '.sidebar',
         placement: 'right',
       },
       {
-        kind: 'spotlight',
-        title: 'Mods tab',
-        description:
-          'Click this tab. It opens the main workspace for enabling, disabling, searching, renaming, slot changes, and uninstalling mods.',
-        activeDescription:
-          'This is the Mods workspace. Use it to enable, disable, search, rename, change slots, and uninstall mods.',
-        requiredTab: 'tools',
-        target: '.sidebar-btn[data-tab="tools"]',
-        placement: 'right',
-      },
-      {
-        kind: 'spotlight',
-        title: 'Search and filters',
-        description:
-          'Use this top bar to search mods, refresh the list, run Smart Rename, switch profiles, sort, and filter by category.',
-        requiredTab: 'tools',
-        target: '#tab-tools .top-inputs',
-        placement: 'bottom',
-      },
-      {
-        kind: 'spotlight',
-        title: 'Mod list',
-        description:
-          'Installed mods appear here. Select a mod to see its preview and details. Right-click a mod for actions like rename, slot change, folder open, or uninstall.',
+        title: 'mods',
+        description: 'mods_text',
         requiredTab: 'tools',
         target: '#mod-list',
         placement: 'right',
       },
       {
-        kind: 'spotlight',
-        title: 'Details and actions',
-        description:
-          'The right panel shows selected mod details. Bottom buttons add a mod, create an FPP pack, open the mods folder, or launch the emulator.',
-        requiredTab: 'tools',
-        target: '#right-panel',
-        placement: 'left',
-      },
-      {
-        kind: 'spotlight',
-        title: 'Plugins tab',
-        description:
-          'Click this tab. Plugins are managed separately from normal mods, including Skyline plugin files and plugin updates.',
-        activeDescription:
-          'This is the Plugins tab. Use it for Skyline plugin files, plugin updates, and plugin-specific management.',
-        requiredTab: 'plugins',
-        target: '.sidebar-btn[data-tab="plugins"]',
-        placement: 'right',
-      },
-      {
-        kind: 'spotlight',
-        title: 'Plugin tools',
-        description:
-          'Use these controls to search plugins, add a plugin file, refresh, open the plugin folder, check updates, or open the plugin marketplace.',
+        title: 'plugins',
+        description: 'plugins_text',
         requiredTab: 'plugins',
         target: '#tab-plugins .top-inputs',
         placement: 'bottom',
       },
       {
-        kind: 'spotlight',
-        title: 'Plugin list',
-        description:
-          'Your installed plugins appear here. This area is separate from mods so plugin updates and plugin actions stay clean.',
-        requiredTab: 'plugins',
-        target: '#plugin-list',
-        placement: 'right',
-      },
-      {
-        kind: 'spotlight',
-        title: 'Characters tab',
-        description:
-          'Click this tab. It groups content by fighter so you can inspect character mods without digging through folders.',
-        activeDescription:
-          'This is the Characters tab. It groups installed content by fighter so character mods are easier to inspect.',
-        requiredTab: 'characters',
-        target: '.sidebar-btn[data-tab="characters"]',
-        placement: 'right',
-      },
-      {
-        kind: 'spotlight',
-        title: 'Character controls',
-        description:
-          'Search fighters, refresh the character view, open moveset mods, or edit the character CSS layout from this toolbar.',
+        title: 'characters',
+        description: 'characters_text',
         requiredTab: 'characters',
         target: '.characters-top-bar',
         placement: 'bottom',
       },
       {
-        kind: 'spotlight',
-        title: 'Character grid',
-        description:
-          'Fighters are shown here. Select a character to inspect related mods and quickly understand what content is installed for that fighter.',
-        requiredTab: 'characters',
-        target: '#characters-stage',
-        placement: 'top',
+        kind: 'install',
+        title: 'install_a_mod',
       },
       {
-        kind: 'spotlight',
-        title: 'Downloads tab',
-        description:
-          'Click this tab. GameBanana installs and transfers show up here so you can track progress and send mods to your Switch.',
-        activeDescription:
-          'This is the Downloads tab. GameBanana installs and transfer progress appear here.',
-        requiredTab: 'downloads',
-        target: '.sidebar-btn[data-tab="downloads"]',
-        placement: 'right',
-      },
-      {
-        kind: 'spotlight',
-        title: 'Download header',
-        description:
-          'The header shows download count and gives you cleanup controls, like clearing completed downloads.',
-        requiredTab: 'downloads',
-        target: '.downloads-header',
-        placement: 'bottom',
-      },
-      {
-        kind: 'spotlight',
-        title: 'Download sections',
-        description:
-          'Active downloads show current progress. Completed downloads show finished installs and transfer history.',
-        requiredTab: 'downloads',
-        target: '.downloads-content',
-        placement: 'top',
-      },
-      {
-        kind: 'spotlight',
-        title: 'Settings tab',
-        description:
-          'Click this tab. Configure language, run mode, emulator or Switch paths, interface options, logs, and developer tools here.',
-        activeDescription:
-          'This is the Settings tab. Configure language, run mode, paths, interface options, logs, and developer tools here.',
-        requiredTab: 'settings',
-        target: '.sidebar-btn[data-tab="settings"]',
-        placement: 'right',
-      },
-      {
-        kind: 'spotlight',
-        title: 'Settings sections',
-        description:
-          'This sidebar splits settings into App, Interface, Audio, Updates, Library, Emulator, Switch, Logs, and Developer options.',
-        requiredTab: 'settings',
-        target: '.settings-sidebar',
-        placement: 'right',
-      },
-      {
-        kind: 'spotlight',
-        title: 'Settings content',
-        description:
-          'Each section opens its own controls on the right. Use Settings when you need paths, visual options, diagnostics, logs, or developer tools.',
-        requiredTab: 'settings',
-        target: '.settings-content-area',
-        placement: 'bottom',
-      },
-      {
-        kind: 'spotlight',
-        title: 'Status bar',
-        description:
-          'The bottom bar shows app state and quick status information while you work.',
-        target: '#main-status-bar',
-        placement: 'top',
-      },
-      {
-        kind: 'spotlight',
-        title: 'Install confirmation',
-        description:
-          'This modal confirms the mod download. Click Download & Install to start the install.',
-        requiredInstallClick: true,
-        target: '#install-confirm-modal .modal-btn-primary',
-        placement: 'top',
-      },
-      {
-        kind: 'spotlight',
-        title: '1-click install links',
-        description:
-          'Open a GameBanana mod in your browser, then click its 1-click install link for MOSAIC. MOSAIC will wait here until the install modal appears.',
-        requiredVisible: '#install-confirm-modal',
-        target: '#install-confirm-modal .modal-btn-primary',
-        placement: 'top',
-      },
-      {
-        kind: 'spotlight',
-        title: 'Install status',
-        description:
-          'After confirming, watch this bar and the Downloads tab for download, extraction, install, and transfer status.',
-        requiredHidden: '#install-confirm-modal',
-        requiredDownloadComplete: true,
-        target: '.bottom-bar.expanded .extended-content, #main-status-bar',
-        placement: 'top',
-      },
-      {
-        kind: 'intro',
-        title: 'Tutorial complete',
-        description:
-          'You know the main tabs and the install flow now. Enjoy MOSAIC.',
-        placement: 'center',
+        title: 'tutorial_complete',
+        description: 'tutorial_complete_text',
       },
     ];
-    this.steps = this.steps.filter(
-      (step) =>
-        ![
-          'Mods tab',
-          'Plugins tab',
-          'Characters tab',
-          'Downloads tab',
-          'Settings tab',
-        ].includes(step.title),
-    );
   }
 
   async initialize() {
@@ -311,10 +107,6 @@ class TutorialManager {
     if (this.overlay) return;
     this.currentStep = 0;
     this.resumedStep = null;
-    this.installMethod = null;
-    this.installDownloadStarted = false;
-    this.installConfirmClicked = false;
-    this.selectedLocale = window.i18n?.getCurrentLocale?.() || 'en';
     try {
       const progress = (await window.electronAPI?.store.get(
         'tutorial.guideProgress',
@@ -322,36 +114,15 @@ class TutorialManager {
       const savedIndex = this.steps.findIndex(
         (step) => step.title === progress?.stepTitle,
       );
-      if (savedIndex >= 0) {
+      if (savedIndex > 0) {
         this.currentStep = savedIndex;
-        if (
-          progress?.installMethod === 'fightplanner' ||
-          progress?.installMethod === 'gamebanana'
-        ) {
-          this.installMethod = progress.installMethod;
-        }
-        if (
-          progress?.selectedLocale &&
-          window.i18n?.getAvailableLocales().includes(progress.selectedLocale)
-        ) {
-          this.selectedLocale = progress.selectedLocale;
-        }
-        // Install dialogs and active downloads do not survive an app restart.
-        // Return to the link instruction so the user can start that action again.
-        const step = this.steps[this.currentStep];
-        if (step.requiredInstallClick || step.requiredDownloadComplete) {
-          this.currentStep = this.steps.findIndex(
-            (candidate) => candidate.title === '1-click install links',
-          );
-        }
         while (
           this.currentStep > 0 &&
           this.shouldSkipStep(this.steps[this.currentStep])
         ) {
           this.currentStep--;
         }
-        // Setup seeds only a title; saved guide steps also include the locale.
-        if (progress?.selectedLocale) this.resumedStep = this.currentStep;
+        this.resumedStep = this.currentStep;
       }
     } catch (error) {
       console.error('Could not restore guide progress:', error);
@@ -365,11 +136,7 @@ class TutorialManager {
     try {
       const result = await window.electronAPI.store.set(
         'tutorial.guideProgress',
-        {
-          stepTitle: this.steps[this.currentStep].title,
-          installMethod: this.installMethod,
-          selectedLocale: this.selectedLocale,
-        },
+        { stepTitle: this.steps[this.currentStep].title },
       );
       if (!result.success)
         console.error('Could not save guide progress:', result);
@@ -387,31 +154,25 @@ class TutorialManager {
     this.overlay.className = 'tutorial-guide-overlay show';
     this.overlay.innerHTML = `
 <div class="tutorial-guide-scrim"></div>
-<section class="tutorial-guide-panel" id="tutorial-guide-panel" role="dialog" aria-live="polite">
-  <button class="tutorial-guide-close" id="tutorial-close" aria-label="Close tutorial">
-    <i class="bi bi-x-lg"></i>
+<div class="tutorial-guide-spotlight" hidden></div>
+<section class="tutorial-guide-panel" id="tutorial-guide-panel" role="dialog" aria-labelledby="tutorial-title" aria-live="polite">
+  <button class="modal-close tutorial-guide-close" id="tutorial-close" aria-label="Close tutorial">
+    <i class="bi bi-x"></i>
   </button>
   <div class="tutorial-guide-count" id="tutorial-count"></div>
   <p class="tutorial-guide-resume" id="tutorial-resume-message" role="status" hidden></p>
   <h2 id="tutorial-title"></h2>
   <p id="tutorial-description"></p>
-  <div class="tutorial-guide-language" id="tutorial-language" style="display: none;">
-    ${(window.i18n?.getAvailableLocales() ?? ['en'])
-      .map(
-        (locale) =>
-          `<button class="tutorial-language-choice" data-locale="${locale}">${window.i18n?.getLocaleName(locale) ?? locale}</button>`,
-      )
-      .join('')}
-  </div>
-  <div class="tutorial-install-choice" id="tutorial-install-choice" style="display: none;">
-    <button class="tutorial-choice-btn" data-install-method="gamebanana">
-      <i class="bi bi-link-45deg"></i>
-      <span data-choice-label="gamebanana">1-click from GameBanana</span>
+  <div class="custom-select tutorial-guide-language" id="tutorial-language" hidden>
+    <button type="button" class="custom-select-trigger" aria-labelledby="tutorial-description tutorial-language-value">
+      <span class="selected-value" id="tutorial-language-value"></span>
+      <i class="bi bi-chevron-down"></i>
     </button>
+    <div class="custom-select-dropdown"></div>
   </div>
   <div class="tutorial-guide-actions">
-    <button class="tutorial-guide-secondary" id="tutorial-prev">Back</button>
-    <button class="tutorial-guide-primary" id="tutorial-next">Next</button>
+    <button class="modal-btn modal-btn-cancel" id="tutorial-prev"></button>
+    <button class="modal-btn" id="tutorial-next"></button>
   </div>
 </section>
 `;
@@ -436,40 +197,25 @@ class TutorialManager {
       ?.querySelector<HTMLElement>('#tutorial-next')
       ?.addEventListener('click', () => this.nextStep());
 
-    this.overlay
-      ?.querySelectorAll<HTMLElement>('.tutorial-language-choice')
-      .forEach((button) => {
-        button.addEventListener('click', () => {
-          const locale = button.dataset.locale;
-          if (locale) {
-            this.selectedLocale = locale;
-            this.updateLanguageButtons();
-            void this.saveProgress();
-          }
-        });
-      });
-
-    this.overlay
-      ?.querySelectorAll<HTMLElement>('.tutorial-choice-btn')
-      .forEach((button) => {
-        button.addEventListener('click', () => {
-          const method = button.dataset.installMethod;
-          if (method === 'fightplanner' || method === 'gamebanana') {
-            this.installMethod = method;
-            this.updateChoiceButtons();
-            void this.saveProgress();
-          }
-        });
+    const language =
+      this.overlay?.querySelector<HTMLElement>('#tutorial-language');
+    language
+      ?.querySelector<HTMLElement>('.custom-select-trigger')
+      ?.addEventListener('click', () => {
+        this.renderLanguageOptions();
+        language.classList.toggle('open');
       });
 
     window.addEventListener('resize', () => this.positionGuide());
     document.addEventListener('click', (event) => {
       if (!this.overlay) return;
-      if (
-        (event?.target as HTMLElement | null)?.closest?.(
-          '#install-confirm-modal .modal-btn-primary',
-        )
-      ) {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest?.('#tutorial-language')) {
+        this.overlay
+          .querySelector('#tutorial-language')
+          ?.classList.remove('open');
+      }
+      if (target?.closest?.('#install-confirm-modal .modal-btn-primary')) {
         this.installConfirmClicked = true;
       }
       setTimeout(() => {
@@ -479,67 +225,77 @@ class TutorialManager {
     });
   }
 
+  renderLanguageOptions() {
+    const dropdown = this.overlay?.querySelector<HTMLElement>(
+      '#tutorial-language .custom-select-dropdown',
+    );
+    if (!dropdown) return;
+    const current = window.i18n.getCurrentLocale();
+    dropdown.replaceChildren(
+      ...window.i18n.getAvailableLocales().map((locale) => {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'custom-select-option';
+        option.classList.toggle('active', locale === current);
+        const label = document.createElement('span');
+        label.textContent = window.i18n.getLocaleName(locale);
+        option.appendChild(label);
+        const percent = window.i18n.localeProgress[locale];
+        if (percent !== undefined) {
+          const progress = document.createElement('span');
+          progress.className = 'language-progress';
+          progress.textContent = `${percent}%`;
+          option.appendChild(progress);
+        }
+        option.addEventListener('click', async () => {
+          dropdown.parentElement?.classList.remove('open');
+          await window.i18n.changeLocale(locale);
+          await this.renderStep();
+        });
+        return option;
+      }),
+    );
+  }
+
   async renderStep() {
     if (!this.overlay) return;
 
     const step = this.steps[this.currentStep];
     if (this.currentStep !== this.resumedStep) this.resumedStep = null;
+    if (step.kind === 'install') {
+      this.installConfirmClicked = false;
+      this.installDownloadStarted = false;
+    }
     const resumeMessage = this.overlay.querySelector<HTMLElement>(
       '#tutorial-resume-message',
     );
     if (resumeMessage) {
       resumeMessage.hidden = this.currentStep !== this.resumedStep;
-      const translated = window.i18n?.t?.('tutorial.resumeMessage');
-      resumeMessage.textContent =
-        translated && translated !== 'tutorial.resumeMessage'
-          ? translated
-          : "Let's pick up where we left off.";
+      resumeMessage.textContent = window.i18n.t('tutorial.resumeMessage');
     }
 
     const title = this.overlay.querySelector<HTMLElement>('#tutorial-title');
-    const description = this.overlay.querySelector<HTMLElement>(
-      '#tutorial-description',
-    );
     const count = this.overlay.querySelector<HTMLElement>('#tutorial-count');
     const language =
       this.overlay.querySelector<HTMLElement>('#tutorial-language');
-    const installChoice = this.overlay.querySelector<HTMLElement>(
-      '#tutorial-install-choice',
-    );
     const prevBtn =
       this.overlay.querySelector<HTMLButtonElement>('#tutorial-prev');
-    const nextBtn =
-      this.overlay.querySelector<HTMLButtonElement>('#tutorial-next');
 
     if (title) title.textContent = this.guideText(step.title);
-    if (description) description.textContent = this.guideText(step.description);
     if (count) {
       count.textContent = `${this.currentStep + 1} / ${this.steps.length}`;
     }
     if (language) {
-      language.style.display = step.kind === 'language' ? 'flex' : 'none';
-    }
-    if (installChoice) {
-      installChoice.style.display = step.kind === 'choice' ? 'grid' : 'none';
-    }
-    if (step.kind === 'language') {
-      this.updateLanguageButtons();
-    }
-    if (step.kind === 'choice') {
-      this.updateChoiceButtons();
+      language.hidden = step.kind !== 'language';
+      language.querySelector<HTMLElement>('.selected-value')!.textContent =
+        window.i18n.getLocaleName(window.i18n.getCurrentLocale());
     }
     if (prevBtn) {
+      prevBtn.textContent = this.guideText('back');
       prevBtn.style.visibility = this.currentStep === 0 ? 'hidden' : 'visible';
     }
-    if (nextBtn) {
-      nextBtn.textContent = this.guideText(
-        this.currentStep === this.steps.length - 1 ? 'Finish' : 'Next',
-      );
-    }
-    this.updateStaticLabels();
 
     this.updateNextState();
-    this.stepWasWaiting = this.isCurrentStepWaiting();
     this.positionGuide();
     await this.saveProgress();
   }
@@ -549,111 +305,51 @@ class TutorialManager {
     const step = this.steps[this.currentStep];
     const nextBtn =
       this.overlay.querySelector<HTMLButtonElement>('#tutorial-next');
-    if (!nextBtn) return;
-
-    const requiredTabActive = this.isRequiredTabActive(step);
-    const waitingForTab = step.requiredTab && !requiredTabActive;
-    const waitingForVisible =
-      step.requiredVisible && !this.queryFirstVisible(step.requiredVisible);
-    const waitingForHidden =
-      step.requiredHidden && this.queryFirstVisible(step.requiredHidden);
-    const waitingForChoice = step.kind === 'choice' && !this.installMethod;
-    const waitingForInstallClick =
-      step.requiredInstallClick && !this.installConfirmClicked;
-    const waitingForDownloadComplete =
-      step.requiredDownloadComplete && !this.isInstallDownloadComplete();
-    const waiting = Boolean(
-      waitingForTab ||
-      waitingForVisible ||
-      waitingForHidden ||
-      waitingForChoice ||
-      waitingForInstallClick ||
-      waitingForDownloadComplete,
-    );
-    const waitingReason = waitingForTab
-      ? 'tab'
-      : waitingForVisible
-        ? 'visible'
-        : waitingForHidden
-          ? 'hidden'
-          : waitingForChoice
-            ? 'choice'
-            : waitingForInstallClick
-              ? 'install-click'
-              : waitingForDownloadComplete
-                ? 'download-complete'
-                : null;
     const description = this.overlay.querySelector<HTMLElement>(
       '#tutorial-description',
     );
+    if (!nextBtn || !description) return;
 
-    if (description) {
-      description.textContent = waitingForTab
-        ? this.guideMessage('click_the_tab_to_continue', {
-            tab: this.guideText(this.tabLabel(step.requiredTab)),
-          })
-        : requiredTabActive && step.activeDescription
-          ? this.guideText(step.activeDescription)
-          : this.guideText(step.description);
+    const installing = step.kind === 'install';
+    if (installing && this.isInstallDownloadComplete()) {
+      void this.nextStep();
+      return;
     }
 
-    nextBtn.disabled = waiting;
+    const waitingForTab = this.isWaitingForTab(step);
+    const tab = this.guideText(this.tabLabel(step.requiredTab));
+
     if (waitingForTab) {
-      nextBtn.textContent = `${this.guideText('Click')} ${this.guideText(step.title.replace(' tab', ''))}`;
-    } else if (waitingForVisible || waitingForHidden) {
-      nextBtn.textContent = this.guideText('Waiting...');
-    } else if (waitingForChoice) {
-      nextBtn.textContent = this.guideText('Choose one');
-    } else if (waitingForInstallClick) {
-      nextBtn.textContent = this.guideText('Waiting...');
-    } else if (waitingForDownloadComplete) {
-      nextBtn.textContent = this.guideText('Waiting...');
+      description.textContent = this.guideText('click_the_tab_to_continue', {
+        tab,
+      });
+      nextBtn.textContent = `${this.guideText('click')} ${tab}`;
+    } else if (installing) {
+      description.textContent = this.guideText(
+        `install_${this.installPhase()}_text`,
+      );
+      nextBtn.textContent = this.guideText('skip');
     } else {
+      description.textContent = this.guideText(step.description!);
       nextBtn.textContent = this.guideText(
-        this.currentStep === this.steps.length - 1 ? 'Finish' : 'Next',
+        this.currentStep === this.steps.length - 1 ? 'finish' : 'next',
       );
     }
 
-    if (
-      this.stepWasWaiting &&
-      !waiting &&
-      step.kind !== 'choice' &&
-      this.stepWaitingReason !== 'tab'
-    ) {
-      this.stepWasWaiting = false;
-      this.stepWaitingReason = null;
-      window.setTimeout(() => {
-        if (this.overlay && this.steps[this.currentStep] === step) {
-          void this.nextStep();
-        }
-      }, 300);
-    } else {
-      this.stepWasWaiting = waiting;
-      this.stepWaitingReason = waitingReason;
-    }
+    nextBtn.disabled = waitingForTab;
+    nextBtn.classList.toggle('modal-btn-primary', !installing);
+    nextBtn.classList.toggle('modal-btn-cancel', installing);
   }
 
   tabLabel(tab?: string) {
-    const labels: Record<string, string> = {
-      tools: 'Mods',
-      plugins: 'Plugins',
-      characters: 'Characters',
-      downloads: 'Downloads',
-      settings: 'Settings',
-    };
-    return tab ? labels[tab] || tab : '';
+    return tab === 'tools' ? 'mods' : tab || '';
   }
 
-  isCurrentStepWaiting() {
-    const step = this.steps[this.currentStep];
-    return Boolean(
-      (step.requiredTab && !this.isRequiredTabActive(step)) ||
-      (step.requiredVisible && !this.queryFirstVisible(step.requiredVisible)) ||
-      (step.requiredHidden && this.queryFirstVisible(step.requiredHidden)) ||
-      (step.kind === 'choice' && !this.installMethod) ||
-      (step.requiredInstallClick && !this.installConfirmClicked) ||
-      (step.requiredDownloadComplete && !this.isInstallDownloadComplete()),
-    );
+  installPhase() {
+    if (this.queryFirstVisible('#install-confirm-modal')) return 'confirm';
+    return this.installConfirmClicked || this.installDownloadStarted
+      ? 'download'
+      : 'link';
   }
 
   isInstallDownloadComplete() {
@@ -682,60 +378,17 @@ class TutorialManager {
     return false;
   }
 
-  guideLocale() {
-    return window.i18n?.getCurrentLocale?.() || this.selectedLocale || 'en';
+  guideText(key: string, params: Record<string, string> = {}) {
+    return key ? window.i18n.t(`tutorialGuide.${key}`, params) : '';
   }
 
-  guideText(text: string) {
-    const key = `tutorialGuide.${this.guideKey(text)}`;
-    const translated = window.i18n?.t?.(key);
-    return translated && translated !== key ? translated : text;
-  }
-
-  guideMessage(key: string, params: Record<string, string> = {}) {
-    const fullKey = `tutorialGuide.${key}`;
-    const translated = window.i18n?.t?.(fullKey, params);
-    return translated && translated !== fullKey ? translated : fullKey;
-  }
-
-  guideKey(text: string) {
-    return text
-      .toLowerCase()
-      .replace(/&/g, ' and ')
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_|_$/g, '')
-      .slice(0, 70);
-  }
-
-  updateStaticLabels() {
-    const prevBtn =
-      this.overlay?.querySelector<HTMLButtonElement>('#tutorial-prev');
-    if (prevBtn) prevBtn.textContent = this.guideText('Back');
-
-    const fightPlannerChoice = this.overlay?.querySelector<HTMLElement>(
-      '[data-choice-label="fightplanner"]',
-    );
-    if (fightPlannerChoice) {
-      fightPlannerChoice.textContent = this.guideText('Install inside MOSAIC');
-    }
-
-    const gameBananaChoice = this.overlay?.querySelector<HTMLElement>(
-      '[data-choice-label="gamebanana"]',
-    );
-    if (gameBananaChoice) {
-      gameBananaChoice.textContent = this.guideText('1-click from GameBanana');
-    }
-  }
-
-  isRequiredTabActive(step: TutorialStep) {
+  isWaitingForTab(step: TutorialStep) {
     if (!step.requiredTab) return false;
-    return Boolean(
-      document
-        .querySelector<HTMLElement>(
-          `.sidebar-btn[data-tab="${step.requiredTab}"]`,
-        )
-        ?.classList.contains('active'),
-    );
+    return !document
+      .querySelector<HTMLElement>(
+        `.sidebar-btn[data-tab="${step.requiredTab}"]`,
+      )
+      ?.classList.contains('active');
   }
 
   queryFirstVisible(selectorList: string) {
@@ -777,10 +430,40 @@ class TutorialManager {
     return false;
   }
 
+  currentTarget(step: TutorialStep): {
+    selector?: string;
+    placement: TutorialPlacement;
+  } {
+    if (this.isWaitingForTab(step)) {
+      return {
+        selector: `.sidebar-btn[data-tab="${step.requiredTab}"]`,
+        placement: 'right',
+      };
+    }
+    if (step.kind === 'install') {
+      const phase = this.installPhase();
+      if (phase === 'confirm') {
+        return {
+          selector: '#install-confirm-modal .modal-btn-primary',
+          placement: 'right',
+        };
+      }
+      if (phase === 'download') {
+        return {
+          selector: '.bottom-bar.expanded .extended-content, #main-status-bar',
+          placement: 'top',
+        };
+      }
+    }
+    return { selector: step.target, placement: step.placement ?? 'center' };
+  }
+
   positionGuide() {
     if (!this.overlay) return;
 
-    const step = this.steps[this.currentStep];
+    const { selector, placement } = this.currentTarget(
+      this.steps[this.currentStep],
+    );
     const panel = this.overlay.querySelector<HTMLElement>(
       '#tutorial-guide-panel',
     );
@@ -788,22 +471,17 @@ class TutorialManager {
       '.tutorial-guide-scrim',
     );
 
-    if (!panel) return;
+    const spotlight = this.overlay.querySelector<HTMLElement>(
+      '.tutorial-guide-spotlight',
+    );
 
-    const target =
-      step.requiredTab && !this.isRequiredTabActive(step)
-        ? this.queryFirstVisible(`.sidebar-btn[data-tab="${step.requiredTab}"]`)
-        : step.target
-          ? this.queryFirstVisible(step.target)
-          : null;
+    if (!panel || !spotlight) return;
 
-    if (this.highlightedElement && this.highlightedElement !== target) {
-      this.highlightedElement.classList.remove('tutorial-guide-target');
-      this.highlightedElement = null;
-    }
+    const target = selector ? this.queryFirstVisible(selector) : null;
 
-    if (!target || step.placement === 'center') {
+    if (!target || placement === 'center') {
       if (scrim) scrim.style.display = 'block';
+      spotlight.hidden = true;
       panel.style.left = '50%';
       panel.style.top = '50%';
       panel.style.transform = 'translate(-50%, -50%)';
@@ -812,68 +490,79 @@ class TutorialManager {
 
     const rect = target.getBoundingClientRect();
     if (scrim) scrim.style.display = 'none';
-    target.classList.add('tutorial-guide-target');
-    this.highlightedElement = target;
+    spotlight.hidden = false;
+    this.placeSpotlight(spotlight, rect);
 
     panel.style.transform = 'none';
 
-    const panelWidth = 360;
-    const panelHeight = 220;
-    let left = rect.right + 24;
-    let top = rect.top;
-
-    if (step.placement === 'left') {
-      left = rect.left - panelWidth - 24;
-    } else if (step.placement === 'top') {
-      left = rect.left;
-      top = rect.top - panelHeight - 24;
-    } else if (step.placement === 'bottom') {
-      left = rect.left;
-      top = rect.bottom + 24;
-    }
-
-    left = Math.min(Math.max(left, 16), window.innerWidth - panelWidth - 16);
-    top = Math.min(Math.max(top, 16), window.innerHeight - panelHeight - 16);
-
-    if (target.closest('.sidebar')) {
-      left = Math.max(left, 96);
-      panel.style.maxWidth = `${Math.max(240, window.innerWidth - 112)}px`;
-    } else {
-      panel.style.removeProperty('max-width');
-    }
-
+    const { left, top } = this.findPanelSpot(
+      rect,
+      panel.offsetWidth,
+      panel.offsetHeight,
+      placement,
+    );
     panel.style.left = `${left}px`;
     panel.style.top = `${top}px`;
   }
 
-  updateLanguageButtons() {
-    this.overlay
-      ?.querySelectorAll<HTMLElement>('.tutorial-language-choice')
-      .forEach((button) => {
-        button.classList.toggle(
-          'active',
-          button.dataset.locale === this.selectedLocale,
-        );
-      });
+  titlebarBottom() {
+    return (
+      document.querySelector('.titlebar')?.getBoundingClientRect().bottom ?? 0
+    );
   }
 
-  updateChoiceButtons() {
-    this.overlay
-      ?.querySelectorAll<HTMLElement>('.tutorial-choice-btn')
-      .forEach((button) => {
-        button.classList.toggle(
-          'active',
-          button.dataset.installMethod === this.installMethod,
+  placeSpotlight(spotlight: HTMLElement, rect: DOMRect) {
+    const padding = 6;
+    const border = 2;
+    const left = Math.max(rect.left - padding, border);
+    const top = Math.max(rect.top - padding, this.titlebarBottom() + border);
+    const right = Math.min(rect.right + padding, window.innerWidth - border);
+    const bottom = Math.min(rect.bottom + padding, window.innerHeight - border);
+    spotlight.style.left = `${left}px`;
+    spotlight.style.top = `${top}px`;
+    spotlight.style.width = `${right - left}px`;
+    spotlight.style.height = `${bottom - top}px`;
+  }
+
+  findPanelSpot(
+    rect: DOMRect,
+    width: number,
+    height: number,
+    placement: Exclude<TutorialPlacement, 'center'>,
+  ) {
+    const gap = 12;
+    const minTop = this.titlebarBottom() + gap;
+    const spots = {
+      right: { left: rect.right + gap, top: rect.top },
+      left: { left: rect.left - width - gap, top: rect.top },
+      top: { left: rect.left, top: rect.top - height - gap },
+      bottom: { left: rect.left, top: rect.bottom + gap },
+    };
+
+    return [spots[placement], spots.top, spots.bottom, spots.right, spots.left]
+      .map((spot) => {
+        const left = Math.max(
+          Math.min(spot.left, window.innerWidth - width - gap),
+          gap,
         );
-      });
+        const top = Math.max(
+          Math.min(spot.top, window.innerHeight - height - gap),
+          minTop,
+        );
+        const overlapX =
+          Math.min(left + width, rect.right) - Math.max(left, rect.left);
+        const overlapY =
+          Math.min(top + height, rect.bottom) - Math.max(top, rect.top);
+        return {
+          left,
+          top,
+          overlap: Math.max(overlapX, 0) * Math.max(overlapY, 0),
+        };
+      })
+      .reduce((best, spot) => (spot.overlap < best.overlap ? spot : best));
   }
 
   async nextStep() {
-    const step = this.steps[this.currentStep];
-    if (step.kind === 'language' && window.i18n?.changeLocale) {
-      await window.i18n.changeLocale(this.selectedLocale);
-    }
-
     if (this.currentStep < this.steps.length - 1) {
       do {
         this.currentStep++;
@@ -881,9 +570,6 @@ class TutorialManager {
         this.currentStep < this.steps.length - 1 &&
         this.shouldSkipStep(this.steps[this.currentStep])
       );
-      if (this.steps[this.currentStep].requiredInstallClick) {
-        this.installConfirmClicked = false;
-      }
       void this.renderStep();
     } else {
       void this.complete();
@@ -913,10 +599,6 @@ class TutorialManager {
   close() {
     // Dismissing the guide is intentional; closing the app leaves its checkpoint.
     void window.electronAPI?.store.delete('tutorial.guideProgress');
-    if (this.highlightedElement) {
-      this.highlightedElement.classList.remove('tutorial-guide-target');
-      this.highlightedElement = null;
-    }
     if (this.overlay) {
       this.overlay.remove();
       this.overlay = null;
