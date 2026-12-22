@@ -19,11 +19,7 @@
     "build:appimage": "npm run ts:build && electron-builder --linux AppImage --config electron-builder.config.js",
     "build:rpm": "npm run ts:build && electron-builder --linux rpm --config electron-builder.config.js",
     "build:all": "npm run ts:build && electron-builder -wml --config electron-builder.config.js",
-    "dist": "npm run ts:build && electron-builder --config electron-builder.config.js",
-    "i18n:upload": "crowdin upload sources",
-    "i18n:download": "crowdin download",
-    "i18n:status": "crowdin status",
-    "i18n:sync": "npm run i18n:upload && npm run i18n:download"
+    "dist": "npm run ts:build && electron-builder --config electron-builder.config.js"
   },
   "dependencies": {
     "archiver": "^8.0.0",
