@@ -1,4 +1,5 @@
 window.addEventListener('error', (event) => {
+  if (event.message?.startsWith('ResizeObserver loop')) return;
   console.error('[Renderer] Uncaught Error:', event.error || event.message);
   if (window.electronAPI && window.electronAPI.trackError) {
     const errorMsg = event.error ? event.error.message : event.message;
