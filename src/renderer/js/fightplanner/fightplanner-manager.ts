@@ -78,13 +78,6 @@ class FightPlannerManager {
         sidebarIconBackground:
           'linear-gradient(180deg, #d52d00 0 20%, #ef7627 20% 40%, #ffffff 40% 60%, #b55690 60% 80%, #a30262 80% 100%)',
       },
-      {
-        id: 'omnisexual',
-        label: 'Omnisexual',
-        src: '../images/pride-logo/omnisexual.png',
-        sidebarIconBackground:
-          'linear-gradient(180deg, #fe9ace 0 20%, #ff53bf 20% 40%, #200044 40% 60%, #6760fe 60% 80%, #8ea6ff 80% 100%)',
-      },
     ];
     this.applySidebarPrideTabsEnabled(this.areSidebarPrideTabsEnabled());
   }
