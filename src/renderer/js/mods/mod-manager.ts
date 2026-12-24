@@ -232,6 +232,7 @@ class ModManager {
         `${character.info.name} (${character.mods.length})`,
       );
       option.dataset.value = character.id;
+      option.dataset.character = character.info.name;
       const imageUrl = window.CHARACTER_IMAGES[character.id];
       if (imageUrl) {
         const icon = option.querySelector('i')!;
@@ -246,6 +247,7 @@ class ModManager {
       option.classList.toggle('active', character.id === this.characterFilter);
       dropdown.appendChild(option);
     }
+    this.searchCharacterFilterOptions();
 
     if (
       this.characterFilter &&
@@ -253,6 +255,26 @@ class ModManager {
     ) {
       this.clearFilters();
     }
+  }
+
+  searchCharacterFilterOptions() {
+    const normalize = (text: string) =>
+      text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    const query = normalize(
+      document
+        .querySelector<HTMLInputElement>(
+          '#character-filter .custom-select-search input',
+        )
+        ?.value.trim() ?? '',
+    );
+    document
+      .querySelectorAll<HTMLElement>(
+        '#character-filter .custom-select-option[data-character][data-value]',
+      )
+      .forEach((option) => {
+        const matches = normalize(option.dataset.character!).includes(query);
+        option.style.display = matches ? '' : 'none';
+      });
   }
 
   clearFilters() {

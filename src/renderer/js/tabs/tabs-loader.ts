@@ -450,8 +450,22 @@ function initializeTabFeatures(tabName) {
     setupModFilterSelect(
       '#character-filter',
       (value) => window.modManager?.filterByCharacter(value),
-      () => void window.modManager?.syncCharacterFilterOptions(),
+      () => {
+        const searchInput = document.querySelector<HTMLInputElement>(
+          '#character-filter .custom-select-search input',
+        );
+        if (searchInput) {
+          searchInput.value = '';
+          searchInput.focus();
+        }
+        void window.modManager?.syncCharacterFilterOptions();
+      },
     );
+    document
+      .querySelector('#character-filter .custom-select-search input')
+      ?.addEventListener('input', () =>
+        window.modManager?.searchCharacterFilterOptions(),
+      );
 
     const modSortOrder = document.querySelector<HTMLElement>('#mod-sort-order');
     if (modSortOrder) {

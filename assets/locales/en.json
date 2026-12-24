@@ -111,6 +111,7 @@
     "exportMods": "Export Mod List",
     "allCategories": "All Categories",
     "allCharacters": "All Characters",
+    "searchCharacters": "Search characters...",
     "noModsAvailable": "No mods available.",
     "modsFolderNotConfigured": "No mods folder configured.",
     "chooseModsFolderInSettings": "Choose a mods folder in Settings > Library.",
