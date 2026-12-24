@@ -124,7 +124,7 @@ export class SlotChanger {
     const pendingConfigMappings = new Map<string, Map<string, string>>();
     const colorNums = new Map<number, number>();
     const prcxmlParams = new Map<number, Map<string, string>>();
-    const msgNameEntries: string[] = [];
+    const msgNameEntries = new Map<string, string[]>();
     const touchedIndexes = new Set<number>();
     const touchedFighters = new Set<string>();
     let fighterIndexes: Map<string, number> | undefined;
@@ -132,9 +132,10 @@ export class SlotChanger {
 
     for (const fighterName of Object.keys(pathData)) {
       const isItem = fighterName.startsWith('item/');
+      const messageName = this.getMessageName(fighterName);
       const defaultCustomNames = isItem
         ? {}
-        : await this.getDefaultCustomNames(fighterName);
+        : await this.getDefaultCustomNames(messageName);
       const fighterAssignments = slotAssignments.get(fighterName);
 
       if (!fighterAssignments) continue;
@@ -329,7 +330,7 @@ export class SlotChanger {
         ...numberedSlots.map((slot) => parseInt(slot.replace('c', ''))),
       );
 
-      touchedFighters.add(fighterName);
+      touchedFighters.add(messageName);
 
       try {
         fighterIndexes ??= await this.readFighterIndexes();
@@ -388,14 +389,17 @@ export class SlotChanger {
         throw new Error(`Error editing ui_chara_db.prcxml: ${error.message}`);
       }
 
-      msgNameEntries.push(
-        ...SlotChanger.buildMsgNameEntries(
-          fighterName,
-          numberedSlots,
-          fighterNames,
-          defaultCustomNames,
-        ),
-      );
+      for (const slot of numberedSlots) {
+        msgNameEntries.set(
+          `${messageName}_${slot}`,
+          SlotChanger.buildMsgNameEntries(
+            messageName,
+            [slot],
+            fighterNames,
+            defaultCustomNames,
+          ),
+        );
+      }
 
       // UI assets can use a shared character id whose gameplay data is split
       // across multiple vanilla fighter roots (ice_climber => popo + nana).
@@ -423,7 +427,11 @@ export class SlotChanger {
         colorNums,
         prcxmlParams,
       );
-      await this.writeMsgName(modPath, touchedFighters, msgNameEntries);
+      await this.writeMsgName(
+        modPath,
+        touchedFighters,
+        Array.from(msgNameEntries.values()).flat(),
+      );
     }
 
     let hasGeneratedConfig = false;
@@ -469,6 +477,18 @@ export class SlotChanger {
 
   private static getPrcxmlName(fighterName: string): string {
     return this.PRCXML_ALIASES[fighterName] || fighterName;
+  }
+
+  private static readonly MESSAGE_NAMES: Record<string, string> = {
+    flame_first: 'eflame_first',
+    light_first: 'elight_first',
+    flame_only: 'eflame_only',
+    light_only: 'elight_only',
+  };
+
+  private static getMessageName(fighterName: string): string {
+    const name = this.getPrcxmlName(fighterName);
+    return this.MESSAGE_NAMES[name] || name;
   }
 
   static getPrcxmlGroup(fighterName: string): string[] {
@@ -574,6 +594,11 @@ export class SlotChanger {
           : `<hash40 index="${index}">dummy</hash40>`,
       );
     }
+
+    content = content.replace(
+      /^(\s*<\?xml[^>]*\bencoding=)(["'])utf-16\2/i,
+      '$1$2utf-8$2',
+    );
 
     await this.writeOrDeleteModFile(
       modPath,
@@ -910,6 +935,7 @@ export class SlotChanger {
       }
     };
 
+    const messageName = this.getMessageName(fighterName);
     const fighterIndex = (await this.readFighterIndexes()).get(
       this.getPrcxmlName(fighterName),
     );
@@ -927,7 +953,7 @@ export class SlotChanger {
     const msgText = (kind: string, labelIndex: number) => {
       for (const index of [String(labelIndex).padStart(2, '0'), labelIndex]) {
         const entry = entries.find(
-          (e) => e?.['@_label'] === `nam_${kind}_${index}_${fighterName}`,
+          (e) => e?.['@_label'] === `nam_${kind}_${index}_${messageName}`,
         );
         if (entry?.text !== undefined && entry.text !== '') {
           return String(entry.text).replace(/\n/g, '\\n');

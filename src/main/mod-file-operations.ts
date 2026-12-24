@@ -161,25 +161,12 @@ export class ModFileOperations {
         // UTF-8 BOM
         encoding = 'utf8';
       } else {
-        const start = buffer.toString('utf8', 0, Math.min(200, buffer.length));
-
-        if (
-          start.includes('encoding="utf-16"') ||
-          start.includes("encoding='utf-16'")
-        ) {
-          encoding = 'utf16le';
-        } else {
-          let nullCount = 0;
-          for (let i = 0; i < Math.min(100, buffer.length); i++) {
-            if (buffer[i] === 0) nullCount++;
-          }
-          // If more than 30% null bytes, likely UTF-16
-          if (nullCount > 30) {
-            encoding = 'utf16le';
-          } else {
-            encoding = 'utf8';
-          }
+        let nullCount = 0;
+        for (let i = 0; i < Math.min(100, buffer.length); i++) {
+          if (buffer[i] === 0) nullCount++;
         }
+        // If more than 30% null bytes, likely UTF-16
+        encoding = nullCount > 30 ? 'utf16le' : 'utf8';
       }
 
       return buffer.toString(encoding);
