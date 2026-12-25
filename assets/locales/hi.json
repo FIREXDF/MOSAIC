@@ -755,7 +755,11 @@
     "seeConfigJsonDesc": "Open the configuration file in your default editor",
     "pluginBackups": "Plugin Backups",
     "deletePluginBackups": "Delete Plugin Backups",
-    "deletePluginBackupsDesc": "Remove the previous plugin versions kept after each update"
+    "deletePluginBackupsDesc": "Remove the previous plugin versions kept after each update",
+    "helpTranslateTitle": "Help translate MOSAIC",
+    "helpTranslateMessage": "{{language}} is only {{percent}}% translated for now, so part of the app will still be in English. MOSAIC is translated by its community: if you speak this language, you can help us finish it on Weblate, right from your browser. Even a few sentences make a difference!",
+    "helpTranslate": "Translate",
+    "translateMoreLanguages": "Translate more languages"
   },
   "modals": {
     "pluginsPathRequired": {
@@ -1715,7 +1719,35 @@
     "pluginsEnabled": "Plugins • {{enabled}}/{{total}} plugin{{plural}} enabled",
     "charactersAvailable": "Characters • {{count}} character{{plural}} available",
     "checkingConflicts": "Checking for conflicts..।",
-    "conflictsDetected": "{{count}} conflict{{plural}} detected"
+    "conflictsDetected": "{{count}} conflict{{plural}} detected",
+    "downloadsActive": "Downloads • {{count}} in progress",
+    "downloadsCount": "{{count}} downloads",
+    "downloading": "Downloading",
+    "extracting": "Extracting",
+    "verifying": "Verifying",
+    "completed": "Completed",
+    "failed": "Failed",
+    "retry": "Retry",
+    "sendingToSwitch": "Sending to Switch",
+    "copyingToLocalDrive": "Copying to drive",
+    "transferringOverMtp": "Sending over USB",
+    "transferMods": "Mod {{current}}/{{total}}",
+    "transferFiles": "{{current}}/{{total}} files",
+    "driveCompleted": "Drive • Completed",
+    "driveCompletedWithFiles": "Drive • Completed • {{count}} files",
+    "mtpCompleted": "USB • Completed",
+    "mtpCompletedWithFiles": "USB • Completed • {{count}} files",
+    "conflictsMods": "{{count}} mod{{plural}} affected",
+    "resolveConflicts": "Resolve",
+    "dropFiles": "Drop mod files here",
+    "dropFormats": "ZIP, RAR, 7Z and folders",
+    "targetEmulator": "Emulator • {{name}}",
+    "targetEmulatorNotConfigured": "Emulator • Not configured",
+    "targetSwitchNotConfigured": "Switch • Not configured",
+    "targetSwitchConnected": "Switch • Connected",
+    "targetSwitchDisconnected": "Switch • Disconnected",
+    "targetSwitchFtp": "Switch • FTP {{ip}}",
+    "targetSwitchMtp": "Switch • USB (MTP)"
   },
   "fpp": {
     "step1Info": "Step 1: Pack Information",
@@ -1776,6 +1808,16 @@
     "click_the_tab_to_continue": "Click the {{tab}} tab to continue।",
     "mods": "Mods",
     "plugins": "Plugins",
-    "characters": "Characters"
+    "characters": "Characters",
+    "welcome": "Welcome to MOSAIC",
+    "sidebar_text": "Everything in MOSAIC is one click away here।",
+    "mods_text": "Right-click a mod to rename it, change its slot or uninstall it।",
+    "plugins_text": "Add plugins and keep them up to date here।",
+    "characters_text": "Search a fighter to see their mods।",
+    "install_link_text": "Open a mod on GameBanana in your browser, then click its 1-click install button for MOSAIC।",
+    "install_confirm_text": "Confirm to start the download।",
+    "install_download_text": "Follow the download here।",
+    "tutorial_complete_text": "Enjoy MOSAIC।",
+    "skip": "Skip"
   }
 }
