@@ -606,7 +606,6 @@ export default class ProtocolHandler {
       });
 
       this.activeDownloads.delete(downloadId);
-      this.pendingInstalls.delete(downloadId);
     };
 
     try {

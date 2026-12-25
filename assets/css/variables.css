@@ -33,6 +33,7 @@
   --danger-hover: #d62b55;
   --warning-color: #ff9800;
   --warning-color-rgb: 255, 152, 0;
+  --warning-text: #ff9800;
   --success-color: #4ade80;
   --success-color-rgb: 74, 222, 128;
 
@@ -101,6 +102,7 @@
   --danger-hover: #c82333;
   --warning-color: #ffc107;
   --warning-color-rgb: 255, 193, 7;
+  --warning-text: #8a5a00;
   --success-color: #28a745;
   --success-color-rgb: 40, 167, 69;
 

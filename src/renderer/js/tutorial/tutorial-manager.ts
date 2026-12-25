@@ -367,15 +367,7 @@ class TutorialManager {
     if (statusManager?.hasActiveDownloads) return true;
 
     const bottomBar = document.querySelector<HTMLElement>('#main-status-bar');
-    if (
-      bottomBar?.classList.contains('download-mode') ||
-      bottomBar?.querySelector('.status-downloading') ||
-      bottomBar?.querySelector('.ext-progress-fill')
-    ) {
-      return true;
-    }
-
-    return false;
+    return !!bottomBar?.classList.contains('download-mode');
   }
 
   guideText(key: string, params: Record<string, string> = {}) {

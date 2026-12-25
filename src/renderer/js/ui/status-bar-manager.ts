@@ -10,14 +10,12 @@ export class StatusBarManager {
   pendingDynamicIsland: boolean = false;
   lastHandledSuccessId: string | null = null;
   pendingConflictUpdate: ConflictUpdate | null = null;
+  failedDownload: Omit<ErrorUpdate, 'type'> | null = null;
   islandSwapUpdate: DownloadUpdate | null = null;
   statusCycleId: number = 0;
   renderedStatusSignature: string | null = null;
   temporaryStatus: StatusSnapshot | null = null;
   temporaryStatusTimeout: ReturnType<typeof setTimeout> | null = null;
-  islandPulseTimeout: ReturnType<typeof setTimeout> | null = null;
-  islandSettleTimeout: ReturnType<typeof setTimeout> | null = null;
-  islandGsapTimeline: any = null;
   transientElementTimers = new WeakMap<
     HTMLElement,
     ReturnType<typeof setTimeout>
@@ -84,34 +82,19 @@ export class StatusBarManager {
   }
 
   setupCollapsedStatusClickHandler() {
-    const bottomBar = document.getElementById('main-status-bar');
-    if (!bottomBar || bottomBar.dataset.collapsedClickAttached === 'true') {
-      return;
-    }
-
-    bottomBar.addEventListener('click', (event) => {
-      if (!this.isEnhancedStatusBarEnabled()) {
-        return;
-      }
-
-      if (bottomBar.classList.contains('expanded')) {
-        return;
-      }
-
-      const target = event.target as HTMLElement;
-      if (!target.closest('.bottom-text-left')) {
-        return;
-      }
-
-      if (!this.hasDownloadsInProgress()) {
-        return;
-      }
-
-      this.userDismissedExtendedBar = false;
-      this.downloads.checkActiveDownloads();
-    });
-
-    bottomBar.dataset.collapsedClickAttached = 'true';
+    document
+      .querySelector<HTMLElement>('#status-bar-download')
+      ?.addEventListener('click', (event) => {
+        this.userDismissedExtendedBar = false;
+        this.downloads.checkActiveDownloads();
+        if (event.detail === 0) {
+          setTimeout(() => {
+            document
+              .querySelector<HTMLElement>('#main-status-bar .ext-close-btn')
+              ?.focus();
+          }, 100);
+        }
+      });
   }
 
   clearUpdateLoop() {
@@ -133,31 +116,6 @@ export class StatusBarManager {
 
   hasTemporaryStatus() {
     return this.temporaryStatus !== null;
-  }
-
-  isActiveDownloadState(download: any) {
-    return (
-      download?.status === 'downloading' || download?.status === 'extracting'
-    );
-  }
-
-  hasDownloadsInProgress() {
-    if (!window.downloadManager) {
-      return false;
-    }
-
-    if (window.downloadManager.switchTransfer) {
-      return true;
-    }
-
-    const activeDownloadsMap = window.downloadManager.activeDownloads;
-    if (!activeDownloadsMap) {
-      return false;
-    }
-
-    return Array.from(activeDownloadsMap.values()).some((download: any) =>
-      this.isActiveDownloadState(download),
-    );
   }
 
   normalizeTab(tabName: string | null | undefined): StatusTab | null {
@@ -207,11 +165,9 @@ export class StatusBarManager {
   }
 
   buildStatusSignature(snapshot: StatusSnapshot) {
-    return [
-      snapshot.useInnerHTML ? 'html' : 'text',
-      snapshot.downloading ? 'downloading' : 'idle',
-      snapshot.content,
-    ].join('|');
+    return [snapshot.useInnerHTML ? 'html' : 'text', snapshot.content].join(
+      '|',
+    );
   }
 
   normalizeStatusContent(content: string) {
@@ -264,10 +220,6 @@ export class StatusBarManager {
       content: this.normalizeStatusContent(snapshot.content),
     };
     const signature = this.buildStatusSignature(normalizedSnapshot);
-    statusText.classList.toggle(
-      'status-downloading',
-      normalizedSnapshot.downloading === true,
-    );
 
     if (this.renderedStatusSignature === signature) {
       return true;
@@ -326,8 +278,7 @@ export class StatusBarManager {
     if (
       bottomBar &&
       bottomBar.classList.contains('expanded') &&
-      !bottomBar.classList.contains('conflict-mode') &&
-      !bottomBar.classList.contains('success-mode')
+      bottomBar.classList.contains('download-mode')
     ) {
       this.downloads.updateExtendedBar({ type: 'none' });
     }
@@ -339,8 +290,7 @@ export class StatusBarManager {
       this.currentTab === tab &&
       !this.preservedStatus &&
       !this.hasModalOpen() &&
-      !this.hasTemporaryStatus() &&
-      !this.hasDownloadsInProgress()
+      !this.hasTemporaryStatus()
     );
   }
 
@@ -416,14 +366,12 @@ export class StatusBarManager {
     const modalOpen = this.hasModalOpen();
     const hasActiveDownloads = this.downloads.checkActiveDownloads();
 
-    if (modalOpen && !hasActiveDownloads) {
+    if (modalOpen) {
       this.preserveCurrentStatus();
       return;
     }
 
-    if (this.preservedStatus && !modalOpen && !hasActiveDownloads) {
-      this.preservedStatus = null;
-    }
+    this.preservedStatus = null;
 
     if (this.hasTemporaryStatus()) {
       this.renderStatus(this.temporaryStatus!, { force: true });
@@ -432,21 +380,14 @@ export class StatusBarManager {
 
     const cycleId = this.beginStatusCycle();
 
-    if (hasActiveDownloads) {
-      this.preservedStatus = null;
-      this.downloads.startDownloadsStatusLoop(cycleId);
-      return;
-    } else {
+    if (!hasActiveDownloads) {
       this.collapseTransientExtendedBar();
-      this.renderCurrentTab(cycleId, true);
     }
+    this.renderCurrentTab(cycleId, true);
   }
 
   animateStatusChange(statusText, callback) {
-    if (
-      this.preservedStatus ||
-      (this.hasModalOpen() && !this.downloads.checkActiveDownloads())
-    ) {
+    if (this.preservedStatus || this.hasModalOpen()) {
       return;
     }
 
@@ -573,24 +514,14 @@ export class StatusBarManager {
     const statusText = this.getStatusTextElement();
     if (statusText) {
       const currentStatus = statusText.textContent || statusText.innerHTML;
-      if (
-        currentStatus &&
-        currentStatus.trim() &&
-        currentStatus !== this.t('statusBar.ready') &&
-        currentStatus !== 'Ready' &&
-        currentStatus !== 'Prêt'
-      ) {
+      if (currentStatus.trim()) {
         this.preservedStatus = currentStatus;
       }
     }
   }
 
   restorePreservedStatus() {
-    if (
-      this.preservedStatus &&
-      !this.hasDownloadsInProgress() &&
-      !this.hasModalOpen()
-    ) {
+    if (this.preservedStatus && !this.hasModalOpen()) {
       const statusText = this.getStatusTextElement();
       if (statusText) {
         this.renderStatus(
@@ -602,7 +533,7 @@ export class StatusBarManager {
         this.preservedStatus = null;
         if (this.currentTab) {
           setTimeout(() => {
-            if (!this.hasModalOpen() && !this.hasDownloadsInProgress()) {
+            if (!this.hasModalOpen()) {
               this.updateStatus(this.currentTab);
             }
           }, 100);
@@ -675,46 +606,34 @@ export class StatusBarManager {
     if (this.currentTab) {
       this.updateStatus(this.currentTab);
     } else {
-      const statusLeft = this.getStatusTextElement();
-      if (statusLeft) {
-        statusLeft.classList.remove('status-downloading');
-        this.updateStatus('tools');
-      }
+      this.updateStatus('tools');
     }
   }
 
   checkAndUpdateForDownloads() {
-    const modalOpen = this.hasModalOpen();
-    const hasActiveDownloads = this.downloads.checkActiveDownloads();
-
-    if (modalOpen && !hasActiveDownloads) {
-      this.preserveCurrentStatus();
+    if (this.downloads.checkActiveDownloads()) {
       return;
     }
 
-    const statusText = this.getStatusTextElement();
-    if (!statusText) {
-      return;
-    }
+    this.refreshStandardStatus();
+  }
 
-    if (this.hasTemporaryStatus()) {
-      this.renderStatus(this.temporaryStatus!, { force: true });
-      return;
-    }
-
-    if (hasActiveDownloads) {
-      this.preservedStatus = null;
-      const cycleId = this.beginStatusCycle();
-      this.downloads.startDownloadsStatusLoop(cycleId);
-    } else if (this.currentTab && !modalOpen) {
-      if (statusText.classList.contains('status-downloading')) {
-        statusText.classList.remove('status-downloading');
-        statusText.offsetHeight;
-      }
-      this.updateStatus(this.currentTab);
-    } else if (!modalOpen && this.preservedStatus) {
-      this.restorePreservedStatus();
-    }
+  hasNewConflicts() {
+    const current = Array.from(
+      new Set(
+        (window.modManager?.conflictGroups || []).flatMap((group) =>
+          group.conflicts.map((conflict) =>
+            conflict.mods
+              .map((mod) => mod.name)
+              .sort()
+              .join('|'),
+          ),
+        ),
+      ),
+    );
+    const known = JSON.parse(localStorage.getItem('knownConflicts') || '[]');
+    localStorage.setItem('knownConflicts', JSON.stringify(current));
+    return current.some((mods) => !known.includes(mods));
   }
 
   updateCheckingConflictsStatus() {
@@ -735,50 +654,6 @@ export class StatusBarManager {
     checkingText.appendChild(spinner);
 
     statusRight.appendChild(checkingText);
-
-    setTimeout(() => {
-      if (window.modManager && window.modManager.conflictGroups) {
-        const conflicts = window.modManager.conflictGroups;
-        const conflictCount = conflicts.length;
-
-        const modsWithConflicts = conflicts.reduce<Set<string>>(
-          (mods, nextConflict) => {
-            return new Set([
-              ...Array.from(mods),
-              ...nextConflict.conflicts.flatMap((conflict) =>
-                conflict.mods.map((mod) => mod.name),
-              ),
-            ]);
-          },
-          new Set(),
-        );
-
-        if (conflictCount > 0) {
-          this.downloads.updateExtendedBar({
-            type: 'conflict',
-            conflictCount,
-            modsWithConflictsCount: modsWithConflicts.size,
-          });
-
-          statusRight.replaceChildren();
-          const warning = document.createElement('span');
-          warning.style.color = 'var(--warning-color)';
-          warning.innerHTML = `<i class="bi bi-exclamation-triangle-fill"></i> ${conflictCount} conflicts`;
-          warning.style.cursor = 'pointer';
-          warning.onclick = () => {
-            if (window.conflictModalManager) {
-              window.conflictModalManager.showConflictModal();
-            }
-          };
-          statusRight.appendChild(warning);
-        } else {
-          if (!this.hasActiveDownloads) {
-            this.downloads.updateExtendedBar({ type: 'none' });
-          }
-          statusRight.textContent = '';
-        }
-      }
-    }, 500);
   }
 
   updateConflictStatus(conflictCount: number, modsWithConflictsCount: number) {
@@ -789,15 +664,25 @@ export class StatusBarManager {
     statusRight.replaceChildren();
 
     if (conflictCount > 0) {
-      this.downloads.updateExtendedBar({
-        type: 'conflict',
-        conflictCount,
-        modsWithConflictsCount,
-      }); // Update extended bar
+      const isNew = this.hasNewConflicts();
+      if (
+        isNew ||
+        this.pendingConflictUpdate ||
+        document
+          .querySelector('#main-status-bar')
+          ?.classList.contains('conflict-mode')
+      ) {
+        this.downloads.updateExtendedBar({
+          type: 'conflict',
+          conflictCount,
+          modsWithConflictsCount,
+        });
+      }
 
-      const conflictText = document.createElement('span');
+      const conflictText = document.createElement('button');
 
-      conflictText.className = 'conflict-link';
+      conflictText.type = 'button';
+      conflictText.className = 'conflict-pill';
       conflictText.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -812,21 +697,22 @@ export class StatusBarManager {
         }
       });
 
-      conflictText.textContent = this.t('statusBar.conflictsDetected', {
-        count: conflictCount,
-        plural: conflictCount !== 1 ? 's' : '',
-      });
+      const icon = document.createElement('i');
+      icon.className = 'bi bi-exclamation-triangle-fill';
+      conflictText.append(
+        icon,
+        this.t('statusBar.conflictsDetected', {
+          count: conflictCount,
+          plural: conflictCount !== 1 ? 's' : '',
+        }),
+      );
 
       statusRight.appendChild(conflictText);
       return;
     }
 
     this.pendingConflictUpdate = null;
-
-    if (this.lastExtendedBarData?.startsWith('conflict:')) {
-      this.lastExtendedBarData = null;
-      this.userDismissedExtendedBar = false;
-    }
+    localStorage.removeItem('knownConflicts');
 
     const bottomBar = document.getElementById('main-status-bar');
     if (

@@ -28,10 +28,9 @@ class ModDragDropHandler {
           </div>
           <div class="ext-card-details">
             <div class="ext-card-header">
-              <span class="ext-status-badge">DRAG & DROP</span>
-              <span class="ext-filename">Drop mod files here</span>
+              <span class="ext-filename" data-i18n="statusBar.dropFiles">Drop mod files here</span>
             </div>
-            <div class="ext-conflict-message">Supports ZIP, RAR, 7Z, and folders</div>
+            <div class="ext-conflict-message" data-i18n="statusBar.dropFormats">Supports ZIP, RAR, 7Z, and folders</div>
           </div>
         </div>
       `;
@@ -135,6 +134,10 @@ class ModDragDropHandler {
       return;
     }
 
+    await this.installFiles(filePaths);
+  }
+
+  async installFiles(filePaths: string[]) {
     try {
       const modsPath = (await window.electronAPI.store.get('modsPath')) as
         | string

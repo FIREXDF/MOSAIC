@@ -1,42 +1,10 @@
 class StatusBarAnimations {
   manager: Window['statusBarManager'];
+  panelClosing: Animation | null = null;
+  panelLanding = false;
 
   constructor(manager: Window['statusBarManager']) {
     this.manager = manager;
-  }
-
-  clearIslandAnimationTimers() {
-    if (this.manager.islandPulseTimeout) {
-      clearTimeout(this.manager.islandPulseTimeout);
-      this.manager.islandPulseTimeout = null;
-    }
-
-    if (this.manager.islandSettleTimeout) {
-      clearTimeout(this.manager.islandSettleTimeout);
-      this.manager.islandSettleTimeout = null;
-    }
-  }
-
-  clearIslandGsapTimeline() {
-    if (this.manager.islandGsapTimeline) {
-      this.manager.islandGsapTimeline.kill();
-      this.manager.islandGsapTimeline = null;
-    }
-  }
-
-  resetIslandAnimationStyles(...elements: Array<HTMLElement | null>) {
-    elements.forEach((element) => {
-      if (!element) {
-        return;
-      }
-
-      element.style.removeProperty('transform');
-      element.style.removeProperty('opacity');
-      element.style.removeProperty('filter');
-      element.style.removeProperty('clip-path');
-      element.style.removeProperty('visibility');
-      element.style.removeProperty('will-change');
-    });
   }
 
   renderDownloadCardWithFlip(content: HTMLElement, render: () => void) {
@@ -292,13 +260,8 @@ class StatusBarAnimations {
   getMultiDownloadViewData(dl: DownloadItem) {
     const progress = Math.round(dl.progress || 0);
     const displayName = this.manager.downloads._getDownloadDisplayName(dl);
-    let pctText = `${progress}%`;
-
-    if (dl.statusText) {
-      const lowerStatus = dl.statusText.toLowerCase();
-      if (lowerStatus.includes('extract')) pctText = 'Extracting...';
-      else if (lowerStatus.includes('verif')) pctText = 'Verifying...';
-    }
+    const phase = this.manager.downloads.getDownloadPhase(dl);
+    const pctText = phase.busy ? phase.label : `${progress}%`;
 
     return { progress, displayName, pctText };
   }
@@ -313,7 +276,7 @@ class StatusBarAnimations {
     item.setAttribute('data-flip-id', this.getDownloadFlipKey(dl.id));
     item.innerHTML = `
       <div class="ext-multi-dl-info">
-        <span class="ext-multi-dl-name" data-flip-id="${this.getDownloadNameFlipKey(dl.id)}" title="${displayName}">${displayName}</span>
+        <span class="ext-multi-dl-name" data-flip-id="${this.getDownloadNameFlipKey(dl.id)}" title="${escapeHtml(displayName)}">${escapeHtml(displayName)}</span>
         <span class="ext-multi-dl-pct" data-flip-id="${this.getDownloadFlipKey(dl.id)}-pct">${pctText}</span>
       </div>
       <div class="ext-multi-dl-bar" data-flip-id="${this.getDownloadProgressFlipKey(dl.id)}">
@@ -382,7 +345,9 @@ class StatusBarAnimations {
     if (badgeEl) {
       this.animateElementTextChange(
         badgeEl as HTMLElement,
-        `${downloads.length} Downloads`,
+        this.manager.t('statusBar.downloadsCount', {
+          count: downloads.length,
+        }),
       );
     }
 
@@ -503,187 +468,68 @@ class StatusBarAnimations {
     return true;
   }
 
-  animateExtendedBarEntrance(bottomBar: HTMLElement, content: HTMLElement) {
-    const gsapRef = window.gsap;
-    const statusBarContent = bottomBar.querySelector<HTMLElement>(
-      '.status-bar-content',
-    );
+  getSpringEasing(duration: number, response: number, damping: number) {
+    const frequency = (2 * Math.PI) / response;
+    const damped = frequency * Math.sqrt(1 - damping * damping);
+    const points = Array.from({ length: 61 }, (_, index) => {
+      const time = (index / 60) * duration;
+      const decay = Math.exp(-damping * frequency * time);
+      const remaining =
+        damping < 1
+          ? Math.cos(damped * time) +
+            ((damping * frequency) / damped) * Math.sin(damped * time)
+          : 1 + frequency * time;
+      return index === 60 ? 1 : 1 - decay * remaining;
+    });
 
-    if (
-      !gsapRef ||
-      !statusBarContent ||
-      document.body.classList.contains('no-animations')
-    ) {
-      bottomBar.classList.remove('gsap-island-animating');
-      return;
+    return `linear(${points.map((point) => point.toFixed(4)).join(', ')})`;
+  }
+
+  playPanelSpring(content: HTMLElement, open: boolean) {
+    if (document.body.classList.contains('no-animations')) {
+      return null;
     }
-
-    this.clearIslandGsapTimeline();
-    bottomBar.classList.add('gsap-island-animating');
 
     const reducedAnimations =
       document.body.classList.contains('reduced-animations');
-    const card = content.firstElementChild as HTMLElement | null;
-    const iconContainer =
-      card?.querySelector<HTMLElement>('.ext-card-icon-container') || null;
-    const details =
-      card?.querySelector<HTMLElement>('.ext-card-details') || null;
-    const primaryMeta =
-      card?.querySelector<HTMLElement>(
-        '.ext-progress-row, .ext-card-meta, .ext-conflict-message, .ext-multi-dl-list',
-      ) || null;
-    const actionButton =
-      card?.querySelector<HTMLElement>('.ext-action-btn') || null;
-    const rows = card
-      ? Array.from(card.querySelectorAll<HTMLElement>('.ext-multi-dl-item'))
-      : [];
-    const transformOrigin = bottomBar.classList.contains('conflict-mode')
-      ? 'right bottom'
-      : 'left bottom';
-    const timeline = gsapRef.timeline({
-      defaults: { overwrite: 'auto' },
-      onComplete: () => {
-        this.resetIslandAnimationStyles(bottomBar, statusBarContent, content);
-        bottomBar.classList.remove('gsap-island-animating');
-        this.manager.islandGsapTimeline = null;
+    const play = (property: string, response: number, damping: number) => {
+      const duration = open ? 0.8 : 0.55;
+      return content.animate(
+        { [property]: [open ? -1 : 1, 0] },
+        {
+          duration: reducedAnimations ? 180 : duration * 1000,
+          easing: reducedAnimations
+            ? 'ease'
+            : this.getSpringEasing(duration, response, damping),
+          composite: 'add',
+        },
+      );
+    };
+
+    play('--panel-wide', open ? 0.36 : 0.45, open ? 0.8 : 1);
+    return play('--panel-open', open ? 0.44 : 0.4, open ? 0.75 : 1);
+  }
+
+  animateExtendedBarEntrance(bottomBar: HTMLElement, content: HTMLElement) {
+    if (bottomBar.classList.contains('panel-open')) {
+      return;
+    }
+
+    bottomBar.classList.add('panel-open');
+    this.panelClosing = null;
+    if (!this.panelLanding) {
+      this.playPanelSpring(content, true);
+      return;
+    }
+
+    content.firstElementChild?.animate(
+      {
+        opacity: [0, 1],
+        scale: [0.92, 1],
+        filter: ['blur(8px)', 'blur(0px)'],
       },
-    });
-
-    this.manager.islandGsapTimeline = timeline;
-    bottomBar.style.willChange = 'transform';
-    statusBarContent.style.willChange = 'transform, opacity, filter';
-    content.style.willChange = 'transform, opacity, filter, clip-path';
-
-    timeline
-      .fromTo(
-        bottomBar,
-        { y: 0 },
-        {
-          y: -1,
-          duration: reducedAnimations ? 0.18 : 0.66,
-          ease: 'expo.out',
-          clearProps: 'transform',
-        },
-        0,
-      )
-      .fromTo(
-        content,
-        {
-          transformOrigin,
-          y: reducedAnimations ? 8 : 16,
-          scaleX: 0.992,
-          scaleY: 0.94,
-          autoAlpha: 0,
-          filter: 'blur(12px) saturate(0.9)',
-          clipPath: 'inset(100% -50px 0 -50px)',
-        },
-        {
-          y: 0,
-          scaleX: 1,
-          scaleY: 1,
-          autoAlpha: 1,
-          filter: 'blur(0px) saturate(1)',
-          clipPath: 'inset(-50px -50px 0 -50px)',
-          duration: reducedAnimations ? 0.2 : 0.72,
-          ease: 'expo.out',
-          clearProps: 'transform,opacity,filter,clipPath,visibility',
-        },
-        0,
-      )
-      .fromTo(
-        statusBarContent,
-        {
-          y: 0,
-          scale: 1,
-          autoAlpha: 1,
-        },
-        {
-          y: 1,
-          scale: 0.992,
-          autoAlpha: 0.92,
-          duration: reducedAnimations ? 0.16 : 0.58,
-          ease: 'expo.out',
-          clearProps: 'transform,opacity,visibility',
-        },
-        0,
-      );
-
-    if (iconContainer) {
-      timeline.fromTo(
-        iconContainer,
-        { y: reducedAnimations ? 4 : 10, scale: 0.9, autoAlpha: 0 },
-        {
-          y: -1,
-          scale: 1,
-          autoAlpha: 1,
-          duration: reducedAnimations ? 0.14 : 0.46,
-          ease: 'expo.out',
-          clearProps: 'transform,opacity,visibility',
-        },
-        reducedAnimations ? 0.02 : 0.05,
-      );
-    }
-
-    if (details) {
-      timeline.fromTo(
-        details,
-        { y: reducedAnimations ? 4 : 10, autoAlpha: 0 },
-        {
-          y: 0,
-          autoAlpha: 1,
-          duration: reducedAnimations ? 0.14 : 0.28,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity,visibility',
-        },
-        reducedAnimations ? 0.04 : 0.09,
-      );
-    }
-
-    if (primaryMeta && rows.length === 0) {
-      timeline.fromTo(
-        primaryMeta,
-        { y: reducedAnimations ? 2 : 6, autoAlpha: 0 },
-        {
-          y: 0,
-          autoAlpha: 1,
-          duration: reducedAnimations ? 0.12 : 0.22,
-          ease: 'power2.out',
-          clearProps: 'transform,opacity,visibility',
-        },
-        reducedAnimations ? 0.06 : 0.14,
-      );
-    }
-
-    if (rows.length > 0) {
-      timeline.fromTo(
-        rows,
-        { y: reducedAnimations ? 2 : 6, autoAlpha: 0 },
-        {
-          y: 0,
-          autoAlpha: 1,
-          stagger: reducedAnimations ? 0.02 : 0.045,
-          duration: reducedAnimations ? 0.12 : 0.22,
-          ease: 'power2.out',
-          clearProps: 'transform,opacity,visibility',
-        },
-        reducedAnimations ? 0.06 : 0.14,
-      );
-    }
-
-    if (actionButton) {
-      timeline.fromTo(
-        actionButton,
-        { y: reducedAnimations ? 2 : 6, autoAlpha: 0 },
-        {
-          y: 0,
-          autoAlpha: 1,
-          duration: reducedAnimations ? 0.12 : 0.22,
-          ease: 'power2.out',
-          clearProps: 'transform,opacity,visibility',
-        },
-        reducedAnimations ? 0.08 : 0.18,
-      );
-    }
+      { duration: 450, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    );
   }
 
   animateExtendedBarExit(
@@ -691,131 +537,22 @@ class StatusBarAnimations {
     content: HTMLElement,
     onComplete: () => void,
   ) {
-    const gsapRef = window.gsap;
-    const statusBarContent = bottomBar.querySelector<HTMLElement>(
-      '.status-bar-content',
-    );
+    if (bottomBar.classList.contains('panel-open')) {
+      bottomBar.classList.remove('panel-open');
+      this.panelClosing = this.playPanelSpring(content, false);
+    }
 
-    if (
-      !gsapRef ||
-      !statusBarContent ||
-      document.body.classList.contains('no-animations')
-    ) {
-      bottomBar.classList.remove('gsap-island-animating');
-      this.clearIslandGsapTimeline();
+    const closing = this.panelClosing;
+    if (!closing) {
       onComplete();
       return;
     }
 
-    this.clearIslandGsapTimeline();
-    bottomBar.classList.add('gsap-island-animating');
-
-    const reducedAnimations =
-      document.body.classList.contains('reduced-animations');
-    const card = content.firstElementChild as HTMLElement | null;
-    const iconContainer =
-      card?.querySelector<HTMLElement>('.ext-card-icon-container') || null;
-    const detailBlocks = card
-      ? Array.from(card.querySelectorAll<HTMLElement>('.ext-card-details > *'))
-      : [];
-    const actionButton =
-      card?.querySelector<HTMLElement>('.ext-action-btn') || null;
-    const transformOrigin = bottomBar.classList.contains('conflict-mode')
-      ? 'right bottom'
-      : 'left bottom';
-    const timeline = gsapRef.timeline({
-      defaults: { overwrite: 'auto' },
-      onComplete: () => {
+    closing.finished.then(() => {
+      if (this.panelClosing === closing) {
         onComplete();
-        this.resetIslandAnimationStyles(bottomBar, statusBarContent, content);
-        bottomBar.classList.remove('gsap-island-animating');
-        this.manager.islandGsapTimeline = null;
-      },
+      }
     });
-
-    this.manager.islandGsapTimeline = timeline;
-    bottomBar.style.willChange = 'transform';
-    statusBarContent.style.willChange = 'transform, opacity, filter';
-    content.style.willChange = 'transform, opacity, filter, clip-path';
-
-    if (detailBlocks.length > 0) {
-      timeline.to(
-        detailBlocks,
-        {
-          y: reducedAnimations ? 2 : 6,
-          autoAlpha: 0,
-          stagger: reducedAnimations ? 0.01 : 0.02,
-          duration: reducedAnimations ? 0.08 : 0.14,
-          ease: 'power1.in',
-        },
-        0,
-      );
-    }
-
-    if (actionButton) {
-      timeline.to(
-        actionButton,
-        {
-          y: reducedAnimations ? 2 : 5,
-          autoAlpha: 0,
-          duration: reducedAnimations ? 0.08 : 0.12,
-          ease: 'power1.in',
-        },
-        0,
-      );
-    }
-
-    if (iconContainer) {
-      timeline.to(
-        iconContainer,
-        {
-          y: reducedAnimations ? 3 : 6,
-          scale: 0.9,
-          autoAlpha: 0,
-          duration: reducedAnimations ? 0.1 : 0.16,
-          ease: 'power2.in',
-        },
-        0,
-      );
-    }
-
-    timeline
-      .to(
-        content,
-        {
-          transformOrigin,
-          y: reducedAnimations ? 8 : 14,
-          scaleX: 0.982,
-          scaleY: 0.82,
-          autoAlpha: 0,
-          filter: 'blur(12px) saturate(0.9)',
-          clipPath: 'inset(100% -50px 0 -50px)',
-          duration: reducedAnimations ? 0.16 : 0.34,
-          ease: 'power3.in',
-        },
-        0,
-      )
-      .to(
-        bottomBar,
-        {
-          y: 0,
-          scaleY: 1,
-          duration: reducedAnimations ? 0.16 : 0.32,
-          ease: 'power2.out',
-        },
-        0.02,
-      )
-      .to(
-        statusBarContent,
-        {
-          y: 0,
-          scale: 1,
-          autoAlpha: 1,
-          duration: reducedAnimations ? 0.14 : 0.28,
-          ease: 'power2.out',
-        },
-        0.02,
-      );
   }
 
   restartTransientElementAnimation(
@@ -877,6 +614,10 @@ class StatusBarAnimations {
       return 'success';
     }
 
+    if (bottomBar.classList.contains('error-mode')) {
+      return 'error';
+    }
+
     if (bottomBar.classList.contains('conflict-mode')) {
       return 'conflict';
     }
@@ -886,64 +627,5 @@ class StatusBarAnimations {
     }
 
     return 'idle';
-  }
-
-  triggerIslandPulse(
-    bottomBar: HTMLElement,
-    mode: 'download' | 'success' | 'conflict',
-  ) {
-    if (document.body.classList.contains('no-animations')) {
-      return;
-    }
-
-    this.clearIslandAnimationTimers();
-
-    bottomBar.classList.remove(
-      'island-pulse',
-      'island-settle',
-      'island-collapse',
-    );
-    bottomBar.dataset.islandMode = mode;
-
-    // Force reflow so repeated pulses retrigger cleanly.
-    bottomBar.offsetHeight;
-    bottomBar.classList.add('island-pulse');
-
-    const reducedAnimations =
-      document.body.classList.contains('reduced-animations');
-    const pulseDuration = reducedAnimations ? 220 : 720;
-    const settleDuration = reducedAnimations ? 140 : 420;
-
-    this.manager.islandPulseTimeout = setTimeout(() => {
-      bottomBar.classList.remove('island-pulse');
-      bottomBar.classList.add('island-settle');
-
-      this.manager.islandSettleTimeout = setTimeout(() => {
-        bottomBar.classList.remove('island-settle');
-      }, settleDuration);
-    }, pulseDuration);
-  }
-
-  triggerIslandCollapse(bottomBar: HTMLElement) {
-    if (document.body.classList.contains('no-animations')) {
-      bottomBar.classList.remove(
-        'island-pulse',
-        'island-settle',
-        'island-collapse',
-      );
-      return;
-    }
-
-    this.clearIslandAnimationTimers();
-    bottomBar.classList.remove('island-pulse', 'island-settle');
-    bottomBar.classList.add('island-collapse');
-
-    const reducedAnimations =
-      document.body.classList.contains('reduced-animations');
-    const collapseDuration = reducedAnimations ? 180 : 420;
-
-    this.manager.islandPulseTimeout = setTimeout(() => {
-      bottomBar.classList.remove('island-collapse');
-    }, collapseDuration);
   }
 }
