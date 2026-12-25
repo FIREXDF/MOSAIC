@@ -87,10 +87,9 @@ export {};
     }
   }
 
-  function createInstallFlightGhost(modal: HTMLElement) {
+  function createInstallFlight(modal: HTMLElement) {
     const rect = modal.getBoundingClientRect();
     const ghost = modal.cloneNode(true) as HTMLElement;
-
     ghost.removeAttribute('id');
     ghost.classList.remove(
       'closing',
@@ -98,24 +97,70 @@ export {};
       'install-slide-in-right',
     );
     ghost.classList.add('install-confirm-flight-ghost');
-
-    ghost.style.position = 'fixed';
-    ghost.style.top = `${rect.top}px`;
-    ghost.style.left = `${rect.left}px`;
+    ghost.style.display = 'flex';
     ghost.style.width = `${rect.width}px`;
     ghost.style.height = `${rect.height}px`;
-    ghost.style.minWidth = `${rect.width}px`;
-    ghost.style.maxWidth = `${rect.width}px`;
-    ghost.style.maxHeight = `${rect.height}px`;
-    ghost.style.margin = '0';
-    ghost.style.transform = 'none';
-    ghost.style.transformOrigin = 'center center';
-    ghost.style.pointerEvents = 'none';
-    ghost.style.zIndex = '10003';
-    ghost.style.willChange = 'transform, opacity, filter';
 
-    document.body.appendChild(ghost);
-    return { ghost, rect };
+    const shell = document.createElement('div');
+    shell.className = 'install-flight-shell';
+    shell.appendChild(ghost);
+    document.body.appendChild(shell);
+    return { shell, ghost, rect };
+  }
+
+  function getInstallOriginRect() {
+    const origin = window.modalManager.installOrigin;
+    window.modalManager.installOrigin = null;
+
+    if (origin && Date.now() - origin.time < 10000) {
+      const rect = origin.element.getBoundingClientRect();
+      if (rect.width > 0 && rect.bottom > 0 && rect.top < window.innerHeight) {
+        return rect;
+      }
+    }
+
+    const barRect = document
+      .getElementById('main-status-bar')
+      ?.getBoundingClientRect();
+    return (
+      barRect && new DOMRect(barRect.left + 120, barRect.top - 20, 180, 40)
+    );
+  }
+
+  function animateInstallModalEntrance(modal: HTMLElement) {
+    const origin = getInstallOriginRect();
+    const animations = window.statusBarManager?.animations;
+    if (
+      !origin ||
+      !animations ||
+      document.body.classList.contains('no-animations') ||
+      document.body.classList.contains('reduced-animations')
+    ) {
+      return;
+    }
+
+    const deltaX = origin.left + origin.width / 2 - window.innerWidth / 2;
+    const deltaY = origin.top + origin.height / 2 - window.innerHeight / 2;
+    const scale = origin.width / modal.offsetWidth;
+    const inset = Math.max(0, (modal.offsetHeight - origin.height / scale) / 2);
+
+    modal.animate(
+      {
+        transform: [
+          `translate(calc(-50% + ${deltaX}px), calc(-50% + ${deltaY}px)) scale(${scale})`,
+          'translate(-50%, -50%) scale(1)',
+        ],
+        clipPath: [
+          `inset(${inset}px 0px round ${8 / scale}px)`,
+          'inset(-80px -80px round 16px)',
+        ],
+      },
+      { duration: 800, easing: animations.getSpringEasing(0.8, 0.46, 0.8) },
+    );
+    modal.animate(
+      { opacity: [0, 1], filter: ['blur(12px)', 'blur(0px)'] },
+      { duration: 280, easing: 'ease-out' },
+    );
   }
 
   M.prototype.openInstallConfirmModal = async function (
@@ -129,6 +174,7 @@ export {};
     if (this.installQueue.length === 1) {
       await this._showInstallModal();
     } else {
+      this.installOrigin = null;
       this._updateInstallQueueUI();
     }
   };
@@ -157,6 +203,10 @@ export {};
     if (previewContainer) {
       previewContainer.style.display =
         item.modType === 'Sound' ? 'none' : 'flex';
+    }
+
+    if (modal && !modal.classList.contains('install-slide-in-right')) {
+      animateInstallModalEntrance(modal);
     }
 
     const previewImage = document.querySelector<HTMLImageElement>(
@@ -435,6 +485,7 @@ export {};
 
         setTimeout(() => {
           modal.classList.remove('install-slide-in-right');
+          modal.getAnimations().forEach((animation) => animation.finish());
         }, slideInDuration);
       }, slideOutDuration);
     } else {
@@ -447,10 +498,7 @@ export {};
       ) {
         this._launchAllConfirmedInstalls();
         this._animateModalToStatusBar();
-
-        setTimeout(() => {
-          this._animateBubbleToStatusBar();
-        }, 300);
+        this._animateBubbleToStatusBar();
       } else {
         this._removeBubble();
         this.closeModal('install-confirm-modal', {
@@ -495,10 +543,6 @@ export {};
       statusBarRect.top + statusBarRect.height / 2 - bubbleRect.height / 2;
     const deltaX = targetLeft - bubbleRect.left;
     const deltaY = targetTop - bubbleRect.top;
-    const accentRgb =
-      getComputedStyle(document.documentElement)
-        .getPropertyValue('--accent-rgb')
-        .trim() || '90,90,122';
 
     gsapRef.set(bubble, {
       left: bubbleRect.left,
@@ -519,7 +563,6 @@ export {};
     tl.to(bubble, {
       duration: reducedAnimations ? 0.12 : 0.18,
       scale: reducedAnimations ? 1.04 : 1.1,
-      boxShadow: `0 10px 30px rgba(${accentRgb}, 0.22), 0 0 0 8px rgba(${accentRgb}, 0.12)`,
       ease: 'power2.out',
     });
 
@@ -568,162 +611,86 @@ export {};
   M.prototype._animateModalToStatusBar = function () {
     const modal = document.querySelector<HTMLElement>('#install-confirm-modal');
     const statusBar = document.getElementById('main-status-bar');
-    if (!modal || !statusBar) {
+    const manager = window.statusBarManager;
+    if (
+      !modal ||
+      !statusBar ||
+      !manager ||
+      document.body.classList.contains('no-animations') ||
+      document.body.classList.contains('reduced-animations')
+    ) {
       this.closeModal('install-confirm-modal', {
         onModalClosed: () => this._resetInstallPreview(),
       });
       return;
     }
 
-    const noAnimations = document.body.classList.contains('no-animations');
-    const reducedAnimations =
-      document.body.classList.contains('reduced-animations');
-    if (noAnimations) {
-      this.closeModal('install-confirm-modal', {
-        onModalClosed: () => this._resetInstallPreview(),
+    manager.pendingDynamicIsland = true;
+    manager.downloads.updateExtendedBar({ type: 'none' });
+
+    const { shell, ghost, rect } = createInstallFlight(modal);
+    modal.style.display = 'none';
+    this._resetInstallPreview();
+    this.hideOverlay();
+
+    const barRect = statusBar.getBoundingClientRect();
+    const target = { width: 420, height: 105, bottom: barRect.top + 2 };
+    const fly = (keyframes: PropertyIndexedKeyframes, response: number) =>
+      shell.animate(keyframes, {
+        duration: 700,
+        easing: manager.animations.getSpringEasing(0.7, response, 1),
+        fill: 'forwards',
       });
-      return;
-    }
 
-    if (window.statusBarManager) {
-      window.statusBarManager.pendingDynamicIsland = true;
-      const bottomBar = document.getElementById('main-status-bar');
-      if (bottomBar) {
-        bottomBar.classList.remove('expanded');
-        const extContent = bottomBar.querySelector(
-          '.extended-content',
-        ) as HTMLElement;
-        if (extContent) extContent.style.display = 'none';
-      }
-    }
-
-    const { ghost, rect: modalRect } = createInstallFlightGhost(modal);
-
-    modal.style.visibility = 'hidden';
-    modal.style.pointerEvents = 'none';
-
-    const statusBarRect = statusBar.getBoundingClientRect();
-    const targetCenterX =
-      statusBarRect.left + Math.min(statusBarRect.width * 0.34, 210);
-    const targetCenterY = statusBarRect.top + statusBarRect.height / 2;
-    const modalCenterX = modalRect.left + modalRect.width / 2;
-    const modalCenterY = modalRect.top + modalRect.height / 2;
-    const deltaX = targetCenterX - modalCenterX;
-    const deltaY = targetCenterY - modalCenterY;
-    const targetScale = Math.max(
-      (reducedAnimations ? 112 : 84) / modalRect.width,
-      reducedAnimations ? 0.16 : 0.12,
+    fly(
+      {
+        left: [`${rect.left}px`, `${barRect.left}px`],
+        width: [`${rect.width}px`, `${target.width}px`],
+      },
+      0.44,
+    );
+    fly(
+      {
+        top: [`${rect.top}px`, `${target.bottom - target.height}px`],
+        height: [`${rect.height}px`, `${target.height}px`],
+        borderRadius: ['16px', '0 14px 0 0'],
+      },
+      0.36,
+    );
+    ghost.animate(
+      {
+        opacity: [1, 0],
+        scale: [1, target.width / rect.width],
+        filter: ['blur(0px)', 'blur(10px)'],
+      },
+      { duration: 340, easing: 'ease-out', fill: 'forwards' },
     );
 
-    const overlay = document.querySelector<HTMLElement>('#modal-overlay');
+    setTimeout(() => {
+      manager.pendingDynamicIsland = false;
+      manager.userDismissedExtendedBar = false;
+      manager.animations.panelLanding = true;
+      manager.downloads.checkActiveDownloads();
+      manager.animations.panelLanding = false;
 
-    const gsapRef = window.gsap;
-    if (!gsapRef) {
-      this.closeModal('install-confirm-modal', {
-        onModalClosed: () => this._resetInstallPreview(),
-      });
-      return;
-    }
-
-    gsapRef.set(ghost, {
-      opacity: 1,
-      scale: 1,
-      x: 0,
-      y: 0,
-      rotation: 0,
-      transformOrigin: 'center center',
-      filter: 'blur(0px)',
-    });
-
-    const self = this;
-
-    const tl = gsapRef.timeline({
-      onComplete: () => {
-        ghost.remove();
-        modal.style.display = 'none';
-        modal.removeAttribute('style');
-        modal.style.display = 'none';
-        self._resetInstallPreview();
-
-        if (overlay) {
-          overlay.style.display = 'none';
-          overlay.removeAttribute('style');
-          overlay.style.display = 'none';
-        }
-
-        const accentRgb =
-          getComputedStyle(document.documentElement)
-            .getPropertyValue('--accent-rgb')
-            .trim() || '90,90,122';
-        statusBar.classList.remove('island-pulse');
-        void statusBar.offsetHeight;
-        statusBar.classList.add('island-pulse');
-        gsapRef.fromTo(
-          statusBar,
+      const landed = statusBar.classList.contains('panel-open');
+      shell
+        .animate(
+          landed
+            ? { opacity: [1, 0] }
+            : {
+                opacity: [1, 0],
+                translate: ['0 0', `0 ${target.height}px`],
+                clipPath: ['inset(0)', 'inset(0 0 100% 0)'],
+              },
           {
-            boxShadow: `0 -2px 25px 6px rgba(${accentRgb}, 0.6)`,
-            filter: 'brightness(1.2)',
+            duration: landed ? 180 : 260,
+            easing: 'ease-out',
+            fill: 'forwards',
           },
-          {
-            duration: 0.8,
-            boxShadow: `0 -2px 0px 0px rgba(${accentRgb}, 0)`,
-            filter: 'brightness(1)',
-            ease: 'power2.out',
-            onComplete: () => {
-              statusBar.style.boxShadow = '';
-              statusBar.style.filter = '';
-              statusBar.classList.remove('island-pulse');
-            },
-          },
-        );
-
-        setTimeout(() => {
-          if (window.statusBarManager) {
-            window.statusBarManager.pendingDynamicIsland = false;
-            window.statusBarManager.userDismissedExtendedBar = false;
-            window.statusBarManager.downloads.checkActiveDownloads();
-          }
-        }, 200);
-      },
-    });
-
-    tl.to(ghost, {
-      duration: reducedAnimations ? 0.14 : 0.18,
-      y: reducedAnimations ? -8 : -14,
-      scale: 0.992,
-      boxShadow: '0 28px 70px rgba(0, 0, 0, 0.28)',
-      ease: 'power2.out',
-    });
-
-    tl.to(ghost, {
-      duration: reducedAnimations ? 0.28 : 0.42,
-      x: deltaX,
-      y: deltaY - (reducedAnimations ? 4 : 12),
-      scale: targetScale * (reducedAnimations ? 1.08 : 1.18),
-      borderRadius: '24px',
-      opacity: reducedAnimations ? 0.56 : 0.72,
-      filter: reducedAnimations ? 'blur(1px)' : 'blur(2px)',
-      ease: 'power3.in',
-    });
-
-    tl.to(ghost, {
-      duration: reducedAnimations ? 0.12 : 0.2,
-      y: deltaY,
-      opacity: 0,
-      scale: targetScale * 0.64,
-      filter: reducedAnimations ? 'blur(6px)' : 'blur(12px)',
-      ease: 'power2.in',
-    });
-
-    if (overlay) {
-      overlay.style.animation = 'none';
-      overlay.style.transition = 'none';
-      gsapRef.to(overlay, {
-        duration: reducedAnimations ? 0.18 : 0.32,
-        opacity: 0,
-        ease: 'power2.inOut',
-      });
-    }
+        )
+        .finished.then(() => shell.remove());
+    }, 420);
   };
 
   M.prototype.confirmInstall = function () {

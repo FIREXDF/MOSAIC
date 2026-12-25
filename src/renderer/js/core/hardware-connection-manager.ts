@@ -9,6 +9,7 @@ export class HardwareConnectionManager {
   private checkInFlight = false;
   private initialized = false;
   private dismissedDrivePath: string | null = null;
+  driveConnected = false;
 
   async initialize() {
     if (this.initialized) {
@@ -37,11 +38,19 @@ export class HardwareConnectionManager {
       this.dismissedDrivePath = null;
       this.stopWatching();
       this.hideOverlay();
+      window.statusBarManager?.refreshStandardStatus();
       return;
     }
 
     this.startWatching();
     await this.checkNow();
+    window.statusBarManager?.refreshStandardStatus();
+  }
+
+  private setDriveConnected(connected: boolean) {
+    if (this.driveConnected === connected) return;
+    this.driveConnected = connected;
+    window.statusBarManager?.refreshStandardStatus();
   }
 
   async checkNow() {
@@ -51,6 +60,7 @@ export class HardwareConnectionManager {
 
     const drivePath = this.getConfiguredDrivePath();
     if (!drivePath) {
+      this.setDriveConnected(false);
       this.dismissedDrivePath = null;
       this.hideOverlay();
       return;
@@ -62,6 +72,8 @@ export class HardwareConnectionManager {
       const accessible = !!result?.success && result.accessible === true;
       const resolvedPath =
         typeof result?.resolvedPath === 'string' ? result.resolvedPath : null;
+
+      this.setDriveConnected(accessible);
 
       if (accessible) {
         await this.syncResolvedDrivePath(drivePath, resolvedPath);
@@ -84,6 +96,7 @@ export class HardwareConnectionManager {
         '[HardwareConnectionManager] Connection check failed:',
         error,
       );
+      this.setDriveConnected(false);
       this.waitingForReconnect = true;
       if (this.dismissedDrivePath === drivePath) {
         this.hideOverlay();

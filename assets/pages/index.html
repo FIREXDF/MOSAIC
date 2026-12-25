@@ -260,9 +260,21 @@
     <!-- Bottom Bar -->
     <div class="bottom-bar" id="main-status-bar">
       <div class="status-bar-content">
-        <div class="bottom-text-left">Ready</div>
+        <div class="bottom-text-left"></div>
+        <button
+          type="button"
+          class="bottom-download"
+          id="status-bar-download"
+          hidden
+        >
+          <span class="bottom-download-name"></span>
+          <span class="bottom-download-percent"></span>
+          <span class="bottom-download-detail"></span>
+          <i class="bi bi-chevron-up" aria-hidden="true"></i>
+        </button>
         <div class="bottom-text-right"></div>
       </div>
+      <div class="bottom-progress" id="status-bar-progress" hidden></div>
       <div class="extended-content" style="display: none"></div>
     </div>
 

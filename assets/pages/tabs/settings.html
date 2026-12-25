@@ -1462,18 +1462,23 @@
       <div class="settings-section">
         <form id="feedback-form" class="feedback-form">
           <div class="feedback-scope-notice">
-            <p class="feedback-scope-title" data-i18n="settings.feedbackScopeTitle">
+            <p
+              class="feedback-scope-title"
+              data-i18n="settings.feedbackScopeTitle"
+            >
               Only report problems with MOSAIC itself.
             </p>
             <ul class="feedback-scope-list">
               <li data-i18n="settings.feedbackScopeEmulator">
-                If the emulator or the game crashes, sending feedback here won't help. Join the Compages Works Discord to get help with that.
+                If the emulator or the game crashes, sending feedback here won't
+                help. Join the Compages Works Discord to get help with that.
               </li>
               <li data-i18n="settings.feedbackScopeUpdates">
                 Don't ask for more betas, updates, or alpha access here.
               </li>
               <li data-i18n="settings.feedbackScopeDetails">
-                Just writing "I need help" won't solve anything. Describe what you did, what happened, and what you expected.
+                Just writing "I need help" won't solve anything. Describe what
+                you did, what happened, and what you expected.
               </li>
               <li data-i18n="settings.feedbackScopeReply">
                 You won't get a reply unless you add a contact below.
@@ -1482,10 +1487,14 @@
             <button
               type="button"
               class="settings-btn feedback-scope-discord"
-              onclick="window.electronAPI.openUrl('https://discord.gg/KVjvEeAeXz')"
+              onclick="
+                window.electronAPI.openUrl('https://discord.gg/KVjvEeAeXz')
+              "
             >
               <i class="bi bi-discord" aria-hidden="true"></i>
-              <span data-i18n="fightplanner.joinDiscord">Join the Compages Works Discord</span>
+              <span data-i18n="fightplanner.joinDiscord"
+                >Join the Compages Works Discord</span
+              >
             </button>
           </div>
           <label
@@ -1515,7 +1524,10 @@
             data-i18n="settings.feedbackMessage"
             >Message</label
           >
-          <p class="feedback-english-notice" data-i18n="settings.feedbackEnglishNotice">
+          <p
+            class="feedback-english-notice"
+            data-i18n="settings.feedbackEnglishNotice"
+          >
             Please write in English if you can.
           </p>
           <textarea
@@ -2696,7 +2708,8 @@
           />
         </div>
         <p class="settings-hint" data-i18n="settings.simulateUpdateVersionHint">
-          Version shown by Simulate Update. The update window loads its banner from the Compages Works changelog.
+          Version shown by Simulate Update. The update window loads its banner
+          from the Compages Works changelog.
         </p>
       </div>
 
@@ -3376,31 +3389,28 @@
             id="ui-test-statusbar-download"
             style="flex: 1 1 0"
             onclick="
-              if (window.statusBarManager) {
+              if (window.downloadManager) {
+                const id = 'ui-test-' + Date.now();
+                const total = 48000000;
                 let p = 0;
+                window.downloadManager.startDownload(
+                  'https://example.com/test_mod.zip',
+                  id,
+                );
                 const iv = setInterval(() => {
-                  p += 5;
-                  if (p > 100) {
+                  p += 2;
+                  window.downloadManager.updateProgress(
+                    id,
+                    p,
+                    (total * p) / 100,
+                    total,
+                  );
+                  if (p >= 100) {
                     clearInterval(iv);
-                    window.statusBarManager.downloads.updateExtendedBar({
-                      type: 'success',
-                      fileName: 'test_mod.zip',
-                    });
-                    setTimeout(
-                      () =>
-                        window.statusBarManager.downloads.updateExtendedBar({
-                          type: 'none',
-                        }),
-                      3000,
-                    );
-                    return;
+                    window.downloadManager.completeDownload(id, [
+                      { modPath: '', modName: 'test_mod' },
+                    ]);
                   }
-                  window.statusBarManager.downloads.updateExtendedBar({
-                    type: 'download',
-                    fileName: 'test_mod.zip',
-                    progress: p,
-                    speedText: '2.4 MB/s',
-                  });
                 }, 200);
               }
             "

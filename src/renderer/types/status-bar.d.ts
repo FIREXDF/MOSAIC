@@ -7,6 +7,21 @@ interface SuccessUpdate {
   fileName: string;
 }
 
+interface ErrorUpdate {
+  type: 'error';
+  id: string;
+  fileName: string;
+  error: string;
+  canRetry: boolean;
+}
+
+interface CollapsedDownload {
+  name: string;
+  progress: number;
+  percentText: string;
+  detail: string;
+}
+
 interface ConflictUpdate {
   type: 'conflict';
   conflictCount: number;
@@ -42,5 +57,4 @@ type StatusTab =
 interface StatusSnapshot {
   content: string;
   useInnerHTML?: boolean;
-  downloading?: boolean;
 }

@@ -61,6 +61,7 @@ class ModalManager {
     modId: string;
     modType: string;
   }[];
+  installOrigin: { element: HTMLElement; time: number } | null = null;
 
   slotAssignments: SlotAssignmentsByFighter;
   deletedSlots: Map<string, Set<string>> = new Map();

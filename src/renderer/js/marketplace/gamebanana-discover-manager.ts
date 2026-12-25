@@ -436,6 +436,10 @@ class GameBananaDiscoverManager extends GameBananaDiscoverBase {
           )
             ? downloadUrl
             : `fightplanner:${downloadUrl}`;
+          window.modalManager.installOrigin = {
+            element: fileDownloadBtn,
+            time: Date.now(),
+          };
           await window.electronAPI.openFightPlannerLink(
             pendingDownload?.link || fallbackProtocolUrl,
           );

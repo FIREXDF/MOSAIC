@@ -282,7 +282,30 @@
   transition: none !important;
 }
 
-.install-confirm-flight-ghost {
+.install-flight-shell {
+  position: fixed;
+  z-index: 10003;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: var(--stripes) left 0 bottom -34px / 28px 28px var(--bg-secondary);
+  border: 1px solid rgba(var(--accent-rgb), 0.5);
+  border-bottom: none;
+  border-left: none;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+
+.install-flight-shell .install-confirm-flight-ghost {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  min-width: 0;
+  max-width: none;
+  max-height: none;
+  opacity: 1;
+  transform: none;
+  transform-origin: left top;
+  filter: none;
   overflow: hidden !important;
   contain: layout paint style;
 }

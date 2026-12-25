@@ -34,6 +34,7 @@ interface SwitchTransferState {
 class DownloadManager {
   activeDownloads: Map<string, Download>;
   completedDownloads: Download[];
+  failedDownload: Download | null = null;
   activeDownloadsList: HTMLElement | null;
   completedDownloadsList: HTMLElement | null;
   downloadsEmpty: HTMLElement | null;
@@ -568,7 +569,20 @@ class DownloadManager {
       }
     }
 
+    if (window.statusBarManager && error !== 'Installation cancelled') {
+      window.statusBarManager.failedDownload = {
+        id: downloadId,
+        fileName: download.modName || download.fileName,
+        error: window.toastManager?.friendlyError(error) || String(error),
+        canRetry: /^(local-|dl_)/.test(downloadId),
+      };
+      this.failedDownload = download;
+      window.statusBarManager.checkAndUpdateForDownloads();
+    }
+
     setTimeout(() => {
+      if (this.activeDownloads.get(downloadId) !== download) return;
+
       this.activeDownloads.delete(downloadId);
       if (element) {
         element.remove();
@@ -580,6 +594,35 @@ class DownloadManager {
         window.statusBarManager.checkAndUpdateForDownloads();
       }
     }, 5000);
+  }
+
+  async retryDownload(downloadId: string) {
+    const download = this.failedDownload;
+    if (download?.id !== downloadId) return;
+
+    if (this.activeDownloads.get(downloadId) === download) {
+      this.activeDownloads.delete(downloadId);
+      document
+        .querySelector<HTMLElement>(`[data-download-id="${downloadId}"]`)
+        ?.remove();
+      this.updateUI();
+      this.updateBadge();
+    }
+
+    if (downloadId.startsWith('local-')) {
+      await window.modDragDropHandler.installFiles([download.url]);
+      return;
+    }
+
+    const result = await window.electronAPI.confirmProtocolInstall(
+      download.url,
+      downloadId,
+    );
+    if (!result.success) {
+      window.toastManager?.error('toasts.installationFailed', 3000, {
+        error: 'error' in result ? result.error : 'Unknown error',
+      });
+    }
   }
 
   pauseDownload(downloadId, receivedBytes = 0, totalBytes = 0) {

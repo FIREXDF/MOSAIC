@@ -1707,20 +1707,12 @@
     }
   },
   "statusBar": {
-    "ready": "Ready",
-    "downloadsReady": "Downloads • Ready",
     "downloadsNoActive": "Downloads • No active downloads",
     "downloadsCompleted": "Downloads • {{count}} completed download{{plural}}",
-    "downloadsDownloading": "Downloads • {{fileName}}{{progress}}{{size}}{{speed}}",
-    "ftpSending": "FTP • Sending to Switch • {{current}}/{{total}} mods",
     "ftpCompleted": "FTP • Completed",
     "ftpCompletedWithFiles": "FTP • Completed • {{count}} files",
-    "modsReady": "Mods • Ready",
     "modsEnabled": "Mods • {{enabled}}/{{total}} mod{{plural}} enabled",
-    "pluginsReady": "Plugins • Ready",
     "pluginsEnabled": "Plugins • {{enabled}}/{{total}} plugin{{plural}} enabled",
-    "settings": "Settings • Configure your application preferences",
-    "charactersReady": "Characters • Ready",
     "charactersAvailable": "Characters • {{count}} character{{plural}} available",
     "checkingConflicts": "Checking for conflicts...",
     "conflictsDetected": "{{count}} conflict{{plural}} detected"
