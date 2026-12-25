@@ -88,7 +88,101 @@ async function reslot(modPath, moves) {
 
 const model = 'fighter/mario/model/body/%s/model.numdlb';
 
+const named = '<byte hash="color_num">9</byte><byte hash="n08_index">16</byte>';
+
+function sharedNameCase(title, fighters, uiName, index, label) {
+  const files = {
+    [`ui/replace/chara/chara_1/chara_1_${uiName}_08.bntx`]: '',
+    [PRCXML]: prcxml({ [index]: named }),
+    [MSG]: msg({ [`nam_chr1_16_${label}`]: 'Dark' }),
+  };
+  const moves = {
+    [uiName.replace(/^e(?=(flame|light)_)/, '')]: { c08: 'c10' },
+  };
+  for (const fighter of fighters) {
+    files[`fighter/${fighter}/model/body/c08/model.numdlb`] = '';
+    moves[fighter] = { c08: 'c10' };
+  }
+  return [
+    title,
+    files,
+    moves,
+    (modPath) => {
+      assert.ok(
+        fighterStruct(read(modPath, PRCXML), index).includes(
+          '<byte hash="n10_index">18</byte>',
+        ),
+      );
+      const names = read(modPath, MSG);
+      assert.deepStrictEqual(names.match(/nam_chr1_\w+/g), [
+        `nam_chr1_18_${label}`,
+      ]);
+      assert.ok(names.includes('<text>Dark</text>'));
+    },
+  ];
+}
+
+function declaredUtf16Case(declaration) {
+  const declare = (xml) => xml.replace('utf-8', declaration);
+  return [
+    `a UTF-8 prcxml declaring ${declaration} stays UTF-8`,
+    {
+      [model.replace('%s', 'c08')]: '',
+      [PRCXML]: declare(prcxml({ 1: named })),
+      [MSG]: declare(msg({ nam_chr1_16_mario: 'Dark Mario' })),
+    },
+    { mario: { c08: 'c10' } },
+    (modPath) => {
+      const db = read(modPath, PRCXML);
+      assert.ok(db.startsWith('<?xml version="1.0" encoding="utf-8"?>'));
+      assert.ok(fighterStruct(db, 1).includes('"n10_index">18<'));
+      const names = fs.readFileSync(path.join(modPath, MSG), 'utf16le');
+      assert.ok(/nam_chr1_18_mario">\s*<text>Dark Mario</.test(names));
+    },
+  ];
+}
+
 const cases = [
+  declaredUtf16Case('UTF-16'),
+  declaredUtf16Case('utf-16'),
+  [
+    'a prcxml saved as real UTF-16 is written back as UTF-8',
+    {
+      [model.replace('%s', 'c08')]: '',
+      [PRCXML]: Buffer.from(
+        `\ufeff${prcxml({ 1: named }).replace('utf-8', 'utf-16')}`,
+        'utf16le',
+      ),
+      [MSG]: msg({ nam_chr1_16_mario: 'Dark Mario' }),
+    },
+    { mario: { c08: 'c08' } },
+    (modPath) => {
+      const db = read(modPath, PRCXML);
+      assert.ok(db.startsWith('<?xml version="1.0" encoding="utf-8"?>'));
+      assert.ok(fighterStruct(db, 1).includes('"n08_index">16<'));
+    },
+  ],
+  sharedNameCase(
+    'Ice Climbers keep a name without announcer',
+    ['popo', 'nana'],
+    'ice_climber',
+    17,
+    'ice_climber',
+  ),
+  sharedNameCase(
+    'Pyra keeps a name without announcer',
+    ['eflame'],
+    'eflame_first',
+    115,
+    'eflame_first',
+  ),
+  sharedNameCase(
+    'Mythra keeps a name without announcer',
+    ['elight'],
+    'elight_first',
+    116,
+    'elight_first',
+  ),
   [
     'names, announcer and unrelated data follow a c08 -> c10 move',
     {
